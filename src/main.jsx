@@ -9,14 +9,17 @@ import "./styles-liquid.css";
 import "./styles-top.css";
 import "./styles-home.css";
 import "./styles-touch.css";
+import "./styles-pointer.css";
 import "./lib/enableAltStick.js";
 import { initNative } from "./lib/native.js";
 import { installNoBounce } from "./lib/noBounce.js";
+import { installPointerMode } from "./lib/pointerMode.js";
 import { initLabs } from "./lib/labs.js";
 
 initLabs();
 initNative();
 installNoBounce();
+installPointerMode();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
