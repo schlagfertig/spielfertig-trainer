@@ -1,0 +1,24 @@
+/* Maus/Trackpad (html.sf-mouse, gesetzt von lib/pointerMode.js): Klicken und Ziehen markiert keinen Text mehr.
+   Touch (iPhone/iPad ohne Maus) ist davon nicht betroffen - dort fehlt die Klasse. */
+html.sf-mouse,
+html.sf-mouse body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+html.sf-mouse img,
+html.sf-mouse svg,
+html.sf-mouse a {
+  -webkit-user-drag: none;
+}
+/* Eingabefelder, Journal-Notizen, Feedback-Texte bleiben normal markierbar und bearbeitbar. */
+html.sf-mouse input,
+html.sf-mouse textarea,
+html.sf-mouse select,
+html.sf-mouse [contenteditable=""],
+html.sf-mouse [contenteditable="true"],
+html.sf-mouse .sf-selectable {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
