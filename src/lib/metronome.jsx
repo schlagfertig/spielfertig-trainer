@@ -516,6 +516,8 @@ export function MetronomeDial({
 
   function onPointerDown(e) {
     if (!setBpm) return;
+    // Maus/Trackpad: kein Markieren und kein Fokus-Sprung beim Greifen des Rings (Touch unverändert).
+    if (e.pointerType === "mouse") e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     openWheel();
     const origin = originOf(e.currentTarget);
