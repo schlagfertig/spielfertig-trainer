@@ -4,6 +4,10 @@ Alle für Nutzer sichtbaren Änderungen, nach Datum gruppiert (neueste zuerst).
 Kleine Fix-Commits sind dem jeweiligen Feature zugeordnet; reine Technik (Build-Fixes,
 Wiederherstellungen, Refactorings) ist weggelassen. Commits in Klammern (Kurz-SHA).
 
+## 30.11.2026
+
+- Noten-Vollbild: Titel und die Leiste mit Notiz, Stift und Marker bleiben unter der Statusleiste und liegen nicht mehr übereinander.
+
 ## 26.11.2026
 
 - Querformat: „Zurück“ sitzt klar neben der Dynamic Island und hat eine größere Tippfläche. Der Übungstitel rückt ein Stück mit, damit daneben Luft bleibt. Hochkant unverändert.

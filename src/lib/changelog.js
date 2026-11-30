@@ -5,6 +5,13 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-11-30",
+    items: [
+      { de: "Noten-Vollbild: Titel und die Leiste mit Notiz, Stift und Marker bleiben unter der Statusleiste und liegen nicht mehr übereinander.",
+        en: "Sheet view: the title and the note, pen and marker tools stay below the status bar and no longer overlap each other." },
+    ],
+  },
+  {
     date: "2026-11-27",
     items: [
       { de: "Rudiments: Im iPhone-Querformat sind Noten und R/L wieder groß und vollständig in der Karte. Info und der Auswahlpfeil sitzen nebeneinander. Die Karte beginnt direkt unter Drucken und Fokus-Mode, die Zahlenleiste bleibt sichtbar. Die Knöpfe für Hausaufgaben und Karteikasten stehen links in einer Zeile, das SpinDial und Clip haben darunter Luft. Hochkant unverändert.",
