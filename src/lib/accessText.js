@@ -11,11 +11,24 @@ export function accessDate(ms, lang = "de") {
     : `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;
 }
 
+export function daysLeft(until, now = Date.now()) {
+  if (!Number.isFinite(until) || until <= now) return 0;
+  return Math.ceil((until - now) / (24 * 60 * 60 * 1000));
+}
+
+export function trialRemainingLine(until, lang = "de", now = Date.now()) {
+  const en = lang === "en";
+  if (!Number.isFinite(until) || until <= now) return "";
+  const n = daysLeft(until, now);
+  if (n <= 1) return en ? "Last day of your free trial" : "Letzter Tag gratis";
+  return en ? `${n} days of your free trial left` : `Noch ${n} Tage gratis`;
+}
+
 // → { kind, tone, title, lines[] }
 // kind: "test" (nicht frei) | "full" | "sub" | "trial" (Abo in der Gratis-Testphase) | "grace" (Zahlung offen)
 // tone: "ok" (türkis) | "warn" (gold, sparsam) | "idle" (grau)
 // Ob ein Gratis-Code eingelöst wurde, sagt StoreKit nicht: das zeigt „Vollversion“.
-export function accessStatus({ unlocked, source = "", info = null, lang = "de" }) {
+export function accessStatus({ unlocked, source = "", info = null, lang = "de", now = Date.now() }) {
   const en = lang === "en";
   if (!unlocked) {
     return {
@@ -58,18 +71,24 @@ export function accessStatus({ unlocked, source = "", info = null, lang = "de" }
     };
   }
   if (info && info.trial) {
+    const remaining = trialRemainingLine(until, lang, now);
+    const lines = [];
+    if (remaining) lines.push(remaining);
+    lines.push(date
+      ? (en ? `Your free trial runs until ${date}.` : `Deine Gratis-Testphase läuft bis ${date}.`)
+      : (en ? "Your free trial is running." : "Deine Gratis-Testphase läuft."));
+    if (cancelled) {
+      lines.push(en ? "You have cancelled: access ends then." : "Du hast gekündigt: danach endet der Zugang.");
+    } else {
+      lines.push(en
+        ? "You can cancel immediately with “Manage subscription” or in your Apple ID settings and still keep the full trial. If you cancel before it ends, you will not be charged."
+        : "Du kannst sofort über „Abo verwalten“ oder in den Einstellungen deiner Apple-ID kündigen und behältst trotzdem die volle Testphase. Wenn du vor dem Ende kündigst, wird nichts abgebucht.");
+    }
     return {
       kind: "trial",
       tone: "warn",
       title: en ? "Annual subscription: free trial" : "Jahresabo: Gratis-Testphase",
-      lines: [
-        date
-          ? (en ? `Your free trial runs until ${date}.` : `Deine Gratis-Testphase läuft bis ${date}.`)
-          : (en ? "Your free trial is running." : "Deine Gratis-Testphase läuft."),
-        cancelled
-          ? (en ? "You have cancelled: access ends then." : "Du hast gekündigt: danach endet der Zugang.")
-          : (en ? "After that the subscription renews automatically unless you cancel first." : "Danach verlängert sich das Abo automatisch, wenn du nicht vorher kündigst."),
-      ],
+      lines,
     };
   }
   const title = date

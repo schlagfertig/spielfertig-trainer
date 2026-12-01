@@ -177,4 +177,7 @@ export const EN2 = {
   "Abbrechen": "Cancel",
   "Das hat leider nicht geklappt. Prüfe deine Verbindung oder schreib mir eine Mail.": "That didn't work. Please check your connection or send me an email.",
   "Per E-Mail schicken": "Send by email",
+
+  "Kündigst du während der Gratis-Testphase, behältst du sie bis zum Ende und es wird nichts abgebucht.": "If you cancel during the free trial, you keep it until the end and you will not be charged.",
+  "Kündigen kannst du sofort über „Abo verwalten“. Die Testphase läuft trotzdem bis zum Ende, und es wird nichts abgebucht.": "You can cancel immediately with “Manage subscription”. The trial still runs until the end, and you will not be charged.",
 };
