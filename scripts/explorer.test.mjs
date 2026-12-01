@@ -30,3 +30,24 @@ test("Übergang: Trichter-Effekt mit Fallback für reduzierte Bewegung, Logo-Met
   assert.match(css, /backdrop-filter: blur/);
   assert.match(app, /className="sfx-side"[\s\S]*<LogoMetronome \/>/);
 });
+
+test("Fertigstellung: Zurück aus, Vollbild über <body>, Zeilen in Hand Control, zwei Rudiments", () => {
+  const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/styles-explorer.css", import.meta.url), "utf8");
+  const fs = readFileSync(new URL("../src/lib/FullScreen.jsx", import.meta.url), "utf8");
+  const arch = readFileSync(new URL("../src/embedded/Archive.jsx", import.meta.url), "utf8");
+  const stick = readFileSync(new URL("../src/embedded/StickControl.jsx", import.meta.url), "utf8");
+  const rud = readFileSync(new URL("../src/embedded/RudimentTrainer.jsx", import.meta.url), "utf8");
+  assert.match(app, /explorer \? null : \(\s*<button className="ghost top-back"/);
+  assert.match(fs, /createPortal\(/);
+  assert.match(arch, /<FullScreen><FullView/);
+  assert.match(arch, /<FullScreen><PreviewDialog/);
+  assert.match(rud, /<FullScreen><PrintDialog/);
+  assert.match(stick, /className="stick-rows"/);
+  assert.match(stick, /box\.scrollTo\(/);
+  assert.match(rud, /"rud-pair-pick"/);
+  assert.match(rud, /svgId="rud-pair"/);
+  // Easter Egg: Leiste ändert ihre Höhe nicht mehr
+  assert.doesNotMatch(css, /logo-metro\.open \{ min-height/);
+  assert.match(css, /\.sfx-portal \{ position: relative; z-index: 90; \}/);
+});

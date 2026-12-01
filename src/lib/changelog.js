@@ -5,6 +5,19 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-01",
+    items: [
+      { de: "Mac und iPad quer: Links steht eine Seitenleiste mit Logo und allen Bereichen, rechts öffnet sich der gewählte Bereich mit einem weichen Übergang. Das Logo-Metronom öffnet sich über der Leiste, ohne dass die Liste springt. iPhone und iPad hochkant bleiben wie bisher.",
+        en: "Mac and iPad in landscape: a sidebar on the left shows the logo and every section, and the chosen section opens on the right with a smooth transition. The logo metronome opens over the sidebar without the list jumping. iPhone and iPad in portrait stay as they are." },
+      { de: "Rudiments auf Mac und iPad quer: Zwei Rudiments stehen untereinander. Oben übst du, unten steht das nächste aus der Liste. Unten kannst du jedes andere wählen, mit „Tauschen“ nach oben holen oder mit „Im Wechsel“ beide abwechselnd spielen.",
+        en: "Rudiments on Mac and iPad in landscape: two rudiments sit one above the other. You practise the top one, and the next one in the list sits below. You can choose any other one for the bottom slot, bring it to the top with “Swap”, or play both in turn with “Alternate”." },
+      { de: "Hand Control auf Mac und iPad quer: Du siehst mehrere Zeilen auf einmal. Die aktuelle ist hervorgehoben und bleibt beim Spielen automatisch im Blick. Eine Zeile antippen wählt sie.",
+        en: "Hand Control on Mac and iPad in landscape: you see several rows at once. The current one is highlighted and stays in view automatically while you play. Tap a row to choose it." },
+      { de: "Noten-Vollbild, Vorschau und Drucken füllen auf Mac und iPad quer wieder den ganzen Bildschirm.",
+        en: "Sheet view, preview and printing fill the whole screen again on Mac and iPad in landscape." },
+    ],
+  },
+  {
     date: "2026-11-30",
     items: [
       { de: "Noten-Vollbild: Titel und die Leiste mit Notiz, Stift und Marker bleiben unter der Statusleiste und liegen nicht mehr übereinander.",
