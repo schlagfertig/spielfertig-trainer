@@ -7,8 +7,8 @@ Wiederherstellungen, Refactorings) ist weggelassen. Commits in Klammern (Kurz-SH
 ## 01.12.2026
 
 - Mac und iPad quer: Links steht eine Seitenleiste mit Logo und allen Bereichen, rechts öffnet sich der gewählte Bereich mit einem weichen Übergang. Das Logo-Metronom öffnet sich über der Leiste, ohne dass die Liste springt. iPhone und iPad hochkant bleiben wie bisher.
-- Rudiments auf Mac und iPad quer: Zwei Rudiments stehen untereinander. Oben übst du, unten steht das nächste aus der Liste. Unten kannst du jedes andere wählen, mit „Tauschen“ nach oben holen oder mit „Im Wechsel“ beide abwechselnd spielen.
-- Hand Control auf Mac und iPad quer: Du siehst mehrere Zeilen auf einmal. Die aktuelle ist hervorgehoben und bleibt beim Spielen automatisch im Blick. Eine Zeile antippen wählt sie.
+- Rudiments auf Mac und iPad quer: Zwei Rudiments stehen als eigene Karten untereinander. Oben übst du, unten steht das nächste aus der Liste. Unten kannst du jedes andere wählen, mit „Tauschen“ nach oben holen oder mit „Im Wechsel“ beide abwechselnd spielen.
+- Hand Control auf Mac und iPad quer: Du siehst mehrere gleich große Zeilen auf einmal. Die aktuelle ist leicht teal hinterlegt und bleibt beim Spielen automatisch im Blick. Eine Zeile antippen wählt sie.
 - Noten-Vollbild, Vorschau und Drucken füllen auf Mac und iPad quer wieder den ganzen Bildschirm.
 
 ## 30.11.2026

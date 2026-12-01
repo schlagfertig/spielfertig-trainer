@@ -44,8 +44,10 @@ test("Fertigstellung: Zurück aus, Vollbild über <body>, Zeilen in Hand Control
   assert.match(arch, /<FullScreen><PreviewDialog/);
   assert.match(rud, /<FullScreen><PrintDialog/);
   assert.match(stick, /className="stick-rows"/);
+  assert.match(stick, /"stick-row now"/);
+  assert.match(css, /\.stick-row\.now \{[^}]*rgba\(92, 200, 184, 0\.16\)/);
   assert.match(stick, /box\.scrollTo\(/);
-  assert.match(rud, /"rud-pair-pick"/);
+  assert.match(rud, /"staff-card rud-card2"/);
   assert.match(rud, /svgId="rud-pair"/);
   // Easter Egg: Leiste ändert ihre Höhe nicht mehr
   assert.doesNotMatch(css, /logo-metro\.open \{ min-height/);
