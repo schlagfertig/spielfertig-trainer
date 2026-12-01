@@ -3,6 +3,12 @@ export const EN = {
   // Home
   "Bereiche": "Sections",
   "Mein Üben": "My practice",
+  "Darunter": "Below",
+  "Rudiment darunter wählen": "Choose the rudiment below",
+  "Im Wechsel": "Alternate",
+  "Nach oben holen": "Move to the top",
+  "Tauschen": "Swap",
+  "Übungen": "Exercises",
   "Start": "Start",
   "Nochmal": "Again",
   "Loslegen": "Get started",

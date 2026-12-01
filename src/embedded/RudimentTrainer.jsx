@@ -8,6 +8,8 @@ import { loadSession, saveSession } from "../lib/session.js";
 import { NavScrub } from "../lib/NavScrub.jsx";
 import { askUnlock, isUnlocked, rudimentOpen, FREE_RUDIMENT, FREE_RUDIMENTS } from "../lib/demo.js";
 import { PrintDialog } from "./PrintDialog.jsx";
+import { FullScreen } from "../lib/FullScreen.jsx";
+import { useExplorer } from "../lib/explorer.js";
 import { rudimentInfo } from "../lib/rudimentInfo.js";
 import { t, getLang } from "../lib/i18n.js";
 import { pickCheer } from "../lib/cheers.js";
@@ -104,6 +106,12 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
   const [leftSec, setLeftSec] = useState(0);
   const [cheer, setCheer] = useState(null); // { i, text, goal } - Motivation am Ende des Ziels
   const [info, setInfo] = useState(false);
+  // Mac / iPad quer: zweites Rudiment darunter (Standard: das nächste in der Liste, frei wählbar).
+  const pairOn = useExplorer() && !stage;
+  const [pairPin, setPairPin] = useState(null);
+  const [alt, setAlt] = useState(false);
+  const [playPart, setPlayPart] = useState(0);
+  const altRef = useRef(alt); altRef.current = alt;
   const lastCheer = useRef(-1);
   const stopRef = useRef(null);
   const bpmRef = useRef(bpm); bpmRef.current = bpm;
@@ -141,10 +149,33 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
     setBeat(false);
     setLoopN(0);
     setLeftSec(0);
+    setPlayPart(0);
   }
 
   const demo = !isUnlocked();
   const scrubItems = demo ? RUDIMENTS.filter((r) => FREE_RUDIMENTS.includes(r.id)) : RUDIMENTS;
+  const pairRud = (() => {
+    if (!pairOn) return null;
+    if (pairPin && pairPin !== rud.id && rudimentOpen(pairPin)) return RUDIMENTS.find((r) => r.id === pairPin) || null;
+    const pool = scrubItems.length ? scrubItems : RUDIMENTS;
+    if (pool.length < 2) return null;
+    const at = pool.findIndex((r) => r.id === rud.id);
+    return pool[(at + 1) % pool.length];
+  })();
+  const pairRef = useRef(pairRud); pairRef.current = pairRud;
+
+  function pickPair(id) {
+    if (!rudimentOpen(id)) { askUnlock(); return; }
+    setPairPin(id);
+  }
+
+  // Tauschen: das untere Rudiment wird zum Übe-Rudiment oben, das bisherige rutscht nach unten.
+  function swapPair() {
+    if (!pairRud) return;
+    const was = rud.id;
+    pickRud(pairRud.id);
+    setPairPin(was);
+  }
 
   function randomRud() {
     const pool = demo ? scrubItems : RUDIMENTS;
@@ -174,9 +205,21 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
     stop();
     setCheer(null);
     const ctx = unlockAudio();
-    const notes = (rud.notes || []).filter((nt) => !nt.rest);
-    const steps = rudimentDuration(rud);
-    const meter = meterPulse(rud.time);
+    // „Im Wechsel“: oben und unten abwechselnd, je ein Durchgang.
+    const second = pairOn && altRef.current ? pairRef.current : null;
+    const parts = second && second.id !== rud.id ? [rud, second] : [rud];
+    let part = 0;
+    let notes = [];
+    let steps = 1;
+    let meter = meterPulse(rud.time);
+    const usePart = (i) => {
+      const r = parts[i];
+      notes = (r.notes || []).filter((nt) => !nt.rest);
+      steps = rudimentDuration(r);
+      meter = meterPulse(r.time);
+    };
+    usePart(0);
+    setPlayPart(0);
     const targetLoops = goal.loops || 0;
     const endAt = goal.sec ? ctx.currentTime + goal.sec : Infinity;
     let cancelled = false;
@@ -240,7 +283,14 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
         if (evIndex >= listEv.length) {
           evIndex = 0;
           cycleStart += steps * stepSec();
+          if (parts.length > 1) {
+            part = (part + 1) % parts.length;
+            usePart(part);
+            const shown = part;
+            window.setTimeout(() => { if (!cancelled) setPlayPart(shown); }, beatDelayMs(ctx, cycleStart));
+          }
           listEv = events();
+          if (!listEv.length) listEv = [{ t: 0, kind: "click", down: true }];
           loopsDone += 1;
           setLoopN(loopsDone);
           if (targetLoops && loopsDone > targetLoops) {
@@ -261,7 +311,7 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
   }
 
   return (
-    <div className={compact ? "rud-wrap rud-tool rud-short sf-land" : "rud-wrap rud-tool sf-land"}>
+    <div className={(compact ? "rud-wrap rud-tool rud-short sf-land" : "rud-wrap rud-tool sf-land") + (pairRud ? " rud-pair-on" : "")}>
       <style>{`
         .rud-wrap {
           /* Platz für Hören-Umschalter über dem Dial */
@@ -501,11 +551,40 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
         ) : (
           <>
             <div className="rud-staff-box">
-              <RudimentStaff rud={rud} playingT={playT} svgId="rud-live" />
+              <RudimentStaff rud={rud} playingT={playPart === 0 ? playT : -1} svgId="rud-live" />
             </div>
             <div className={playing ? "beat-loop on" : "beat-loop"} aria-live="polite">
               {playing && goal.sec ? fmt(leftSec) : playing ? `Loop ${loopN}${goal.loops ? " / " + goal.loops : ""}` : "Loop -"}
             </div>
+            {pairRud ? (
+              <div className={playing && alt && playPart === 1 ? "rud-pair on" : "rud-pair"}>
+                <div className="rud-pair-head">
+                  <label className={playing ? "rud-pair-pick off" : "rud-pair-pick"}>
+                    <span className="rud-pair-kick">{pairPin ? t("Darunter") : t("Als Nächstes")}</span>
+                    <span className="rud-pair-name">{pairRud.label}</span>
+                    <span className="rud-pair-caret" aria-hidden="true">▾</span>
+                    <select value={pairRud.id} disabled={playing} onChange={(e) => {
+                      const id = Number(e.target.value);
+                      if (!rudimentOpen(id)) { e.target.value = String(pairRud.id); askUnlock(); return; }
+                      pickPair(id);
+                    }} aria-label={t("Rudiment darunter wählen")}>
+                      {CATS.map((c) => (
+                        <optgroup key={c.id} label={c.label}>
+                          {RUDIMENTS.filter((r) => r.cat === c.id && r.id !== rud.id).map((r) => (
+                            <option key={r.id} value={r.id}>{r.label}{demo && !rudimentOpen(r.id) ? ` · ${t("Volle App")}` : ""}</option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="button" className={alt ? "rud-pair-btn on" : "rud-pair-btn"} aria-pressed={alt} disabled={playing} onClick={() => setAlt((v) => !v)}>{t("Im Wechsel")}</button>
+                  <button type="button" className="rud-pair-btn" disabled={playing} onClick={swapPair} aria-label={t("Nach oben holen")}>⇅ {t("Tauschen")}</button>
+                </div>
+                <div className="rud-staff-box rud-pair-staff">
+                  <RudimentStaff rud={pairRud} playingT={playPart === 1 ? playT : -1} svgId="rud-pair" />
+                </div>
+              </div>
+            ) : null}
             {land && !stage ? (
               <div className="rud-hear rud-picks rud-picks-land">
                 <label className={playing ? "rud-pick off" : "rud-pick"}>
@@ -603,7 +682,7 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
           </div>
         )}
       />
-      {printOpen && rudimentOpen(sel) ? <PrintDialog sel={sel} onClose={onPrintClose} /> : null}
+      {printOpen && rudimentOpen(sel) ? <FullScreen><PrintDialog sel={sel} onClose={onPrintClose} /></FullScreen> : null}
     </div>
   );
 }
