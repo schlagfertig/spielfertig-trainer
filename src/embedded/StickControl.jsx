@@ -108,7 +108,8 @@ function handFill(ch, on, onLight) {
   return onLight ? "#8a969c" : "#d7dee1";
 }
 
-function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternary, size = 28, light = true }) {
+function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternary, size = 28, light = true, markActive = false }) {
+  // markActive (Zeilen-Ansicht, dunkler Grund): R/L behalten ihre Farbe, der gespielte Schlag bekommt einen teal Strich darunter.
   // Fokus-Mode, letzte Wiederholung: schon gespielte 4er-Gruppen (swapGroups) zeigen den Handsatz
   // der nächsten Übung - weicher Opacity-Fade, aktuelle und kommende Gruppen bleiben unverändert.
   const letters = (ternary ? triHands(hands) : String(hands || "")).split("");
@@ -136,15 +137,18 @@ function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternar
         const nextCh = nextLetters?.[i] ?? ch;
         const on = i === active;
         if (!nextLetters) {
-          return <text key={i} x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(ch, on, light)}>{ch}</text>;
+          return <text key={i} x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(ch, on && !markActive, light)}>{ch}</text>;
         }
         return (
           <g key={i}>
-            <text x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(ch, on && !swapped, light)} style={{ ...fade, opacity: swapped ? 0 : 1 }}>{ch}</text>
-            <text x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(nextCh, on && swapped, light)} style={{ ...fade, opacity: swapped ? 1 : 0 }}>{nextCh}</text>
+            <text x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(ch, on && !swapped && !markActive, light)} style={{ ...fade, opacity: swapped ? 0 : 1 }}>{ch}</text>
+            <text x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(nextCh, on && swapped && !markActive, light)} style={{ ...fade, opacity: swapped ? 1 : 0 }}>{nextCh}</text>
           </g>
         );
       })}
+      {markActive && active >= 0 && active < letters.length ? (
+        <rect x={xOf(active) - cell * 0.36} y={y + 3} width={cell * 0.72} height={2.6} rx={1.3} fill="#5cc8b8" />
+      ) : null}
     </svg>
   );
 }
@@ -293,7 +297,7 @@ export default function StickControl({ preset = null } = {}) {
   useLayoutEffect(() => {
     if (!rows) { rowsSeen.current = false; return; }
     const box = rowsRef.current;
-    const el = box?.querySelector(".stick-row-now");
+    const el = box?.querySelector(".stick-row.now");
     if (!box || !el) return;
     const top = Math.max(0, el.offsetTop - Math.round(box.clientHeight * 0.16));
     const calm = !rowsSeen.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -944,9 +948,7 @@ export default function StickControl({ preset = null } = {}) {
           </div>
         ) : null}
         {rows ? (
-          <div className="stick-rows" ref={rowsRef} aria-label={t("Übungen")}>
-            {EXERCISES.map((e) => (e.id === ex.id ? (
-              <div key={e.id} className="stick-row-now" data-row={e.id}>
+          <>
         <div className="stick-now">
           <span className="stick-now-kick">{t("Jetzt")}<span className="stick-now-pos">{`${ex.id}/${EXERCISES.length}`}</span></span>
           {counting ? <span className="stick-now-count">COUNT-IN</span> : challenge && playing && repNow > 0 ? (
@@ -956,22 +958,26 @@ export default function StickControl({ preset = null } = {}) {
             </span>
           ) : null}
         </div>
-        <div className={playing ? "stick-card stick-run staff-card" : "stick-card staff-card"} >
-          <Phrase
-            id={ex.id}
-            hands={ex.hands}
-            nextHands={lastRep && nextEx ? nextEx.hands : null}
-            swapGroups={(() => {
-              // Nur Fokus-Mode + letzte Wdh.: Gruppen mit Index < floor(aktiveLetter / gSize) sind fertig → nächste Übung.
-              if (!(lastRep && nextEx) || counting || playT < 0) return 0;
-              const gSize = ternary ? 3 : 4;
-              const letterI = ternary ? Math.round(playT) : Math.round(playT / 2);
-              return Math.max(0, Math.floor(letterI / gSize));
-            })()}
-            playT={counting ? -1 : playT}
-            ternary={ternary}
-          />
-        </div>
+          <div className="stick-rows" ref={rowsRef} aria-label={t("Übungen")}>
+            {EXERCISES.map((e) => (e.id === ex.id ? (
+              <div key={e.id} className={playing ? "stick-row now stick-run" : "stick-row now"} data-row={e.id} aria-current="step">
+                <Hands
+                  id={ex.id}
+                  hands={ex.hands}
+                  nextHands={lastRep && nextEx ? nextEx.hands : null}
+                  swapGroups={(() => {
+                    if (!(lastRep && nextEx) || counting || playT < 0) return 0;
+                    const gSize = ternary ? 3 : 4;
+                    const letterI = ternary ? Math.round(playT) : Math.round(playT / 2);
+                    return Math.max(0, Math.floor(letterI / gSize));
+                  })()}
+                  playT={counting ? -1 : playT}
+                  ternary={ternary}
+                  size={18}
+                  light={false}
+                  markActive
+                />
+                {!stickOpen(e.id) ? <PaidMark icon /> : null}
               </div>
             ) : (
               <button
@@ -988,6 +994,7 @@ export default function StickControl({ preset = null } = {}) {
               </button>
             )))}
           </div>
+          </>
         ) : (
           <>
         <div className="stick-now">

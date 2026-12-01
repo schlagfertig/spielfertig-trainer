@@ -556,35 +556,6 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
             <div className={playing ? "beat-loop on" : "beat-loop"} aria-live="polite">
               {playing && goal.sec ? fmt(leftSec) : playing ? `Loop ${loopN}${goal.loops ? " / " + goal.loops : ""}` : "Loop -"}
             </div>
-            {pairRud ? (
-              <div className={playing && alt && playPart === 1 ? "rud-pair on" : "rud-pair"}>
-                <div className="rud-pair-head">
-                  <label className={playing ? "rud-pair-pick off" : "rud-pair-pick"}>
-                    <span className="rud-pair-kick">{pairPin ? t("Darunter") : t("Als Nächstes")}</span>
-                    <span className="rud-pair-name">{pairRud.label}</span>
-                    <span className="rud-pair-caret" aria-hidden="true">▾</span>
-                    <select value={pairRud.id} disabled={playing} onChange={(e) => {
-                      const id = Number(e.target.value);
-                      if (!rudimentOpen(id)) { e.target.value = String(pairRud.id); askUnlock(); return; }
-                      pickPair(id);
-                    }} aria-label={t("Rudiment darunter wählen")}>
-                      {CATS.map((c) => (
-                        <optgroup key={c.id} label={c.label}>
-                          {RUDIMENTS.filter((r) => r.cat === c.id && r.id !== rud.id).map((r) => (
-                            <option key={r.id} value={r.id}>{r.label}{demo && !rudimentOpen(r.id) ? ` · ${t("Volle App")}` : ""}</option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="button" className={alt ? "rud-pair-btn on" : "rud-pair-btn"} aria-pressed={alt} disabled={playing} onClick={() => setAlt((v) => !v)}>{t("Im Wechsel")}</button>
-                  <button type="button" className="rud-pair-btn" disabled={playing} onClick={swapPair} aria-label={t("Nach oben holen")}>⇅ {t("Tauschen")}</button>
-                </div>
-                <div className="rud-staff-box rud-pair-staff">
-                  <RudimentStaff rud={pairRud} playingT={playPart === 1 ? playT : -1} svgId="rud-pair" />
-                </div>
-              </div>
-            ) : null}
             {land && !stage ? (
               <div className="rud-hear rud-picks rud-picks-land">
                 <label className={playing ? "rud-pick off" : "rud-pick"}>
@@ -611,6 +582,37 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
           </>
         )}
       </div>
+      {pairRud ? (
+        <div className={playing && alt && playPart === 1 ? "staff-card rud-card2 on" : "staff-card rud-card2"}>
+          <div className={playing ? "rud-title rud-title2 off" : "rud-title rud-title2"}>
+            <div className="rud-title-kicker">{pairPin ? t("Zweites Rudiment") : t("Als Nächstes")}</div>
+            <div className="rud-title-row">
+              <div className="rud-title-name">{pairRud.label}</div>
+              <span className="rud-title-caret" aria-hidden="true">▾</span>
+            </div>
+            <select className="rud-title-select" value={pairRud.id} disabled={playing} onChange={(e) => {
+              const id = Number(e.target.value);
+              if (!rudimentOpen(id)) { e.target.value = String(pairRud.id); askUnlock(); return; }
+              pickPair(id);
+            }} aria-label={t("Zweites Rudiment wählen")}>
+              {CATS.map((c) => (
+                <optgroup key={c.id} label={c.label}>
+                  {RUDIMENTS.filter((r) => r.cat === c.id && r.id !== rud.id).map((r) => (
+                    <option key={r.id} value={r.id}>{r.label}{demo && !rudimentOpen(r.id) ? ` · ${t("Volle App")}` : ""}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+          <div className="rud-staff-box rud-pair-staff">
+            <RudimentStaff rud={pairRud} playingT={playPart === 1 ? playT : -1} svgId="rud-pair" />
+          </div>
+          <div className="rud-pair-foot">
+            <button type="button" className={alt ? "rud-pair-btn on" : "rud-pair-btn"} aria-pressed={alt} disabled={playing} onClick={() => setAlt((v) => !v)}>{t("Im Wechsel")}</button>
+            <button type="button" className="rud-pair-btn" disabled={playing} onClick={swapPair} aria-label={t("Nach oben holen")}>⇅ {t("Tauschen")}</button>
+          </div>
+        </div>
+      ) : null}
       {printOpen || land ? null : (
         <button type="button" className="rud-random" onClick={randomRud}>{t("Zufall")}</button>
       )}

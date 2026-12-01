@@ -3,8 +3,8 @@ export const EN = {
   // Home
   "Bereiche": "Sections",
   "Mein Üben": "My practice",
-  "Darunter": "Below",
-  "Rudiment darunter wählen": "Choose the rudiment below",
+  "Zweites Rudiment": "Second rudiment",
+  "Zweites Rudiment wählen": "Choose the second rudiment",
   "Im Wechsel": "Alternate",
   "Nach oben holen": "Move to the top",
   "Tauschen": "Swap",

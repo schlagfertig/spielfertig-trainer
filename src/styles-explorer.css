@@ -179,8 +179,8 @@
 .sfx-today-grid .first-wrap, .sfx-today-grid .today-wrap { margin: 0; }
 .sfx-today .foot { margin-top: 24px; }
 
-/* Hand Control im Seitenleisten-Layout: mehrere Zeilen untereinander (so viele wie Platz ist).
-   Die aktuelle Zeile ist die große Karte; sie bleibt beim Spielen automatisch im Blick. */
+/* Hand Control im Seitenleisten-Layout: mehrere Zeilen untereinander (so viele wie Platz ist), alle gleich groß.
+   Die aktuelle Zeile ist leicht teal hinterlegt und bleibt beim Spielen automatisch im Blick. */
 .page.tool .stick-wrap.hc-rows .stick-pin { justify-content: flex-start; padding-top: 4px; }
 .stick-wrap.hc-rows .stick-rows {
   position: relative;
@@ -192,14 +192,6 @@
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
 }
-.stick-wrap.hc-rows .stick-row-now {
-  flex: 0 0 auto;
-  padding: 8px 10px 10px; border-radius: 18px;
-  background: rgba(92, 200, 184, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(92, 200, 184, 0.55), 0 0 22px rgba(92, 200, 184, 0.12);
-}
-.page.tool .stick-wrap.hc-rows .stick-row-now .stick-card { padding: 8px 12px 6px !important; }
-.page.tool .stick-wrap.hc-rows .stick-row-now .stick-card svg { max-height: 120px; }
 .stick-wrap.hc-rows .stick-row {
   flex: 0 0 auto;
   display: flex; align-items: center; gap: 8px;
@@ -211,33 +203,31 @@
 .stick-wrap.hc-rows .stick-row svg { display: block; flex: 1 1 auto; width: 100%; height: auto; max-height: 40px; }
 .stick-wrap.hc-rows .stick-row.past { opacity: .55; }
 .stick-wrap.hc-rows .stick-row:disabled { cursor: default; }
-.stick-wrap.hc-rows .stick-row.soon { border-color: #5cc8b8; background: rgba(92, 200, 184, 0.16); opacity: 1; }
+.stick-wrap.hc-rows .stick-row.now {
+  border-color: rgba(92, 200, 184, 0.55);
+  background: rgba(92, 200, 184, 0.16);
+  box-shadow: 0 0 18px rgba(92, 200, 184, 0.1);
+  opacity: 1;
+}
+.stick-wrap.hc-rows .stick-now { margin: 0 4px 6px; }
+.stick-wrap.hc-rows .stick-row.soon { border-color: #5cc8b8; background: rgba(92, 200, 184, 0.07); opacity: 1; }
 @media (hover: hover) {
-  .stick-wrap.hc-rows .stick-row:not(:disabled):hover { border-color: rgba(92, 200, 184, 0.6); background: rgba(92, 200, 184, 0.08); opacity: 1; }
+  .stick-wrap.hc-rows button.stick-row:not(:disabled):hover { border-color: rgba(92, 200, 184, 0.6); background: rgba(92, 200, 184, 0.08); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .stick-wrap.hc-rows .stick-row { transition: none; }
 }
 
-/* Rudiments im Seitenleisten-Layout: zwei Rudiments untereinander. Oben wird geübt,
-   unten steht das nächste (oder ein frei gewähltes) - Tauschen holt es nach oben. */
-.page.tool:not(.stage) .rud-tool.rud-pair-on .rud-staff-box { flex: 1 1 0; height: auto; min-height: 90px; max-height: none; }
-.rud-pair { flex: 1 1 0; min-height: 0; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(22, 26, 29, 0.12); display: flex; flex-direction: column; }
-.rud-pair.on .rud-pair-staff { box-shadow: inset 0 0 0 2px rgba(92, 200, 184, 0.55); border-radius: 12px; }
-.rud-pair-head { display: flex; align-items: stretch; gap: 8px; margin-bottom: 4px; }
-.rud-pair-pick {
-  position: relative; flex: 1 1 auto; min-width: 0;
-  display: flex; flex-direction: column; justify-content: center;
-  padding: 4px 28px 4px 10px; border-radius: 12px;
-  border: 1px solid rgba(92, 200, 184, 0.55); background: rgba(92, 200, 184, 0.08); color: #161a1d;
-}
-.rud-pair-pick.off { opacity: .55; }
-.rud-pair-kick { font: 800 10px/1.2 Figtree, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #0b6f63; }
-.rud-pair-name { font: 700 15px/1.25 Figtree, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rud-pair-caret { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #0b6f63; font: 800 14px Figtree, sans-serif; pointer-events: none; }
-.rud-pair-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 17px; }
+/* Rudiments im Seitenleisten-Layout: zwei eigenständige Karten untereinander. Oben wird geübt,
+   unten steht das nächste (oder ein frei gewähltes) - Tauschen holt es nach oben, Im Wechsel spielt beide. */
+.page.tool .rud-tool.rud-pair-on > .staff-card { flex: 1 1 0; min-height: 0; }
+.page.tool .rud-tool.rud-pair-on > .staff-card.rud-card2 { margin-top: 12px; display: flex; flex-direction: column; }
+.page.tool:not(.stage) .rud-tool.rud-pair-on .rud-staff-box { flex: 1 1 0; height: auto; min-height: 84px; max-height: none; }
+.rud-card2.on .rud-pair-staff { box-shadow: inset 0 0 0 2px rgba(92, 200, 184, 0.55); border-radius: 12px; }
+.rud-title2.off { opacity: .55; }
+.rud-pair-foot { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .rud-pair-btn {
-  flex: 0 0 auto; min-height: 40px; padding: 0 12px; border-radius: 999px;
+  flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 999px;
   border: 1px solid rgba(92, 200, 184, 0.7); background: #fff; color: #0b3d38;
   font: 800 13px Figtree, sans-serif; white-space: nowrap;
 }
