@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { EULA_URL, FULL_PRODUCT_ID, SUB_PRODUCT_ID, iosApp, nativeApp } from "../src/lib/demo.js";
+import { EULA_URL, FULL_PRODUCT_ID, SUB_PRODUCT_ID, TRIAL_PRODUCT_ID, iosApp, nativeApp } from "../src/lib/demo.js";
 import {
   buyYearly, entitlementFromPurchases, openManageSubscriptions, ownsActiveSubscription, priceFromProducts,
   refreshEntitlement, subscriptionActive, subscriptionUntil, transactionGrantsSub, watchEntitlement,
@@ -18,6 +18,7 @@ const sub = (extra = {}) => ({ productIdentifier: SUB_PRODUCT_ID, transactionId:
 test("Produkt-IDs", () => {
   assert.equal(SUB_PRODUCT_ID, "de.schlagfertig.control.yearly");
   assert.equal(FULL_PRODUCT_ID, "de.schlagfertig.control.full");
+  assert.equal(TRIAL_PRODUCT_ID, "de.schlagfertig.control.trial14");
   assert.equal(EULA_URL, "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/");
 });
 
@@ -182,9 +183,13 @@ test("Verdrahtung: Transaktions-Event, resume, Produkt-ID, kein Festtext", () =>
   assert.equal(app.split("<DemoPaywall").length - 1, 2);
   assert.equal(app.split("sub={storeSub.product}").length - 1, 3);
   assert.match(app, /<Access[\s\S]*sub=\{storeSub\.product\}/);
-  // Die Produkt-ID des Abos steht nur in demo.js
+  // Produkt-IDs stehen nur in demo.js
   const src = ["../src/lib/iap.js", "../src/lib/Paywall.jsx", "../src/lib/subscriptionText.js", "../src/App.jsx"];
-  for (const f of src) assert.doesNotMatch(readFileSync(new URL(f, import.meta.url), "utf8"), /control\.yearly/);
+  for (const f of src) {
+    const code = readFileSync(new URL(f, import.meta.url), "utf8");
+    assert.doesNotMatch(code, /control\.yearly/);
+    assert.doesNotMatch(code, /control\.trial14/);
+  }
   // Der Abo-Preis und die Testdauer sind nirgends fest eingebaut
   const paywall = readFileSync(new URL("../src/lib/Paywall.jsx", import.meta.url), "utf8");
   const text = readFileSync(new URL("../src/lib/subscriptionText.js", import.meta.url), "utf8");

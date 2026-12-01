@@ -177,4 +177,9 @@ export const EN2 = {
   "Abbrechen": "Cancel",
   "Das hat leider nicht geklappt. Prüfe deine Verbindung oder schreib mir eine Mail.": "That didn't work. Please check your connection or send me an email.",
   "Per E-Mail schicken": "Send by email",
+
+  // Eigene 14-Tage-Testphase
+  "Testphase starten": "Start free trial",
+  "Diese Testphase kannst du nur einmal nutzen.": "This free trial can only be used once.",
+  "Kostenlose Version": "Free version",
 };

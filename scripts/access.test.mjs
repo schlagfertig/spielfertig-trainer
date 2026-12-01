@@ -16,11 +16,11 @@ test("Datum: de 18.11.2027, en 18 Nov 2027", () => {
   assert.equal(accessDate(NaN, "de"), "");
 });
 
-test("Status: nicht frei = Testversion", () => {
+test("Status: nicht frei = Kostenlose Version", () => {
   const s = accessStatus({ unlocked: false, lang: "de" });
   assert.equal(s.kind, "test");
-  assert.equal(s.title, "Testversion");
-  assert.equal(accessStatus({ unlocked: false, lang: "en" }).title, "Trial version");
+  assert.equal(s.title, "Kostenlose Version");
+  assert.equal(accessStatus({ unlocked: false, lang: "en" }).title, "Free version");
 });
 
 test("Status: Vollversion, auch ohne Details (älterer Stand, Tester-Code)", () => {
