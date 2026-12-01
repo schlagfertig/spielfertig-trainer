@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { accessStatus, accessDate } from "../src/lib/accessText.js";
+import { accessStatus, accessDate, daysLeft, trialRemainingLine } from "../src/lib/accessText.js";
 import { entitlementDetail } from "../src/lib/iap.js";
 import { SUB_PRODUCT_ID, FULL_PRODUCT_ID, freeView } from "../src/lib/demo.js";
 
@@ -50,9 +50,26 @@ test("Status: Jahresabo mit Verlängerung, gekündigt, ohne Angabe", () => {
 });
 
 test("Status: Testphase und Kulanzzeit", () => {
-  const trial = accessStatus({ unlocked: true, info: { via: "sub", until: UNTIL, trial: true, willCancel: false }, lang: "de" });
+  const now = Date.parse("2027-11-08T10:00:00Z");
+  const trial = accessStatus({ unlocked: true, info: { via: "sub", until: UNTIL, trial: true, willCancel: false }, lang: "de", now });
   assert.equal(trial.kind, "trial");
-  assert.match(trial.lines[0], /Gratis-Testphase läuft bis 18\.11\.2027/);
+  assert.equal(daysLeft(UNTIL, now), 10);
+  assert.equal(trialRemainingLine(UNTIL, "de", now), "Noch 10 Tage gratis");
+  assert.equal(trial.lines[0], "Noch 10 Tage gratis");
+  assert.match(trial.lines[1], /Gratis-Testphase läuft bis 18\.11\.2027/);
+  assert.match(trial.lines.join(" "), /sofort über „Abo verwalten“/);
+  assert.match(trial.lines.join(" "), /behältst trotzdem die volle Testphase/);
+  assert.match(trial.lines.join(" "), /nichts abgebucht/);
+  const en = accessStatus({ unlocked: true, info: { via: "sub", until: UNTIL, trial: true, willCancel: false }, lang: "en", now });
+  assert.equal(en.lines[0], "10 days of your free trial left");
+  assert.match(en.lines.join(" "), /cancel immediately with “Manage subscription”/);
+  assert.match(en.lines.join(" "), /you will not be charged/);
+  assert.ok(!/canceled/i.test(en.lines.join(" ")), "British English: cancelled, not canceled");
+  assert.equal(trialRemainingLine(UNTIL, "de", Date.parse("2027-11-18T09:00:00Z")), "Letzter Tag gratis");
+  assert.equal(trialRemainingLine(UNTIL, "en", Date.parse("2027-11-18T09:00:00Z")), "Last day of your free trial");
+  const cancelled = accessStatus({ unlocked: true, info: { via: "sub", until: UNTIL, trial: true, willCancel: true }, lang: "de", now });
+  assert.match(cancelled.lines.join(" "), /Du hast gekündigt: danach endet der Zugang/);
+  assert.ok(!cancelled.lines.join(" ").includes("sofort über"));
   const grace = accessStatus({ unlocked: true, info: { via: "sub", until: UNTIL, state: "inGracePeriod" }, lang: "en" });
   assert.equal(grace.kind, "grace");
   assert.equal(grace.tone, "warn");
