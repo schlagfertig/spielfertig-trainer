@@ -1,6 +1,9 @@
 // Englisch: deutscher Originaltext → Übersetzung
 export const EN = {
   // Home
+  "Bereiche": "Sections",
+  "Mein Üben": "My practice",
+  "Start": "Start",
   "Nochmal": "Again",
   "Loslegen": "Get started",
   "Erste Übung starten": "Start your first lesson",

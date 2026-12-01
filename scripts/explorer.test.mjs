@@ -1,0 +1,32 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { EXPLORER_MQ, isExplorer, EXPLORER_ITEMS } from "../src/lib/explorer.js";
+
+test("Explorer nur auf großen Querformat-Bildschirmen", () => {
+  assert.equal(EXPLORER_MQ, "(orientation: landscape) and (min-width: 1024px) and (min-height: 600px)");
+  assert.equal(isExplorer(1440, 900), true);   // Mac
+  assert.equal(isExplorer(1920, 1080), true);  // Mac groß
+  assert.equal(isExplorer(1180, 820), true);   // iPad quer
+  assert.equal(isExplorer(1366, 1024), true);  // iPad Pro quer
+  assert.equal(isExplorer(820, 1180), false);  // iPad hochkant: wie bisher
+  assert.equal(isExplorer(390, 844), false);   // iPhone
+  assert.equal(isExplorer(844, 390), false);   // iPhone quer
+  assert.equal(isExplorer(932, 430), false);   // iPhone quer groß
+});
+
+test("Seitenleiste: alle Bereiche der Startseite, Heute zuerst, keine doppelt", () => {
+  const ids = EXPLORER_ITEMS.map((x) => x.id);
+  assert.equal(ids[0], "home");
+  for (const id of ["rudiments", "dice", "click", "pyramid", "stick", "rhythm", "diary", "archive", "lexicon"]) assert.ok(ids.includes(id), id);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("Übergang: Trichter-Effekt mit Fallback für reduzierte Bewegung, Logo-Metronom in der Leiste", () => {
+  const css = readFileSync(new URL("../src/styles-explorer.css", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  assert.match(css, /@keyframes sfxGenieIn/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.match(css, /backdrop-filter: blur/);
+  assert.match(app, /className="sfx-side"[\s\S]*<LogoMetronome \/>/);
+});
