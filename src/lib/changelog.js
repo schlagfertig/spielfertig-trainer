@@ -5,6 +5,13 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-01",
+    items: [
+      { de: "Startseite auf Mac und iPad: Auf großen Bildschirmen stehen die Kacheln jetzt in mehreren Spalten nebeneinander, das Logo bleibt links. Ein größeres Fenster zeigt mehr Kacheln auf einmal, statt sie breiter zu ziehen. Auf dem iPad hochkant sind es zwei Spalten. Auf dem iPhone bleibt alles wie bisher.",
+        en: "Home screen on Mac and iPad: on large screens the tiles now sit side by side in several columns, with the logo staying on the left. A bigger window shows more tiles at once instead of stretching them wider. On iPad in portrait there are two columns. On iPhone nothing changes." },
+    ],
+  },
+  {
     date: "2026-11-30",
     items: [
       { de: "Noten-Vollbild: Titel und die Leiste mit Notiz, Stift und Marker bleiben unter der Statusleiste und liegen nicht mehr übereinander.",

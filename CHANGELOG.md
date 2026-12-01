@@ -4,6 +4,10 @@ Alle für Nutzer sichtbaren Änderungen, nach Datum gruppiert (neueste zuerst).
 Kleine Fix-Commits sind dem jeweiligen Feature zugeordnet; reine Technik (Build-Fixes,
 Wiederherstellungen, Refactorings) ist weggelassen. Commits in Klammern (Kurz-SHA).
 
+## 01.12.2026
+
+- Startseite auf Mac und iPad: Auf großen Bildschirmen stehen die Kacheln in mehreren Spalten nebeneinander, das Logo bleibt links. Ein größeres Fenster zeigt mehr Kacheln statt breiterer. iPad hochkant: zwei Spalten. iPhone unverändert.
+
 ## 30.11.2026
 
 - Noten-Vollbild: Titel und die Leiste mit Notiz, Stift und Marker bleiben unter der Statusleiste und liegen nicht mehr übereinander.
