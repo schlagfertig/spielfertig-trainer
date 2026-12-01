@@ -4,6 +4,10 @@ Alle für Nutzer sichtbaren Änderungen, nach Datum gruppiert (neueste zuerst).
 Kleine Fix-Commits sind dem jeweiligen Feature zugeordnet; reine Technik (Build-Fixes,
 Wiederherstellungen, Refactorings) ist weggelassen. Commits in Klammern (Kurz-SHA).
 
+## 1.12.2026
+
+- Neue 14-Tage-Testphase: Du startest sie in der App, danach endet sie von selbst — ohne Abo und ohne Zahlung. Anschließend ist wieder die kostenlose Version da. Die Vollversion oder das Jahresabo kannst du jederzeit nehmen.
+
 ## 30.11.2026
 
 - Noten-Vollbild: Titel und die Leiste mit Notiz, Stift und Marker bleiben unter der Statusleiste und liegen nicht mehr übereinander.

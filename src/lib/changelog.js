@@ -5,6 +5,13 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-01",
+    items: [
+      { de: "Neue 14-Tage-Testphase: Du startest sie in der App, danach endet sie von selbst — ohne Abo und ohne Zahlung. Anschließend ist wieder die kostenlose Version da. Die Vollversion oder das Jahresabo kannst du jederzeit nehmen.",
+        en: "New 14-day trial: you start it in the app, then it ends on its own — no subscription and no charge. After that the free version returns. You can take the full version or the annual subscription at any time." },
+    ],
+  },
+  {
     date: "2026-11-30",
     items: [
       { de: "Noten-Vollbild: Titel und die Leiste mit Notiz, Stift und Marker bleiben unter der Statusleiste und liegen nicht mehr übereinander.",
