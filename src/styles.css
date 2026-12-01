@@ -1195,6 +1195,8 @@ body:has(.page.view-lexicon), body:has(.page.view-lexicon) #root, .page.tool.vie
 .paywall-per { color: #9aa6aa; font: 700 17px Figtree, sans-serif; letter-spacing: 0; }
 .paywall-trial { margin: 0; color: #c5d0d2; font-size: 15px; line-height: 1.35; }
 .paywall-trial.is-on { color: #e8b84b; font-weight: 800; }
+.paywall-cancel-hint { margin: 0; color: #f4f7f6; font-size: 15px; line-height: 1.4; font-weight: 600; }
+.paywall-owned .paywall-sub { margin: 0; text-align: center; }
 .paywall-subs-on { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; text-align: center; }
 .paywall-legal { margin-top: 14px; padding-top: 10px; border-top: 1px solid #2f383d; color: #9aa6aa; font-size: 13px; line-height: 1.4; }
 .paywall-legal p { margin: 0 0 8px; }

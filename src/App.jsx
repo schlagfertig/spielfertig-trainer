@@ -560,7 +560,7 @@ export default function App() {
           : view === "impressum" ? <Legal topic="impressum" onOpen={open} />
           : view === "datenschutz" ? <Legal topic="datenschutz" onOpen={open} />
           : view === "news" ? <News />
-          : view === "zugang" ? <Access onChange={() => setUnlockedState(isUnlocked())} />
+          : view === "zugang" ? <Access onChange={() => setUnlockedState(isUnlocked())} price={storePrice} sub={storeSub.product} subPrice={storeSub.price} onOpenLegal={open} />
           : view === "click" ? <ClickTrainer preset={preset} />
           : view === "pyramid" ? <PyramidTrainer preset={preset} />
           : view === "stick" ? <StickControl preset={preset} />

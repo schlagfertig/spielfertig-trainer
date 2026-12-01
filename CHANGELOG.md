@@ -4,6 +4,10 @@ Alle für Nutzer sichtbaren Änderungen, nach Datum gruppiert (neueste zuerst).
 Kleine Fix-Commits sind dem jeweiligen Feature zugeordnet; reine Technik (Build-Fixes,
 Wiederherstellungen, Refactorings) ist weggelassen. Commits in Klammern (Kurz-SHA).
 
+## 1.12.2026
+
+- Jahresabo: Bei der Gratis-Testphase steht jetzt klar, dass du sofort kündigen kannst und die volle Testphase trotzdem behältst — ohne Zahlung, wenn du vor dem Ende kündigst.
+
 ## 30.11.2026
 
 - Noten-Vollbild: Titel und die Leiste mit Notiz, Stift und Marker bleiben unter der Statusleiste und liegen nicht mehr übereinander.
