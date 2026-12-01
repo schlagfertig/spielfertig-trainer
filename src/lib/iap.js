@@ -4,7 +4,8 @@
 // Das Plugin wird nur in der nativen Hülle geladen. Web und Tests rufen es nicht auf.
 
 import {
-  FULL_PRODUCT_ID, SUB_PRODUCT_ID, TESTER_UNLOCK, iosApp, nativeApp, setAccessInfo, setUnlockSource, setUnlocked, unlockSource,
+  FULL_PRODUCT_ID, SUB_PRODUCT_ID, TESTER_UNLOCK, TRIAL_DAYS, TRIAL_PRODUCT_ID, iosApp, nativeApp,
+  setAccessInfo, setTrialOffer, setUnlockSource, setUnlocked, unlockSource,
 } from "./demo.js";
 import { isTestIgnoreFullActive } from "./storeEnv.js";
 
@@ -82,10 +83,89 @@ export function subscriptionUntil(purchases, now = Date.now()) {
   return best;
 }
 
-// Eine Antwort für „ist die App frei?“. via: "full" hat Vorrang vor "sub".
+// Kaufzeit der Testphase: ursprüngliches Datum, sonst purchaseDate (ISO).
+export function trialStartMs(p) {
+  if (!p || typeof p !== "object") return null;
+  for (const key of ["originalPurchaseDate", "purchaseDate", "transactionDate"]) {
+    const t = Date.parse(p[key]);
+    if (Number.isFinite(t)) return t;
+  }
+  return null;
+}
+
+export function trialUntilMs(p, days = TRIAL_DAYS) {
+  const start = trialStartMs(p);
+  if (start == null) return null;
+  const n = Number(days);
+  const length = Number.isFinite(n) && n > 0 ? n : TRIAL_DAYS;
+  return start + length * 24 * 60 * 60 * 1000;
+}
+
+export function trialPurchaseOk(p) {
+  if (!p || typeof p !== "object" || p.productIdentifier !== TRIAL_PRODUCT_ID) return false;
+  if (p.revocationDate) return false;
+  return purchaseStateOk(p);
+}
+
+export function trialActive(p, now = Date.now()) {
+  if (!trialPurchaseOk(p)) return false;
+  const until = trialUntilMs(p);
+  return until != null && until > now;
+}
+
+export function ownsActiveTrial(purchases, now = Date.now()) {
+  return Array.isArray(purchases) && purchases.some((p) => trialActive(p, now));
+}
+
+export function trialUntil(purchases, now = Date.now()) {
+  if (!Array.isArray(purchases)) return null;
+  let best = null;
+  for (const p of purchases) {
+    if (!trialActive(p, now)) continue;
+    const t = trialUntilMs(p);
+    if (t != null && (best == null || t > best)) best = t;
+  }
+  return best;
+}
+
+function trialStartOf(purchases, now = Date.now()) {
+  if (!Array.isArray(purchases)) return null;
+  let start = null;
+  for (const p of purchases) {
+    if (!trialActive(p, now)) continue;
+    const s = trialStartMs(p);
+    if (s != null && (start == null || s < start)) start = s;
+  }
+  return start;
+}
+
+// Jede Jahresabo-Transaktion (auch abgelaufen oder widerrufen) zählt: keine zweite Testphase nach Apples Intro oder einem Abo.
+export function hadSubscription(purchases) {
+  if (!Array.isArray(purchases)) return false;
+  return purchases.some((p) => p && p.productIdentifier === SUB_PRODUCT_ID && (p.transactionId || trialStartMs(p) != null));
+}
+
+export function hadTrialProduct(purchases) {
+  if (!Array.isArray(purchases)) return false;
+  return purchases.some((p) => p && p.productIdentifier === TRIAL_PRODUCT_ID && (p.transactionId || trialStartMs(p) != null));
+}
+
+// Startbar nur, wenn weder Vollversion (aktuell) noch jemals Abo/Intro noch die Testphase selbst schon gekauft wurde.
+export function canStartTrial(purchases) {
+  if (ownsFullProduct(purchases)) return false;
+  if (hadSubscription(purchases) || hadTrialProduct(purchases)) return false;
+  return true;
+}
+
+export function trialOfferFromPurchases(purchases) {
+  return { eligible: canStartTrial(purchases), used: hadTrialProduct(purchases) };
+}
+
+// Eine Antwort für „ist die App frei?“. via: "full" vor "sub" vor "trial".
 export function entitlementFromPurchases(purchases, now = Date.now()) {
   if (ownsFullProduct(purchases) && !isTestIgnoreFullActive()) return { owned: true, via: "full", until: null };
   if (ownsActiveSubscription(purchases, now)) return { owned: true, via: "sub", until: subscriptionUntil(purchases, now) };
+  if (ownsActiveTrial(purchases, now)) return { owned: true, via: "trial", until: trialUntil(purchases, now) };
   return { owned: false, via: null, until: null };
 }
 
@@ -95,6 +175,7 @@ export function entitlementDetail(purchases, now = Date.now()) {
   const e = entitlementFromPurchases(purchases, now);
   if (!e.owned) return null;
   if (e.via === "full") return { via: "full" };
+  if (e.via === "trial") return { via: "trial", until: e.until, started: trialStartOf(purchases, now) };
   let best = null;
   let bestT = -Infinity;
   for (const p of purchases) {
@@ -117,6 +198,12 @@ export function transactionGrantsSub(tx, now = Date.now()) {
   if (!tx || typeof tx !== "object") return false;
   if (tx.productIdentifier !== SUB_PRODUCT_ID) return false;
   return subscriptionActive(tx, now);
+}
+
+export function transactionGrantsTrial(tx, now = Date.now()) {
+  if (!tx || typeof tx !== "object") return false;
+  if (tx.productIdentifier !== TRIAL_PRODUCT_ID) return false;
+  return trialActive(tx, now);
 }
 
 function storePriceTexts(product) {
@@ -180,7 +267,7 @@ async function readStoreInfo() {
   }
   const withSub = iosApp();
   const { products } = await NativePurchases.getProducts({
-    productIdentifiers: withSub ? [FULL_PRODUCT_ID, SUB_PRODUCT_ID] : [FULL_PRODUCT_ID],
+    productIdentifiers: withSub ? [FULL_PRODUCT_ID, SUB_PRODUCT_ID, TRIAL_PRODUCT_ID] : [FULL_PRODUCT_ID],
     productType: PURCHASE_TYPE.INAPP,
   });
   const list = Array.isArray(products) ? products : [];
@@ -224,11 +311,12 @@ export async function refreshEntitlement({ resume = false } = {}) {
   try {
     const purchases = await fetchPurchases();
     const { owned, via, until } = entitlementFromPurchases(purchases);
+    setTrialOffer(trialOfferFromPurchases(purchases));
     if (owned) {
       setUnlocked(true);
       setUnlockSource(via);
       setAccessInfo(entitlementDetail(purchases));
-    } else if (!TESTER_UNLOCK && (!resume || unlockSource() === "sub" || isTestIgnoreFullActive())) {
+    } else if (!TESTER_UNLOCK && (!resume || unlockSource() === "sub" || unlockSource() === "trial" || isTestIgnoreFullActive())) {
       setUnlocked(false);
       if (isTestIgnoreFullActive()) { setUnlockSource(""); setAccessInfo(null); }
     }
@@ -361,6 +449,75 @@ export async function buyYearly() {
   }
 }
 
+// Eigene 14-Tage-Testphase kaufen (Preis 0, nicht verbrauchbar, nur iOS). Kein Abo, keine Verlängerung.
+export async function buyTrial() {
+  if (!iosApp()) {
+    return { ok: false, reason: "not-native", productId: TRIAL_PRODUCT_ID };
+  }
+  try {
+    const current = await fetchPurchases();
+    if (!canStartTrial(current)) {
+      const res = entitlementFromPurchases(current);
+      if (res.owned) {
+        setUnlocked(true);
+        setUnlockSource(res.via);
+        setAccessInfo(entitlementDetail(current));
+        setTrialOffer(trialOfferFromPurchases(current));
+        return { ok: true, productId: res.via === "trial" ? TRIAL_PRODUCT_ID : res.via === "sub" ? SUB_PRODUCT_ID : FULL_PRODUCT_ID };
+      }
+      setTrialOffer(trialOfferFromPurchases(current));
+      return { ok: false, reason: "ineligible", productId: TRIAL_PRODUCT_ID };
+    }
+    const { NativePurchases, PURCHASE_TYPE } = await loadPlugin();
+    const support = await NativePurchases.isBillingSupported();
+    if (!support?.isBillingSupported) {
+      return { ok: false, reason: "unavailable", productId: TRIAL_PRODUCT_ID };
+    }
+    const tx = await NativePurchases.purchaseProduct({
+      productIdentifier: TRIAL_PRODUCT_ID,
+      productType: PURCHASE_TYPE.INAPP,
+      quantity: 1,
+      isConsumable: false,
+    });
+    if (!transactionGrantsTrial(tx)) {
+      try {
+        const list = await fetchPurchases();
+        const res = entitlementFromPurchases(list);
+        setTrialOffer(trialOfferFromPurchases(list));
+        if (res.owned) { setUnlocked(true); setUnlockSource(res.via); setAccessInfo(entitlementDetail(list)); return { ok: true, productId: TRIAL_PRODUCT_ID }; }
+        if (hadTrialProduct(list)) return { ok: false, reason: "ineligible", productId: TRIAL_PRODUCT_ID };
+      } catch { /* Fehler-Text */ }
+      return { ok: false, reason: "error", productId: TRIAL_PRODUCT_ID };
+    }
+    const until = trialUntilMs(tx);
+    setUnlocked(true);
+    setUnlockSource("trial");
+    setAccessInfo({ via: "trial", until, started: trialStartMs(tx) });
+    setTrialOffer({ eligible: false, used: true });
+    return { ok: true, productId: TRIAL_PRODUCT_ID };
+  } catch (err) {
+    const kind = purchaseFailureKind(err);
+    if (kind === "sheet") {
+      try {
+        const list = await fetchPurchases();
+        const res = entitlementFromPurchases(list);
+        setTrialOffer(trialOfferFromPurchases(list));
+        if (res.owned) {
+          setUnlocked(true);
+          setUnlockSource(res.via);
+          setAccessInfo(entitlementDetail(list));
+          return { ok: true, productId: TRIAL_PRODUCT_ID };
+        }
+        if (hadTrialProduct(list) || !canStartTrial(list)) return { ok: false, reason: "ineligible", productId: TRIAL_PRODUCT_ID };
+      } catch { /* Abbruch-Text */ }
+      return { ok: false, reason: "cancel", productId: TRIAL_PRODUCT_ID };
+    }
+    if (kind === "cancel") return { ok: false, reason: "cancel", productId: TRIAL_PRODUCT_ID };
+    if (kind === "pending") return { ok: false, reason: "pending", productId: TRIAL_PRODUCT_ID };
+    return { ok: false, reason: "error", productId: TRIAL_PRODUCT_ID };
+  }
+}
+
 // Apple-ID-Einstellungen für Abos (kündigen, ändern). Nur iOS.
 export async function openManageSubscriptions() {
   if (!iosApp()) return false;
@@ -373,7 +530,7 @@ export async function openManageSubscriptions() {
   }
 }
 
-// „Kauf wiederherstellen“: Vollversion und Jahresabo.
+// „Kauf wiederherstellen“: Vollversion, Jahresabo und laufende Testphase.
 export async function restoreFullVersion() {
   if (!nativeApp()) {
     return { ok: false, reason: "not-native", productId: FULL_PRODUCT_ID };

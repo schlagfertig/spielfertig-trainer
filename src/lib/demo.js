@@ -50,9 +50,14 @@ export function fallbackPrice(lang) {
 export const PAYWALL_EVENT = "sf-paywall";
 // Einmal-Kauf der vollen App (App Store Connect, nicht verbrauchbar). Nur diese eine Stelle.
 export const FULL_PRODUCT_ID = "de.schlagfertig.control.full";
-// Jahresabo (auto-renewable, Gruppe „Schlagfertig Vollzugang“, 14 Tage Gratis-Test als Einführungsangebot).
-// Vollversion ODER aktives Abo schaltet dasselbe frei. Preis, Dauer und Testphase kommen aus dem Store, nie von hier.
+// Jahresabo (auto-renewable, Gruppe „Schlagfertig Vollzugang“).
+// Vollversion ODER aktives Abo ODER eine laufende App-Testphase schaltet dasselbe frei.
+// Preis und Abo-Dauer kommen aus dem Store. Eine Apple-Einführungsphase am Abo liest die App weiter,
+// falls sie in App Store Connect noch steht; die eigene Testphase hängt am Produkt unten.
 export const SUB_PRODUCT_ID = "de.schlagfertig.control.yearly";
+// Kostenlose 14-Tage-Testphase (nicht verbrauchbar, Preis 0). Name in App Store Connect: „14-day Trial“ / „14-Tage-Testphase“.
+export const TRIAL_PRODUCT_ID = "de.schlagfertig.control.trial14";
+export const TRIAL_DAYS = 14;
 // Apples Standard-Nutzungsbedingungen (EULA) für das Abo (App Review 3.1.2).
 export const EULA_URL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 // Literal, damit der Store-Build das Code-Feld wegoptimiert (Guideline 3.1.1).
@@ -79,19 +84,27 @@ const FREE = new Set([
   "rudiments", "dice", "stick", "diary", "rhythm", "pyramid",
 ]);
 
+// Ob eine gemerkte Testphase (Quelle „trial“) jetzt noch gilt. Rein, damit Tests ohne Store-Flag prüfen können.
+export function trialUnlockValid(source, info, now = Date.now()) {
+  if (source !== "trial") return true;
+  const until = info && Number.isFinite(info.until) ? info.until : null;
+  return until != null && until > now;
+}
+
 export function isUnlocked() {
   if (!DEMO_ON) return true;
   try {
     if (localStorage.getItem(KEY) !== "1") return false;
     // In der TestFlight-Sandbox darf der Schalter nur die Vollversion ausblenden.
     // Ohne erkannte Sandbox (Produktion, Web) gilt die Vorliebe nicht.
-    if (isTestIgnoreFullActive() && unlockSource() !== "sub") return false;
+    if (isTestIgnoreFullActive() && unlockSource() !== "sub" && unlockSource() !== "trial") return false;
+    if (!trialUnlockValid(unlockSource(), accessInfo())) return false;
     return true;
   } catch { return false; }
 }
 
-// Woher die Freischaltung kommt: "sub" (Jahresabo) oder "full" (Vollversion, eingelöster Code, älterer Stand ohne Eintrag).
-// Nur ein Abo wird beim Zurückkehren in die App wieder zugesperrt, wenn es abgelaufen ist. Alles andere bleibt offen.
+// Woher die Freischaltung kommt: "sub" (Jahresabo), "trial" (eigene 14-Tage-Testphase) oder "full" (Vollversion, eingelöster Code, älterer Stand ohne Eintrag).
+// Abo und Testphase werden beim Zurückkehren in die App wieder zugesperrt, wenn sie abgelaufen sind. Die Vollversion bleibt offen.
 const SRC_KEY = "sf-unlocked-src";
 export function unlockSource() {
   try { return localStorage.getItem(SRC_KEY) || ""; } catch { return ""; }
@@ -108,6 +121,24 @@ export function setAccessInfo(info) {
   try {
     if (info && typeof info === "object") localStorage.setItem(ACCESS_KEY, JSON.stringify(info));
     else localStorage.removeItem(ACCESS_KEY);
+  } catch { /* ignore */ }
+}
+
+// Ob die eigene Testphase noch startbar ist bzw. schon genutzt wurde. Kommt aus der letzten Store-Prüfung.
+const TRIAL_KEY = "sf-trial";
+export function trialOffer() {
+  try {
+    const v = JSON.parse(localStorage.getItem(TRIAL_KEY) || "null");
+    if (v && typeof v === "object") {
+      return { eligible: v.eligible !== false, used: v.used === true };
+    }
+  } catch { /* ignore */ }
+  return { eligible: true, used: false };
+}
+export function setTrialOffer(info) {
+  try {
+    if (info && typeof info === "object") localStorage.setItem(TRIAL_KEY, JSON.stringify({ eligible: info.eligible !== false, used: info.used === true }));
+    else localStorage.removeItem(TRIAL_KEY);
   } catch { /* ignore */ }
 }
 
@@ -157,6 +188,15 @@ export async function purchaseFullVersion() {
   }
   const { buyFullVersion } = await import("./iap.js");
   return buyFullVersion();
+}
+
+// Eigene 14-Tage-Testphase (nur iOS). Öffnet das kostenlose Store-Produkt, ohne Abo und ohne Verlängerung.
+export async function startAppTrial() {
+  if (!iosApp()) {
+    return { ok: false, reason: "not-native", productId: TRIAL_PRODUCT_ID };
+  }
+  const { buyTrial } = await import("./iap.js");
+  return buyTrial();
 }
 
 export function rudimentOpen(id, unlocked = isUnlocked()) {

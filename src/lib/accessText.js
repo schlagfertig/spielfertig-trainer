@@ -1,3 +1,5 @@
+import { trialActiveCopy } from "./trialText.js";
+
 // „Mein Zugang“: aus dem gemerkten Zugang (demo.js accessInfo) wird eine kurze Statusanzeige.
 // Rein und ohne Browser, damit die Texte testbar sind. Datum: lokale Zeit, de „17.11.2027“, en „17 Nov 2027“.
 
@@ -12,22 +14,32 @@ export function accessDate(ms, lang = "de") {
 }
 
 // → { kind, tone, title, lines[] }
-// kind: "test" (nicht frei) | "full" | "sub" | "trial" (Abo in der Gratis-Testphase) | "grace" (Zahlung offen)
+// kind: "test" (nicht frei) | "full" | "sub" | "trial" (Abo in Apples Gratis-Testphase) | "appTrial" (eigene 14-Tage-Testphase) | "grace"
 // tone: "ok" (türkis) | "warn" (gold, sparsam) | "idle" (grau)
 // Ob ein Gratis-Code eingelöst wurde, sagt StoreKit nicht: das zeigt „Vollversion“.
-export function accessStatus({ unlocked, source = "", info = null, lang = "de" }) {
+export function accessStatus({ unlocked, source = "", info = null, lang = "de", trialUsed = false, now = Date.now() }) {
   const en = lang === "en";
   if (!unlocked) {
+    const lines = [en
+      ? "Part of the app is free. The full version unlocks everything."
+      : "Ein Teil der App ist gratis. Die Vollversion schaltet alles frei."];
+    if (trialUsed) {
+      lines.unshift(en
+        ? "Your free trial has ended."
+        : "Deine Testphase ist beendet.");
+    }
     return {
       kind: "test",
       tone: "idle",
-      title: en ? "Trial version" : "Testversion",
-      lines: [en
-        ? "Part of the app is free. The full version unlocks everything."
-        : "Ein Teil der App ist gratis. Die Vollversion schaltet alles frei."],
+      title: en ? "Free version" : "Kostenlose Version",
+      lines,
     };
   }
-  const via = (info && info.via) || (source === "sub" ? "sub" : "full");
+  const via = (info && info.via) || (source === "sub" ? "sub" : source === "trial" ? "trial" : "full");
+  if (via === "trial") {
+    const copy = trialActiveCopy({ until: info && Number.isFinite(info.until) ? info.until : null, lang, now });
+    return { kind: "appTrial", tone: "warn", title: copy.title, lines: copy.lines };
+  }
   if (via !== "sub") {
     return {
       kind: "full",
