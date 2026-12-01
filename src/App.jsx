@@ -530,7 +530,7 @@ export default function App() {
         <div className="top-row">
           {stage && !printOpen ? (
             <button className="ghost top-back" onClick={() => setStage(false)}>{t("Zurück")}</button>
-          ) : (
+          ) : explorer ? null : (
             <button className="ghost top-back" onClick={back}>{t("Zurück")}</button>
           )}
           <div className="top-right">
