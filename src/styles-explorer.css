@@ -1,0 +1,170 @@
+/* ENTWURF „Explorer“ (große Bildschirme: Mac-Fenster, iPad quer ab 1024×600).
+   Links feste Glas-Seitenleiste mit Logo (Metronom-Easter-Egg) und allen Bereichen,
+   rechts die Übung. Öffnen/Schließen mit weichem Trichter-Effekt (Genie) aus dem Eintrag.
+   iPhone und iPad hochkant rendern das gar nicht (useExplorer in App.jsx). */
+
+.sfx {
+  --sfx-w: 272px;
+  min-height: 100dvh;
+}
+.sfx-side {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sfx-w);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px) max(12px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgba(30, 36, 40, 0.62), rgba(22, 26, 29, 0.48));
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.35), 12px 0 40px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+/* Logo oben links - dasselbe LogoMetronome wie auf der Startseite (Antippen = Metronom). */
+.sfx-brand { flex: 0 0 auto; padding: 0 4px 6px; max-width: none; margin: 0; }
+.sfx-brand .hero.sfx-hero {
+  position: relative; left: auto; top: auto; transform: none;
+  width: 100%; max-width: none; padding: 0; margin: 0; min-height: 0; height: auto;
+  display: block;
+}
+.sfx-brand .hero.sfx-hero::before { display: none; }
+.sfx-brand .hero .logo,
+.sfx-brand .hero .logo-metro::before { width: 176px; margin: 0 auto 0 0; }
+.sfx-brand .logo-metro { width: 100%; transition: min-height .3s cubic-bezier(.22, .9, .24, 1); min-height: 0; }
+/* Easter Egg offen: Platz für Rad und ±5 in voller Leistenbreite, die Liste rückt weich nach unten. */
+.sfx-brand .logo-metro.open { min-height: 214px; }
+.sfx-brand .logo-dial { transform: scale(.86); transform-origin: 50% 50%; }
+.sfx-brand .logo-dial-x { top: 2px; left: 2px; z-index: 2; }
+.sfx-price { margin: 4px 0 0; color: #5cc8b8; font: 800 12px Figtree, sans-serif; letter-spacing: .02em; }
+
+.sfx-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 2px 8px;
+  scrollbar-width: thin;
+}
+.sfx-group {
+  margin: 12px 10px 4px;
+  font: 800 10px Figtree, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #8a969c;
+}
+.sfx-item {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: #e9eef0;
+  font: 600 14.5px Figtree, sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+.sfx-item .tile-icon {
+  position: static;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border-radius: 8px;
+}
+.sfx-item .tile-icon svg { width: 18px; height: 18px; }
+.sfx-label { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sfx-lock { color: #e8b84b; font-size: 18px; line-height: 1; }
+@media (hover: hover) {
+  .sfx-item:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.06); }
+}
+.sfx-item:active { transform: scale(.985); }
+.sfx-item:focus-visible { outline: 2px solid #5cc8b8; outline-offset: 1px; }
+.sfx-item.on {
+  background: linear-gradient(90deg, rgba(92, 200, 184, 0.26), rgba(92, 200, 184, 0.12));
+  border-color: rgba(92, 200, 184, 0.45);
+  color: #fff;
+}
+.sfx-item.on::before {
+  content: "";
+  position: absolute;
+  left: -3px; top: 9px; bottom: 9px;
+  width: 3px;
+  border-radius: 3px;
+  background: #5cc8b8;
+  box-shadow: 0 0 10px rgba(92, 200, 184, 0.7);
+}
+.sfx-tools { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; padding: 8px 4px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.sfx-tools .help-dot { position: static; }
+
+/* Inhaltsfläche rechts. Die Fläche ist Bezugsrahmen für alles „fixed“ in den Übungen
+   (transform), damit Kopfzeile, Rad-Spalte und Zahlenleiste in der Fläche bleiben. */
+.sfx-stage {
+  position: fixed;
+  top: 0; bottom: 0; right: 0;
+  left: var(--sfx-w);
+  overflow: hidden;
+  --gx: 0px;
+  --gy: 50%;
+}
+.sfx-pane {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  container-type: size;
+  transform: translateZ(0);
+  transform-origin: var(--gx) var(--gy);
+  will-change: transform, opacity;
+}
+/* vw → Breite der Inhaltsfläche: Rad-Spalte = linke Hälfte der Fläche, Noten rechts. */
+.sfx-pane .page.tool:has(.sf-land) {
+  --sf-dial-col-width: 50cqw;
+  --sf-land-content-left: 50cqw;
+  height: 100cqh;
+  max-height: 100cqh;
+}
+.sfx-pane .page.tool { min-height: 100cqh; }
+
+/* Trichter-Effekt (Genie): aus dem Eintrag links „herausgezogen“, erst schmal und flach, dann voll. */
+@media (prefers-reduced-motion: no-preference) {
+  .sfx-pane.is-in { animation: sfxGenieIn .44s cubic-bezier(.22, .9, .24, 1) both; }
+  .sfx-pane.is-out { animation: sfxGenieOut .24s cubic-bezier(.5, 0, .75, .3) both; pointer-events: none; }
+}
+@keyframes sfxGenieIn {
+  0%   { opacity: 0;   transform: translateZ(0) scale(.04, .08); filter: blur(8px); border-radius: 40px; }
+  35%  { opacity: .85; transform: translateZ(0) scale(.38, .72); filter: blur(3px); border-radius: 28px; }
+  70%  { opacity: 1;   transform: translateZ(0) scale(.94, .98); filter: blur(0); border-radius: 14px; }
+  100% { opacity: 1;   transform: translateZ(0) scale(1, 1); filter: none; border-radius: 0; }
+}
+@keyframes sfxGenieOut {
+  0%   { opacity: 1; transform: translateZ(0) scale(1, 1); filter: none; }
+  45%  { opacity: .8; transform: translateZ(0) scale(.6, .9); filter: blur(1px); }
+  100% { opacity: 0; transform: translateZ(0) scale(.05, .1); filter: blur(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sfx-pane.is-in { animation: sfxFade .2s ease both; }
+  .sfx-pane.is-out { animation: sfxFade .14s ease reverse both; pointer-events: none; }
+}
+@keyframes sfxFade { from { opacity: 0; } to { opacity: 1; } }
+
+/* „Heute“ (Startfläche im Explorer): Einstieg + Tagesquest nebeneinander, darunter Latenz und Fußzeile. */
+.sfx-today { max-width: 1100px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 28px) 28px 32px; box-sizing: border-box; }
+.sfx-today-title { margin: 0 0 14px; font: 400 34px "Bebas Neue", Oswald, sans-serif; letter-spacing: .06em; color: #e9eef0; }
+.sfx-today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+.sfx-today-grid .first-wrap, .sfx-today-grid .today-wrap { margin: 0; }
+.sfx-today .foot { margin-top: 24px; }
