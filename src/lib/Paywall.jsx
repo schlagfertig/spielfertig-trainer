@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { getLang, t } from "./i18n.js";
-import { DEMO_ON, EULA_URL, TESTER_UNLOCK, fallbackPrice, iosApp, isUnlocked, purchaseFullVersion, unlockCodeOk, unlockSource } from "./demo.js";
+import { DEMO_ON, EULA_URL, TESTER_UNLOCK, fallbackPrice, iosApp, isUnlocked, purchaseFullVersion, startAppTrial, trialOffer, unlockCodeOk, unlockSource, accessInfo } from "./demo.js";
 import { buyYearly, openManageSubscriptions, restoreFullVersion } from "./iap.js";
 import { subscriptionOffer } from "./subscriptionText.js";
+import { trialActiveCopy, trialStartCopy } from "./trialText.js";
 
 // Kauf-Blatt. Kaufen ruft purchaseFullVersion (in der nativen Hülle das Apple- bzw. Play-Kaufblatt).
 // Preis ist der Store-String, sonst fallbackPrice.
@@ -20,7 +21,13 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
   // Schon freigeschaltet (Kauf oder Wiederherstellen): Status statt Kaufen, damit niemand doppelt zahlt.
   const owned = isUnlocked();
   const ios = iosApp();
-  const viaSub = owned && unlockSource() === "sub";
+  const source = unlockSource();
+  const viaSub = owned && source === "sub";
+  const viaTrial = owned && source === "trial";
+  const offerState = trialOffer();
+  const lang = getLang();
+  const startCopy = trialStartCopy(lang, price, subPrice);
+  const activeCopy = viaTrial ? trialActiveCopy({ until: accessInfo()?.until, lang }) : null;
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -48,6 +55,21 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
       const res = await purchaseFullVersion();
       if (res?.ok) { onUnlock(); return; }
       setNote(buyNote(res));
+    } catch {
+      setNote("Kauf hat nicht geklappt. Bitte nochmal versuchen.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startTrial() {
+    if (busy) return;
+    setNote("");
+    setBusy(true);
+    try {
+      const res = await startAppTrial();
+      if (res?.ok) { onUnlock(); return; }
+      setNote(trialNote(res));
     } catch {
       setNote("Kauf hat nicht geklappt. Bitte nochmal versuchen.");
     } finally {
@@ -100,20 +122,39 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
         </div>
         <h2 id="paywall-title" className="paywall-title">{t("Volle App")}</h2>
         <img className="paywall-logo" src="/logo-vollversion.png" width="512" height="509" alt={t("Logo Schlagfertig Vollversion")} />
-        {owned ? (
+        {owned && !viaTrial ? (
           <div className="paywall-offer paywall-owned">
             <p className="paywall-status" role="status"><span aria-hidden="true">✓</span> {t("Bereits freigeschaltet")}</p>
           </div>
         ) : (
-          <PurchaseOptions
-            price={price}
-            sub={sub}
-            subPrice={subPrice}
-            busy={busy}
-            ios={ios}
-            onBuy={buy}
-            onSubscribe={subscribe}
-          />
+          <>
+            {viaTrial && activeCopy ? (
+              <div className="paywall-offer paywall-owned paywall-trial-status">
+                <p className="paywall-status" role="status">{activeCopy.remaining}</p>
+                {activeCopy.lines.slice(1).map((line) => <p className="paywall-sub" key={line}>{line}</p>)}
+              </div>
+            ) : null}
+            {ios && !viaTrial && offerState.eligible ? (
+              <section className="paywall-opt paywall-opt-trial" aria-labelledby="paywall-opt-trial">
+                <h3 className="paywall-opt-title" id="paywall-opt-trial">{startCopy.title}</h3>
+                <p className="paywall-trial is-on">{startCopy.lead}</p>
+                <p className="paywall-sub">{startCopy.after}</p>
+                <button type="button" className="paywall-buy" onClick={startTrial} disabled={busy}>{startCopy.startLabel}</button>
+              </section>
+            ) : null}
+            {ios && !viaTrial && offerState.used && !offerState.eligible ? (
+              <p className="paywall-sub">{startCopy.ended}</p>
+            ) : null}
+            <PurchaseOptions
+              price={price}
+              sub={sub}
+              subPrice={subPrice}
+              busy={busy}
+              ios={ios}
+              onBuy={buy}
+              onSubscribe={subscribe}
+            />
+          </>
         )}
         {viaSub ? (
           <p className="paywall-sub paywall-subs-on">
@@ -129,6 +170,7 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
         <p className="paywall-copy">{t("Kostenlos bleiben Erste Übung, No-Stick-Challenge, Tempo halten und Tempo steigern, Lexikon und das Tagebuch. Dazu sechs Rudiments (Single Stroke Roll, Double Stroke Open Roll, Single Paradiddle, Flam, Flam Tap, Drag), die du auch drucken kannst, der Würfel aus diesen sechs, Hand Control 1 und 2, die Rhythmuspyramide in Vierteln, Achteln und 16teln, die ersten zwei Hausaufgaben, die ersten zwei Karteikarten und eigene Grooves mit genau einem Takt zum Ausprobieren.")}</p>
         {ios ? (
           <div className="paywall-legal">
+            {ios && !viaTrial && offerState.eligible ? <p>{startCopy.legal}</p> : null}
             <p>{t("Jahresabo: Die Zahlung läuft über deine Apple-ID. Das Abo verlängert sich automatisch um ein weiteres Jahr, wenn du nicht mindestens 24 Stunden vor Ablauf des laufenden Zeitraums kündigst. Die Verlängerung wird dir innerhalb von 24 Stunden vor Ablauf berechnet.")}</p>
             <p>{t("Du verwaltest und kündigst das Abo jederzeit in den Einstellungen deiner Apple-ID (Einstellungen › Apple-ID › Abonnements). Eine Gratis-Testphase gibt es nur, wenn du sie noch nicht genutzt hast.")}</p>
             <p className="paywall-legal-links">
@@ -166,7 +208,7 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
 }
 
 // Kauf-Optionen (Einmalkauf + Jahresabo), gemeinsam für das Kauf-Blatt und „Mein Zugang“.
-export function PurchaseOptions({ price, sub = null, subPrice = null, busy = false, ios = false, showLegal = false, idPrefix = "paywall-opt", onBuy, onSubscribe, onOpenLegal }) {
+export function PurchaseOptions({ price, sub = null, subPrice = null, busy = false, ios = false, showLegal = false, showTrialLegal = false, idPrefix = "paywall-opt", onBuy, onSubscribe, onOpenLegal }) {
   const shownPrice = price || fallbackPrice(getLang());
   const lang = getLang();
   const offer = subscriptionOffer(sub, lang, subPrice);
@@ -201,6 +243,7 @@ export function PurchaseOptions({ price, sub = null, subPrice = null, busy = fal
       )}
       {ios && showLegal ? (
         <div className="paywall-legal">
+          {showTrialLegal ? <p>{trialStartCopy(getLang()).legal}</p> : null}
           <p>{t("Jahresabo: Die Zahlung läuft über deine Apple-ID. Das Abo verlängert sich automatisch um ein weiteres Jahr, wenn du nicht mindestens 24 Stunden vor Ablauf des laufenden Zeitraums kündigst. Die Verlängerung wird dir innerhalb von 24 Stunden vor Ablauf berechnet.")}</p>
           <p>{t("Du verwaltest und kündigst das Abo jederzeit in den Einstellungen deiner Apple-ID (Einstellungen › Apple-ID › Abonnements). Eine Gratis-Testphase gibt es nur, wenn du sie noch nicht genutzt hast.")}</p>
           <p className="paywall-legal-links">
@@ -214,6 +257,11 @@ export function PurchaseOptions({ price, sub = null, subPrice = null, busy = fal
   );
 }
 
+
+function trialNote(res) {
+  if (res?.reason === "ineligible") return "Diese Testphase kannst du nur einmal nutzen.";
+  return buyNote(res);
+}
 
 function buyNote(res) {
   if (res?.reason === "cancel") return "Kauf abgebrochen.";

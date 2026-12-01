@@ -1183,6 +1183,10 @@ body:has(.page.view-lexicon), body:has(.page.view-lexicon) #root, .page.tool.vie
   border: 1px solid #2f383d;
 }
 .paywall-opt-sub { border-color: rgba(92, 200, 184, 0.55); }
+.paywall-opt-trial { border-color: rgba(92, 200, 184, 0.7); margin: 0 0 10px; }
+.paywall-trial-status { flex-direction: column; align-items: stretch; gap: 4px; }
+.paywall-trial-status .paywall-sub { margin: 0; text-align: center; }
+.access .paywall-opt-trial { margin: 0; }
 .paywall-opt-title {
   margin: 0;
   color: #5cc8b8;

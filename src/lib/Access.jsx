@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { getLang, t } from "./i18n.js";
-import { accessInfo, iosApp, isUnlocked, nativeApp, purchaseFullVersion, unlockSource } from "./demo.js";
+import { accessInfo, iosApp, isUnlocked, nativeApp, purchaseFullVersion, startAppTrial, trialOffer, unlockSource } from "./demo.js";
 import { buyYearly, openManageSubscriptions, refreshEntitlement, restoreFullVersion, watchEntitlement } from "./iap.js";
 import { refreshSandboxStore, setTestIgnoreFullPref, showTestIgnoreSwitch, testIgnoreFullPref } from "./storeEnv.js";
 import { accessStatus } from "./accessText.js";
 import { PurchaseOptions, restoreNote } from "./Paywall.jsx";
+import { trialStartCopy } from "./trialText.js";
 
 // „Mein Zugang“: Status, bei Sperre dieselben Kauf-Optionen wie im Paywall, sonst nur Status und Wiederherstellen.
 // Erreichbar über den Fußbereich der Startseite (Store/native: ein Knopf „Mein Zugang“; Web bleibt unverändert).
@@ -42,8 +43,12 @@ export function Access({ onChange, price, sub = null, subPrice = null, onOpenLeg
   }
 
   const unlocked = isUnlocked();
-  const st = accessStatus({ unlocked, source: unlockSource(), info: accessInfo(), lang });
+  const offerState = trialOffer();
+  const st = accessStatus({ unlocked, source: unlockSource(), info: accessInfo(), lang, trialUsed: offerState.used });
   const manage = ios && st.kind !== "test" && (st.kind === "sub" || st.kind === "trial" || st.kind === "grace");
+  const viaTrial = unlocked && st.kind === "appTrial";
+  const showBuy = native && (!unlocked || viaTrial);
+  const startCopy = trialStartCopy(lang, price, subPrice);
 
   async function restore() {
     if (busy) return;
@@ -55,6 +60,21 @@ export function Access({ onChange, price, sub = null, subPrice = null, onOpenLeg
       else setNote(restoreNote(res));
     } catch {
       setNote("Wiederherstellen hat nicht geklappt. Bitte nochmal versuchen.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startTrial() {
+    if (busy) return;
+    setNote("");
+    setBusy(true);
+    try {
+      const res = await startAppTrial();
+      if (res?.ok) { setNote(""); reread(); }
+      else setNote(trialNote(res));
+    } catch {
+      setNote("Kauf hat nicht geklappt. Bitte nochmal versuchen.");
     } finally {
       setBusy(false);
     }
@@ -97,19 +117,30 @@ export function Access({ onChange, price, sub = null, subPrice = null, onOpenLeg
         <h2 className="access-title">{st.title}</h2>
         {st.lines.map((line) => <p className="access-line" key={line}>{line}</p>)}
       </section>
-      {!unlocked && native ? (
-        <PurchaseOptions
-          price={price}
-          sub={sub}
-          subPrice={subPrice}
-          busy={busy}
-          ios={ios}
-          showLegal={ios}
-          idPrefix="access-opt"
-          onBuy={buy}
-          onSubscribe={subscribe}
-          onOpenLegal={onOpenLegal}
-        />
+      {showBuy ? (
+        <>
+          {ios && !viaTrial && offerState.eligible ? (
+            <section className="paywall-opt paywall-opt-trial" aria-labelledby="access-opt-trial">
+              <h3 className="paywall-opt-title" id="access-opt-trial">{startCopy.title}</h3>
+              <p className="paywall-trial is-on">{startCopy.lead}</p>
+              <p className="paywall-sub">{startCopy.after}</p>
+              <button type="button" className="paywall-buy" onClick={startTrial} disabled={busy}>{startCopy.startLabel}</button>
+            </section>
+          ) : null}
+          <PurchaseOptions
+            price={price}
+            sub={sub}
+            subPrice={subPrice}
+            busy={busy}
+            ios={ios}
+            showLegal={ios}
+            showTrialLegal={ios && !viaTrial && offerState.eligible}
+            idPrefix="access-opt"
+            onBuy={buy}
+            onSubscribe={subscribe}
+            onOpenLegal={onOpenLegal}
+          />
+        </>
       ) : null}
       {manage ? (
         <button type="button" className="access-btn" onClick={() => openManageSubscriptions()}>{t("Abo verwalten")}</button>
@@ -130,6 +161,11 @@ export function Access({ onChange, price, sub = null, subPrice = null, onOpenLeg
       ) : null}
     </div>
   );
+}
+
+function trialNote(res) {
+  if (res?.reason === "ineligible") return "Diese Testphase kannst du nur einmal nutzen.";
+  return buyNote(res);
 }
 
 function buyNote(res) {
