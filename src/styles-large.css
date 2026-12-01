@@ -1,0 +1,56 @@
+/* Große Bildschirme (Mac-Fenster, iPad) - Schritt 1: nur die Startseite.
+   Grundsatz: Schrift und Kacheln bleiben gleich groß. Ein größeres Fenster zeigt mehr
+   Kacheln nebeneinander, statt eine lange Spalte immer breiter zu ziehen.
+   Gilt erst ab 1024 px Breite (quer, mind. 600 px hoch) bzw. iPad hochkant ab 768 px -
+   iPhone hoch und quer bleiben unverändert. */
+
+/* Startseite quer, ab 1024 px: Logo links fest, rechts Kachel-Raster */
+@media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
+  .home-stage {
+    width: 100%;
+    max-width: 1760px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 8px 28px;
+  }
+  .home-menu {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-auto-flow: row dense;
+    align-content: start;
+    gap: 14px;
+    padding: 68px 8px 24px;
+    container-type: inline-size;
+    container-name: homegrid;
+  }
+  .home-menu > .cards { display: contents; }
+  .home-menu .first-wrap,
+  .home-menu .today-wrap { margin: 0; }
+  .home-menu .card { margin: 0; height: 100%; box-sizing: border-box; }
+  .home-menu .first-inner { height: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .home-menu .first-inner > .card { flex: 1 1 auto; height: auto; }
+  .home-menu > .latenz,
+  .home-menu > .foot { grid-column: 1 / -1; }
+  /* Kacheln im Raster: Titel feste Größe, Symbol etwas kleiner - lange Titel („Rhythmuspyramide“) passen ganz in eine Zeile */
+  .home-menu .cards > .card.has-icon { padding-right: 80px; }
+  .home-menu .cards > .card.has-icon .tile-icon { right: 14px; width: 56px; height: 56px; margin-top: -28px; }
+  .home-menu .cards > .card.has-icon .card-title { font-size: 24px; overflow-wrap: normal; }
+}
+/* Ab 3 Spalten bekommt die Tagesquest zwei Spalten, ab 4 auch der Einstieg. */
+@container homegrid (min-width: 1010px) {
+  .home-menu .today-wrap { grid-column: span 2; }
+}
+@container homegrid (min-width: 1350px) {
+  .home-menu .first-wrap:not(.today-wrap) { grid-column: span 2; }
+}
+
+/* iPad hochkant: zwei Kachel-Spalten, Seite etwas breiter */
+@media (orientation: portrait) and (min-width: 768px) and (min-height: 900px) {
+  .page.home { max-width: 760px; }
+  .home .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home .cards > .card { margin: 0; }
+  .home .cards > .card.has-icon { padding-right: 80px; }
+  .home .cards > .card.has-icon .tile-icon { right: 14px; width: 56px; height: 56px; margin-top: -28px; }
+  .home .cards > .card.has-icon .card-title { font-size: 26px; overflow-wrap: normal; }
+}

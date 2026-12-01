@@ -10,6 +10,7 @@ import "./styles-top.css";
 import "./styles-home.css";
 import "./styles-touch.css";
 import "./styles-pointer.css";
+import "./styles-large.css";
 import "./lib/enableAltStick.js";
 import { initNative } from "./lib/native.js";
 import { installNoBounce } from "./lib/noBounce.js";
