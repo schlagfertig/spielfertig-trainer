@@ -5,6 +5,13 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-01",
+    items: [
+      { de: "Jahresabo: Bei der Gratis-Testphase steht jetzt klar, dass du sofort kündigen kannst und die volle Testphase trotzdem behältst — ohne Zahlung, wenn du vor dem Ende kündigst.",
+        en: "Annual subscription: the free trial now states clearly that you can cancel immediately and still keep the full trial — with no charge if you cancel before it ends." },
+    ],
+  },
+  {
     date: "2026-11-30",
     items: [
       { de: "Noten-Vollbild: Titel und die Leiste mit Notiz, Stift und Marker bleiben unter der Statusleiste und liegen nicht mehr übereinander.",
