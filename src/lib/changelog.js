@@ -13,6 +13,8 @@ export const CHANGELOG = [
         en: "Hand Control: the number strip is gone everywhere – including on iPhone and iPad. You choose the exercise in the list; the rows are tappable. The Clip button sits under the tempo dial and no longer covers a row." },
       { de: "Rudiments am Mac: Statt der Zahlenleiste gibt es die Knöpfe „Vorheriges Rudiment“ und „Nächstes Rudiment“. Am iPad und iPhone bleibt die Leiste.",
         en: "Rudiments on Mac: instead of the number strip there are “Previous rudiment” and “Next rudiment” buttons. On iPad and iPhone the strip stays." },
+      { de: "Hand Control, Fokus-Modus: Die aktuelle Übung steht oben als größere Kachel, die nächsten zwei etwas kleiner, der Rest blendet sich nach unten weich aus. Im Modus Üben bleibt die gleichmäßige Liste. Gilt überall, auch am Mac und iPad quer und im Vollbild.",
+        en: "Hand Control, Focus mode: the current exercise sits at the top as a larger tile, the next two a little smaller, and the rest fade softly downwards. Practice mode keeps the even list. This applies everywhere, including on Mac and iPad in landscape and in full screen." },
     ],
   },
   {

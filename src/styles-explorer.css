@@ -198,7 +198,8 @@
   width: 100%; padding: 8px 12px; margin: 0;
   border: 1px solid #2f383d; border-radius: 14px;
   background: rgba(20, 25, 28, 0.72); color: inherit; text-align: left;
-  transition: background-color .25s ease, border-color .25s ease, opacity .25s ease;
+  overflow: hidden;
+  transition: background-color .25s ease, border-color .25s ease, opacity .25s ease, filter .35s ease;
 }
 .stick-wrap.hc-rows .stick-row svg { display: block; flex: 1 1 auto; width: 100%; height: auto; max-height: 40px; }
 .stick-wrap.hc-rows .stick-row.past { opacity: .55; }
@@ -238,6 +239,84 @@
 
 /* Clip unter dem Rad, im Seitenleisten-Layout und im Vollbild. */
 .stick-wrap.hc-rows .sf-dial-clip { display: flex; justify-content: center; margin-top: 8px; }
+
+
+/* Fokus-Modus: aktuelle Übung als größere Kachel oben, die nächsten zwei abgestuft,
+   der Rest weich nach unten ausgeblendet (auch im Seitenleisten-Layout und im Vollbild). */
+.stick-wrap.hc-focus .stick-rows {
+  padding-bottom: 56px;
+  /* Nur ein kurzer Verlauf am Ende: die ersten drei Kacheln bleiben scharf,
+     das Ausblurren der weiteren Zeilen macht der Filter an den Zeilen selbst. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 36px), transparent 100%);
+}
+.stick-wrap.hc-focus .stick-row.focus-0 {
+  padding: 16px 14px;
+  border-radius: 18px;
+}
+.stick-wrap.hc-focus .stick-row.focus-0 svg { height: 56px; max-height: 56px; }
+.stick-wrap.hc-focus .stick-row.focus-1 {
+  padding: 10px 12px;
+  border-radius: 16px;
+  opacity: 1;
+}
+.stick-wrap.hc-focus .stick-row.focus-1 svg { height: 40px; max-height: 40px; }
+.stick-wrap.hc-focus .stick-row.focus-2 {
+  padding: 8px 12px;
+  border-radius: 14px;
+  opacity: .9;
+}
+.stick-wrap.hc-focus .stick-row.focus-2 svg { height: 32px; max-height: 32px; }
+.stick-wrap.hc-focus .stick-row.focus-rest {
+  opacity: .22;
+  filter: blur(2.6px);
+  transform: scale(0.985);
+  transform-origin: top center;
+}
+.stick-wrap.hc-focus .stick-row[data-focus="3"] { opacity: .4; filter: blur(1.2px); }
+.stick-wrap.hc-focus .stick-row[data-focus="4"] { opacity: .22; filter: blur(2.4px); }
+.stick-wrap.hc-focus .stick-row[data-focus="5"],
+.stick-wrap.hc-focus .stick-row[data-focus="6"] { opacity: .12; filter: blur(3.2px); }
+.stick-wrap.hc-focus .stick-row[data-focus="7"],
+.stick-wrap.hc-focus .stick-row[data-focus="8"],
+.stick-wrap.hc-focus .stick-row[data-focus="9"] { opacity: .07; filter: blur(4px); }
+.stick-wrap.hc-focus .stick-row.focus-rest svg { height: 26px; max-height: 26px; }
+.stick-wrap.hc-focus:has(.stick-run) .stick-row.focus-rest { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .stick-wrap.hc-focus .stick-row.focus-rest,
+  .stick-wrap.hc-focus .stick-row[data-focus] { filter: none; transform: none; }
+}
+
+/* iPhone hochkant: aktuelle Kachel etwas kompakter, damit die dritte Zeile noch scharf bleibt. */
+@media (orientation: portrait) and (max-height: 900px) {
+  .stick-wrap.hc-focus .stick-row.focus-0 { padding: 12px 14px; }
+  .stick-wrap.hc-focus .stick-row.focus-0 svg { height: 48px; max-height: 48px; }
+  .stick-wrap.hc-focus .stick-rows {
+    padding-bottom: 28px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 20px), transparent 100%);
+  }
+}
+
+
+@media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
+  .stick-wrap.hc-focus .stick-row.focus-0 { padding: 18px 20px; border-radius: 20px; }
+  .stick-wrap.hc-focus .stick-row.focus-0 svg { height: 88px; max-height: 88px; }
+  .stick-wrap.hc-focus .stick-row.focus-1 { padding: 12px 16px; }
+  .stick-wrap.hc-focus .stick-row.focus-1 svg { height: 56px; max-height: 56px; }
+  .stick-wrap.hc-focus .stick-row.focus-2 { padding: 10px 14px; }
+  .stick-wrap.hc-focus .stick-row.focus-2 svg { height: 44px; max-height: 44px; }
+  .stick-wrap.hc-focus .stick-row.focus-rest svg { height: 36px; max-height: 36px; }
+}
+
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-0 { padding: 20px 22px; border-radius: 22px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-0 svg { height: 110px; max-height: 110px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-1 { padding: 14px 18px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-1 svg { height: 68px; max-height: 68px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-2 { padding: 10px 16px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-2 svg { height: 52px; max-height: 52px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-rest svg { height: 40px; max-height: 40px; }
+
 
 /* Rudiments am Mac: statt Zahlenleiste zwei unaufdringliche Schritt-Knöpfe. */
 .rud-step {

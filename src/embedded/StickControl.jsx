@@ -302,12 +302,22 @@ export default function StickControl({ preset = null, wide = false } = {}) {
     const box = rowsRef.current;
     const el = box?.querySelector(".stick-row.now");
     if (!box || !el) return;
-    const top = Math.max(0, el.offsetTop - Math.round(box.clientHeight * 0.16));
+    const top = mode === "challenge"
+      ? Math.max(0, el.offsetTop - 2)
+      : Math.max(0, el.offsetTop - Math.round(box.clientHeight * 0.16));
     const calm = !rowsSeen.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     rowsSeen.current = true;
     if (typeof box.scrollTo === "function") box.scrollTo({ top, behavior: calm ? "auto" : "smooth" });
     else box.scrollTop = top;
-  }, [rows, exId]);
+  }, [rows, exId, mode]);
+  const baseSize = wide ? 36 : (explorer ? 28 : 18);
+  function rowLetterSize(dist) {
+    if (mode !== "challenge") return baseSize;
+    if (dist === 0) return wide ? 42 : (explorer ? 34 : 24);
+    if (dist === 1) return wide ? 30 : (explorer ? 24 : 18);
+    if (dist === 2) return wide ? 24 : (explorer ? 20 : 15);
+    return wide ? 20 : (explorer ? 16 : 13);
+  }
   const ex = EXERCISES[idx] || EXERCISES[0];
   usePracticeTrack({ ex: "stick", item: ex.id, playing, bpm });
   const nextEx = EXERCISES[idx + 1] || null;
@@ -565,7 +575,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
   }
 
   return (
-    <div className={"rud-wrap stick-wrap hc-rows" + (explorer ? " hc-rows-lg" : "")} ref={wrapRef}>
+    <div className={"rud-wrap stick-wrap hc-rows" + (explorer ? " hc-rows-lg" : "") + (challenge ? " hc-focus" : "")} ref={wrapRef}>
       <style>{`
         .stick-wrap {
           --rud-foot: calc(84px + env(safe-area-inset-bottom, 0px));
@@ -960,7 +970,6 @@ export default function StickControl({ preset = null, wide = false } = {}) {
             <p className="stick-dur-sub">{durHint}</p>
           </div>
         ) : null}
-        <>
         <div className="stick-now">
           <span className="stick-now-kick">{t("Jetzt")}<span className="stick-now-pos">{`${ex.id}/${EXERCISES.length}`}</span></span>
           {counting ? <span className="stick-now-count">COUNT-IN</span> : challenge && playing && repNow > 0 ? (
@@ -971,8 +980,17 @@ export default function StickControl({ preset = null, wide = false } = {}) {
           ) : null}
         </div>
           <div className="stick-rows" ref={rowsRef} aria-label={t("Übungen")}>
-            {EXERCISES.map((e) => (e.id === ex.id ? (
-              <div key={e.id} className={playing ? "stick-row now stick-run" : "stick-row now"} data-row={e.id} aria-current="step">
+            {EXERCISES.map((e) => {
+              const dist = e.id - ex.id;
+              const focusCls = !challenge ? ""
+                : dist === 0 ? " focus-0"
+                : dist === 1 ? " focus-1"
+                : dist === 2 ? " focus-2"
+                : dist > 2 ? " focus-rest"
+                : " focus-past";
+              const letters = rowLetterSize(dist);
+              return e.id === ex.id ? (
+              <div key={e.id} className={(playing ? "stick-row now stick-run" : "stick-row now") + focusCls} data-row={e.id} data-focus={dist} aria-current="step">
                 <Hands
                   id={ex.id}
                   hands={ex.hands}
@@ -985,7 +1003,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
                   })()}
                   playT={counting ? -1 : playT}
                   ternary={ternary}
-                  size={wide ? 36 : (explorer ? 28 : 18)}
+                  size={letters}
                   light={false}
                   markActive
                   tight={explorer}
@@ -997,18 +1015,17 @@ export default function StickControl({ preset = null, wide = false } = {}) {
                 type="button"
                 key={e.id}
                 data-row={e.id}
-                className={"stick-row" + (e.id < ex.id ? " past" : "") + (lastRep && nextEx && e.id === nextEx.id ? " soon" : "")}
+                data-focus={dist}
+                className={"stick-row" + (e.id < ex.id ? " past" : "") + (lastRep && nextEx && e.id === nextEx.id ? " soon" : "") + focusCls}
                 onClick={() => pick(e.id)}
                 disabled={playing}
                 aria-label={t("Nummer {n}", { n: e.id })}
               >
-                <NextRow id={e.id} hands={e.hands} ternary={ternary} size={wide ? 36 : (explorer ? 28 : 18)} tight={explorer} />
+                <NextRow id={e.id} hands={e.hands} ternary={ternary} size={letters} tight={explorer} />
                 {!stickOpen(e.id) ? <PaidMark icon /> : null}
               </button>
-            )))}
+            );})}
           </div>
-          </>
-        )}
       </div>
       </div>
       {done ? <p className="stick-done" style={{ color: TEAL, textAlign: "center", fontWeight: 700, margin: "12px 0 0" }}>{t("Bis Nr. 24 gehalten (ab Nr. {n}).", { n: done })}</p> : null}

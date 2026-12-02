@@ -9,6 +9,7 @@ Wiederherstellungen, Refactorings) ist weggelassen. Commits in Klammern (Kurz-SH
 - Hand Control auf Mac und iPad quer: Ein kleiner Vollbild-Knopf blendet die Seitenleiste aus. Die Zeilen nutzen die ganze Breite und sind noch größer. Zurück geht mit Esc oder demselben Knopf.
 - Hand Control: Die Zahlenleiste ist überall weg – auch am iPhone und iPad. Du wählst die Übung in der Liste; die Zeilen sind antippbar. Der Clip-Knopf sitzt unter dem Tempo-Rad und verdeckt keine Zeile mehr.
 - Rudiments am Mac: Statt der Zahlenleiste gibt es die Knöpfe „Vorheriges Rudiment“ und „Nächstes Rudiment“. Am iPad und iPhone bleibt die Leiste.
+- Hand Control, Fokus-Modus: Die aktuelle Übung steht oben als größere Kachel, die nächsten zwei etwas kleiner, der Rest blendet sich nach unten weich aus. Im Modus Üben bleibt die gleichmäßige Liste. Gilt überall, auch am Mac und iPad quer und im Vollbild.
 
 
 ## 01.12.2026
