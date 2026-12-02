@@ -10,6 +10,7 @@ import { askUnlock, isUnlocked, rudimentOpen, FREE_RUDIMENT, FREE_RUDIMENTS } fr
 import { PrintDialog } from "./PrintDialog.jsx";
 import { FullScreen } from "../lib/FullScreen.jsx";
 import { useExplorer } from "../lib/explorer.js";
+import { useMac } from "../lib/platform.js";
 import { rudimentInfo } from "../lib/rudimentInfo.js";
 import { t, getLang } from "../lib/i18n.js";
 import { pickCheer } from "../lib/cheers.js";
@@ -108,6 +109,7 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
   const [info, setInfo] = useState(false);
   // Mac / iPad quer: zweites Rudiment darunter (Standard: das nächste in der Liste, frei wählbar).
   const pairOn = useExplorer() && !stage;
+  const mac = useMac();
   const [pairPin, setPairPin] = useState(null);
   const [alt, setAlt] = useState(false);
   const [playPart, setPlayPart] = useState(0);
@@ -176,6 +178,10 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
     pickRud(pairRud.id);
     setPairPin(was);
   }
+
+  const stepAt = Math.max(0, scrubItems.findIndex((r) => r.id === rud.id));
+  const stepPrev = stepAt > 0 ? scrubItems[stepAt - 1] : null;
+  const stepNext = stepAt >= 0 && stepAt < scrubItems.length - 1 ? scrubItems[stepAt + 1] : null;
 
   function randomRud() {
     const pool = demo ? scrubItems : RUDIMENTS;
@@ -613,6 +619,12 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
           </div>
         </div>
       ) : null}
+      {mac ? (
+        <div className="rud-step">
+          <button type="button" disabled={playing || !stepPrev} onClick={() => stepPrev && pickRud(stepPrev.id)} aria-label={t("Vorheriges Rudiment")}>‹ {t("Vorheriges Rudiment")}</button>
+          <button type="button" disabled={playing || !stepNext} onClick={() => stepNext && pickRud(stepNext.id)} aria-label={t("Nächstes Rudiment")}>{t("Nächstes Rudiment")} ›</button>
+        </div>
+      ) : null}
       {printOpen || land ? null : (
         <button type="button" className="rud-random" onClick={randomRud}>{t("Zufall")}</button>
       )}
@@ -673,6 +685,7 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
           </div>
         </div>
       </div>
+      {mac ? null : (
       <NavScrub
         items={scrubItems.map((r) => ({ id: r.id, label: r.label, preview: r.label }))}
         index={Math.max(0, scrubItems.findIndex((r) => r.id === rud.id))}
@@ -684,6 +697,7 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
           </div>
         )}
       />
+      )}
       {printOpen && rudimentOpen(sel) ? <FullScreen><PrintDialog sel={sel} onClose={onPrintClose} /></FullScreen> : null}
     </div>
   );

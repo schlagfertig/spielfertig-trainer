@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MetronomeDial, Nudge } from "../lib/metronome.jsx";
 import { playClick, playClickLayer, playStick, unlockAudio } from "../lib/audio.js";
 import { beatDelayMs } from "../lib/audioOffset.js";
-import { NavScrub } from "../lib/NavScrub.jsx";
 import { t } from "../lib/i18n.js";
 import { loadSession, saveSession } from "../lib/session.js";
 import { TERNARY_ENABLED, TRI_LEN, triHands, triNotes } from "../lib/handTernary.js";
@@ -11,6 +10,7 @@ import { JournalBar } from "../lib/Journal.jsx";
 import { askUnlock, stickOpen } from "../lib/demo.js";
 import { PaidMark } from "../lib/PaidMark.jsx";
 import { useExplorer } from "../lib/explorer.js";
+import { PracticeClip } from "../lib/PracticeClip.jsx";
 import { formatDuration, fokusRun, quartersPerRep, remainingSec, secPerQuarter } from "../lib/stickDuration.js";
 
 const DIM = "#8a969c";
@@ -285,8 +285,9 @@ export default function StickControl({ preset = null, wide = false } = {}) {
   const wrapRef = useRef(null);
   const rowsRef = useRef(null);
   const rowsSeen = useRef(false);
-  // Mac / iPad quer (Seitenleisten-Layout): mehrere Zeilen untereinander, die aktuelle hervorgehoben.
-  const rows = useExplorer();
+  // Die Übungsliste ist überall die Auswahl (Zahlenleiste entfällt, auch am iPhone).
+  const rows = true;
+  const explorer = useExplorer();
   const bpmRef = useRef(preset?.bpm || 80);
   bpmRef.current = bpm;
   const ternaryRef = useRef(false);
@@ -564,7 +565,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
   }
 
   return (
-    <div className={rows ? "rud-wrap stick-wrap hc-rows" : "rud-wrap stick-wrap"} ref={wrapRef}>
+    <div className={"rud-wrap stick-wrap hc-rows" + (explorer ? " hc-rows-lg" : "")} ref={wrapRef}>
       <style>{`
         .stick-wrap {
           --rud-foot: calc(84px + env(safe-area-inset-bottom, 0px));
@@ -723,9 +724,15 @@ export default function StickControl({ preset = null, wide = false } = {}) {
            sind unsichtbar (Platz bleibt, damit Stop genau dort liegt, wo Start war). Nach Stop ist alles wieder da. */
         .stick-wrap:has(.stick-run) :is(.stick-count, .dial-row .nudge-lg, .cw-hint),
         body:has(.stick-wrap .stick-run) .clip-fab { visibility: hidden; pointer-events: none; }
-        /* Clip-Knopf (links unten, schwebend) deckt sonst „Klang“ ab: Zeile rechts daneben zentrieren */
+        /* Zahlenleiste ist weg: der schwebende Clip würde Zeilen verdecken – er sitzt unter dem Rad. */
+        .page.tool.view-stick .clip-fab:not(.clip-inline) { display: none; }
+        .page.tool .stick-wrap.hc-rows.rud-wrap {
+          --rud-foot: env(safe-area-inset-bottom, 0px);
+          padding-bottom: calc(var(--rud-foot) + 8px) !important;
+        }
+        /* Clip sitzt unter dem Rad, Klang bleibt zentriert. */
         @media (orientation: portrait) and (min-width: 360px) {
-          .page.tool.view-stick .stick-hear { padding-left: 100px; }
+          .page.tool.view-stick .stick-hear { padding-left: 0; }
         }
         /* Hochkant: Rad, Klang/Einzählen und Zahlenleiste im Fluss unter der Vorschau, nicht mehr
            fest über die Karte „Als Nächstes“ gelegt. So bleibt ein Abstand zur Vorschau, und das
@@ -819,7 +826,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
           .stick-now { margin: 0 2px 2px; }
           .stick-count { margin-top: 2px; gap: 2px; }
           .stick-dur-sub { display: none; }
-          .page.tool.view-stick .stick-hear { padding-left: 72px; }
+          .page.tool.view-stick .stick-hear { padding-left: 0; }
           .stick-hear-label, .stick-countin-label { font-size: 12px; }
           .page.tool .stick-wrap .stick-count .seg button { padding: 6px 8px; min-height: 36px; font-size: 13px; }
           .stick-wrap .rud-half {
@@ -838,6 +845,10 @@ export default function StickControl({ preset = null, wide = false } = {}) {
           .page.tool .stick-wrap.rud-wrap {
             --rud-foot: calc(46px + env(safe-area-inset-bottom, 0px));
             padding-bottom: calc(var(--rud-foot) + 10px) !important;
+          }
+          .page.tool .stick-wrap.hc-rows.rud-wrap {
+            --rud-foot: env(safe-area-inset-bottom, 0px);
+            padding-bottom: calc(var(--rud-foot) + 8px) !important;
             display: grid;
             grid-template-columns: minmax(0, 1fr) var(--hc-side, 330px);
             grid-template-rows: minmax(0, 1fr);
@@ -949,8 +960,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
             <p className="stick-dur-sub">{durHint}</p>
           </div>
         ) : null}
-        {rows ? (
-          <>
+        <>
         <div className="stick-now">
           <span className="stick-now-kick">{t("Jetzt")}<span className="stick-now-pos">{`${ex.id}/${EXERCISES.length}`}</span></span>
           {counting ? <span className="stick-now-count">COUNT-IN</span> : challenge && playing && repNow > 0 ? (
@@ -975,10 +985,10 @@ export default function StickControl({ preset = null, wide = false } = {}) {
                   })()}
                   playT={counting ? -1 : playT}
                   ternary={ternary}
-                  size={wide ? 36 : 28}
+                  size={wide ? 36 : (explorer ? 28 : 18)}
                   light={false}
                   markActive
-                  tight
+                  tight={explorer}
                 />
                 {!stickOpen(e.id) ? <PaidMark icon /> : null}
               </div>
@@ -992,51 +1002,11 @@ export default function StickControl({ preset = null, wide = false } = {}) {
                 disabled={playing}
                 aria-label={t("Nummer {n}", { n: e.id })}
               >
-                <NextRow id={e.id} hands={e.hands} ternary={ternary} size={wide ? 36 : 28} tight />
+                <NextRow id={e.id} hands={e.hands} ternary={ternary} size={wide ? 36 : (explorer ? 28 : 18)} tight={explorer} />
                 {!stickOpen(e.id) ? <PaidMark icon /> : null}
               </button>
             )))}
           </div>
-          </>
-        ) : (
-          <>
-        <div className="stick-now">
-          <span className="stick-now-kick">{t("Jetzt")}<span className="stick-now-pos">{`${ex.id}/${EXERCISES.length}`}</span></span>
-          {counting ? <span className="stick-now-count">COUNT-IN</span> : challenge && playing && repNow > 0 ? (
-            <span className={lastRep ? "stick-now-reps last" : "stick-now-reps"} role="status" aria-label={t("Wiederholung {n} von {m}", { n: repNow, m: reps })}>
-              <span className="stick-now-reps-kick" aria-hidden="true">{t("Wiederholung")}</span>
-              <span className="stick-now-reps-num" aria-hidden="true">{repNow}<span className="of"> / {reps}</span></span>
-            </span>
-          ) : null}
-        </div>
-        <div className={playing ? "stick-card stick-run staff-card" : "stick-card staff-card"} >
-          <Phrase
-            id={ex.id}
-            hands={ex.hands}
-            nextHands={lastRep && nextEx ? nextEx.hands : null}
-            swapGroups={(() => {
-              // Nur Fokus-Mode + letzte Wdh.: Gruppen mit Index < floor(aktiveLetter / gSize) sind fertig → nächste Übung.
-              if (!(lastRep && nextEx) || counting || playT < 0) return 0;
-              const gSize = ternary ? 3 : 4;
-              const letterI = ternary ? Math.round(playT) : Math.round(playT / 2);
-              return Math.max(0, Math.floor(letterI / gSize));
-            })()}
-            playT={counting ? -1 : playT}
-            ternary={ternary}
-          />
-        </div>
-      <div className={lastRep ? "stick-next soon" : "stick-next"} data-next={nextEx ? nextEx.id : "end"} role="status" aria-live="polite" aria-atomic="true">
-        <div className="stick-next-head">
-          <span className="stick-next-kick">{nextEx ? t("Als Nächstes") : t("Letzte Übung")}{nextEx && !stickOpen(nextEx.id) ? <PaidMark icon /> : null}</span>
-        </div>
-        {nextEx ? (
-          <button type="button" key={nextEx.id} className="stick-next-body" onClick={() => pick(nextEx.id)} disabled={playing} aria-label={t("Nummer {n}", { n: nextEx.id })}>
-            <NextRow id={nextEx.id} hands={nextEx.hands} ternary={ternary} />
-          </button>
-        ) : (
-          <div className="stick-next-end">{challenge ? t("danach fertig") : t("Nr. {n}", { n: ex.id })}</div>
-        )}
-      </div>
           </>
         )}
       </div>
@@ -1069,14 +1039,11 @@ export default function StickControl({ preset = null, wide = false } = {}) {
                 </div>
               </div>
             </div>
+            <div className="sf-dial-clip">
+              <PracticeClip inline title={t("Hand Control")} view="stick" />
+            </div>
           </div>
         </div>
-        <NavScrub
-          items={EXERCISES.map((e) => ({ id: e.id, label: t("Nr. {n}", { n: e.id }), preview: e.hands.slice(0, 8), locked: !stickOpen(e.id) }))}
-          index={idx}
-          disabled={playing}
-          onPick={pick}
-        />
     </div>
   );
 }

@@ -4,6 +4,8 @@ export const EN = {
   "Bereiche": "Sections",
   "Mein Üben": "My practice",
   "Vollbild": "Full screen",
+  "Vorheriges Rudiment": "Previous rudiment",
+  "Nächstes Rudiment": "Next rudiment",
   "Vollbild beenden": "Exit full screen",
   "Zweites Rudiment": "Second rudiment",
   "Zweites Rudiment wählen": "Choose the second rudiment",

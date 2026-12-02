@@ -179,28 +179,28 @@
 .sfx-today-grid .first-wrap, .sfx-today-grid .today-wrap { margin: 0; }
 .sfx-today .foot { margin-top: 24px; }
 
-/* Hand Control im Seitenleisten-Layout: große, gleich große Zeilen, lesbar aus ein paar Metern.
-   Die aktuelle Zeile ist leicht teal hinterlegt und bleibt beim Spielen automatisch im Blick. */
-.page.tool .stick-wrap.hc-rows .stick-pin { justify-content: flex-start; padding-top: 4px; }
+/* Hand Control: die Übungsliste ist überall die Auswahl (Zahlenleiste entfällt).
+   Kompakt auf dem iPhone; größer erst im Seitenleisten-Layout. */
+.page.tool .stick-wrap.hc-rows .stick-pin { justify-content: flex-start; min-height: 0; overflow: hidden; }
 .stick-wrap.hc-rows .stick-rows {
   position: relative;
   flex: 1 1 auto; min-height: 0;
-  overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column; gap: 8px;
-  padding: 4px 2px 28px;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 4px 2px 20px;
   scrollbar-width: thin;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 22px), transparent 100%);
 }
 .stick-wrap.hc-rows .stick-row {
   flex: 0 0 auto;
-  display: flex; align-items: center; gap: 10px;
-  width: 100%; padding: 12px 16px; margin: 0;
-  border: 1px solid #2f383d; border-radius: 16px;
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; padding: 8px 12px; margin: 0;
+  border: 1px solid #2f383d; border-radius: 14px;
   background: rgba(20, 25, 28, 0.72); color: inherit; text-align: left;
   transition: background-color .25s ease, border-color .25s ease, opacity .25s ease;
 }
-.stick-wrap.hc-rows .stick-row svg { display: block; flex: 1 1 auto; width: 100%; height: 62px; max-height: 62px; }
+.stick-wrap.hc-rows .stick-row svg { display: block; flex: 1 1 auto; width: 100%; height: auto; max-height: 40px; }
 .stick-wrap.hc-rows .stick-row.past { opacity: .55; }
 .stick-wrap.hc-rows .stick-row:disabled { cursor: default; }
 .stick-wrap.hc-rows .stick-row.now {
@@ -210,24 +210,58 @@
   opacity: 1;
 }
 .stick-wrap.hc-rows .stick-row.soon { border-color: #5cc8b8; background: rgba(92, 200, 184, 0.07); opacity: 1; }
-.stick-wrap.hc-rows .stick-now { margin: 0 4px 8px; min-height: 26px; }
-.stick-wrap.hc-rows .stick-now-kick,
-.stick-wrap.hc-rows .stick-now-count { font-size: 16px; }
-.stick-wrap.hc-rows .stick-now-pos { font-size: 16px; }
-.stick-wrap.hc-rows .stick-now-reps { height: 26px; gap: 8px; }
-.stick-wrap.hc-rows .stick-now-reps-kick { font: 800 14px/26px Figtree, sans-serif; }
-.stick-wrap.hc-rows .stick-now-reps-num { font-size: 28px; line-height: 26px; }
-.stick-wrap.hc-rows .stick-now-reps-num .of { font-size: 20px; }
-/* Zahlenleiste und Modus-Knöpfe etwas größer, passend zu den Zeilen. */
-.stick-wrap.hc-rows .rud-wheel button { min-width: 52px; height: 52px; font-size: 20px; }
-.stick-wrap.hc-rows .rud-wheel button.on { min-width: 62px; height: 62px; }
-.stick-wrap.hc-rows .stick-tools .seg button { min-height: 44px; font-size: 16px; padding: 8px 14px; }
+.stick-wrap.hc-rows .stick-now { margin: 0 4px 6px; }
 @media (hover: hover) {
   .stick-wrap.hc-rows button.stick-row:not(:disabled):hover { border-color: rgba(92, 200, 184, 0.6); background: rgba(92, 200, 184, 0.08); opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .stick-wrap.hc-rows .stick-row { transition: none; }
 }
+
+/* Große Zeilen nur im Seitenleisten-Layout (Mac-Fenster, iPad quer). */
+@media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
+  .page.tool .stick-wrap.hc-rows .stick-pin { padding-top: 4px; }
+  .page.tool .stick-wrap.hc-rows .stick-pin { justify-content: flex-start; overflow: hidden; min-height: 0; }
+  .stick-wrap.hc-rows .stick-rows { gap: 8px; padding: 4px 2px 24px; }
+  .stick-wrap.hc-rows .stick-row { padding: 12px 16px; border-radius: 16px; gap: 10px; }
+  .stick-wrap.hc-rows .stick-row svg { height: 62px; max-height: 62px; }
+  .stick-wrap.hc-rows .stick-now { margin: 0 4px 8px; min-height: 26px; }
+  .stick-wrap.hc-rows .stick-now-kick,
+  .stick-wrap.hc-rows .stick-now-count,
+  .stick-wrap.hc-rows .stick-now-pos { font-size: 16px; }
+  .stick-wrap.hc-rows .stick-now-reps { height: 26px; gap: 8px; }
+  .stick-wrap.hc-rows .stick-now-reps-kick { font: 800 14px/26px Figtree, sans-serif; }
+  .stick-wrap.hc-rows .stick-now-reps-num { font-size: 28px; line-height: 26px; }
+  .stick-wrap.hc-rows .stick-now-reps-num .of { font-size: 20px; }
+  .stick-wrap.hc-rows .stick-tools .seg button { min-height: 44px; font-size: 16px; padding: 8px 14px; }
+}
+
+/* Clip unter dem Rad, im Seitenleisten-Layout und im Vollbild. */
+.stick-wrap.hc-rows .sf-dial-clip { display: flex; justify-content: center; margin-top: 8px; }
+
+/* Rudiments am Mac: statt Zahlenleiste zwei unaufdringliche Schritt-Knöpfe. */
+.rud-step {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.rud-step button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #2f383d;
+  background: #14191c;
+  color: #e9eef0;
+  font: 800 14px Figtree, sans-serif;
+}
+.rud-step button:disabled { opacity: .4; cursor: default; }
+@media (hover: hover) {
+  .rud-step button:not(:disabled):hover { border-color: #5cc8b8; color: #5cc8b8; }
+}
+html.sf-mac .page.tool.view-rudiments { --rud-foot: calc(16px + env(safe-area-inset-bottom, 0px)); }
 
 /* Rudiments im Seitenleisten-Layout: zwei eigenständige Karten untereinander. Oben wird geübt,
    unten steht das nächste (oder ein frei gewähltes) - Tauschen holt es nach oben, Im Wechsel spielt beide. */
@@ -292,6 +326,7 @@
 }
 
 /* Im Vollbild noch größere, weiterhin gleich große Zeilen. */
+.sfx.sf-hc-full .page.tool .stick-wrap.hc-rows .stick-pin { justify-content: flex-start; overflow: hidden; min-height: 0; }
 .sfx.sf-hc-full .stick-wrap.hc-rows .stick-row { padding: 14px 18px; border-radius: 18px; }
 .sfx.sf-hc-full .stick-wrap.hc-rows .stick-row svg { height: 84px; max-height: 84px; }
 .sfx.sf-hc-full .stick-wrap.hc-rows .stick-now-kick,
