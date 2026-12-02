@@ -4,9 +4,22 @@ Alle für Nutzer sichtbaren Änderungen, nach Datum gruppiert (neueste zuerst).
 Kleine Fix-Commits sind dem jeweiligen Feature zugeordnet; reine Technik (Build-Fixes,
 Wiederherstellungen, Refactorings) ist weggelassen. Commits in Klammern (Kurz-SHA).
 
+## 02.12.2026
+
+- Hand Control auf Mac und iPad quer: Ein kleiner Vollbild-Knopf blendet die Seitenleiste aus. Die Zeilen nutzen die ganze Breite und sind noch größer. Zurück geht mit Esc oder demselben Knopf.
+- Hand Control: Die Zahlenleiste ist überall weg – auch am iPhone und iPad. Du wählst die Übung in der Liste; die Zeilen sind antippbar. Der Clip-Knopf sitzt unter dem Tempo-Rad und verdeckt keine Zeile mehr.
+- Rudiments am Mac: Statt der Zahlenleiste gibt es die Knöpfe „Vorheriges Rudiment“ und „Nächstes Rudiment“. Am iPad und iPhone bleibt die Leiste.
+- Hand Control, Fokus-Modus: Die aktuelle Übung steht oben als größere Kachel, die nächsten zwei etwas kleiner, der Rest blendet sich nach unten weich aus. Im Modus Üben bleibt die gleichmäßige Liste. Gilt überall, auch am Mac und iPad quer und im Vollbild.
+
+
 ## 1.12.2026
 
 - Jahresabo: Bei der Gratis-Testphase steht jetzt klar, dass du sofort kündigen kannst und die volle Testphase trotzdem behältst — ohne Zahlung, wenn du vor dem Ende kündigst.
+
+- Mac und iPad quer: Links steht eine Seitenleiste mit Logo und allen Bereichen, rechts öffnet sich der gewählte Bereich mit einem weichen Übergang. Das Logo-Metronom öffnet sich über der Leiste, ohne dass die Liste springt. iPhone und iPad hochkant bleiben wie bisher.
+- Rudiments auf Mac und iPad quer: Zwei Rudiments stehen als eigene Karten untereinander. Oben übst du, unten steht das nächste aus der Liste. Unten kannst du jedes andere wählen, mit „Tauschen“ nach oben holen oder mit „Im Wechsel“ beide abwechselnd spielen.
+- Hand Control auf Mac und iPad quer: Die Zeilen sind groß und alle gleich, damit du sie auch aus ein paar Metern gut lesen kannst. Die aktuelle ist leicht teal hinterlegt und bleibt beim Spielen automatisch im Blick. Eine Zeile antippen wählt sie.
+- Noten-Vollbild, Vorschau und Drucken füllen auf Mac und iPad quer wieder den ganzen Bildschirm.
 
 ## 30.11.2026
 

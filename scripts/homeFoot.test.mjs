@@ -1,5 +1,6 @@
-// Fußzeile der Startseite: im Store-/Native-Build genau ein Knopf „Mein Zugang“,
-// im Web nur „Vollversion“. Dieselbe Fußzeile gilt hochkant und im geteilten Querformat.
+// Fußzeile: im Store-/Native-Build genau ein Knopf „Mein Zugang“, im Web nur „Vollversion“.
+// Die Startseiten-Fußzeile gilt hochkant und im geteilten Querformat (eine Zeile, nicht verdoppelt).
+// Auf Mac und iPad quer gibt es zusätzlich die gleiche Fußzeile in der Explorer-Heute-Ansicht.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,11 +34,14 @@ test("Store/native: genau ein Knopf Mein Zugang; Web: nur Vollversion", () => {
 test("Dieselbe eine Fußzeile gilt hochkant und im geteilten Querformat", () => {
   // Eine Fußzeile sitzt in der rechten Spalte (.home-menu) und wird nicht je Ausrichtung verdoppelt.
   const menuStart = app.indexOf('className="home-menu"');
-  const menuEnd = app.lastIndexOf("</footer>");
-  assert.ok(menuStart >= 0 && menuEnd > menuStart);
-  const menu = app.slice(menuStart, menuEnd);
+  const menuFooter = app.indexOf("</footer>", menuStart);
+  assert.ok(menuStart >= 0 && menuFooter > menuStart);
+  const menu = app.slice(menuStart, menuFooter);
   assert.equal((menu.match(/<footer className="foot">/g) || []).length, 1);
-  assert.equal((app.match(/<footer className="foot">/g) || []).length, 1);
+  // Zweite Fußzeile: Explorer-Heute auf Mac und iPad quer, ebenfalls Mein Zugang / Vollversion.
+  assert.equal((app.match(/<footer className="foot">/g) || []).length, 2);
+  assert.equal((app.match(/demoOnNow\(\) \? \(/g) || []).length, 2);
+  assert.equal((app.match(/t\("Mein Zugang"\)/g) || []).length, 2);
   // Layout-Helfer: Querformat und Duo aufgeklappt hochkant sind geteilt, iPhone hochkant nicht —
   // die Fußzeilen-Bedingung hängt nicht am Layout.
   assert.equal(isHomeSplit(390, 844), false);

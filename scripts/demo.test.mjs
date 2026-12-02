@@ -154,8 +154,7 @@ test("Gratis-Kacheln nennen sechs, gesperrte Rudiments und NoClick tragen die Sc
   assert.match(journal, /if \(!inBox && !rudimentOpen\(rud\)\) \{ askUnlock\(\); return; \}/);
   assert.match(journal, /locked \? <PaidMark \/> : null/);
   assert.match(click, /noClickOpen\(\) \? null : <PaidMark icon \/>/);
-  assert.match(stick, /locked: !stickOpen\(e\.id\)/);
-  assert.match(stick, /nextEx && !stickOpen\(nextEx\.id\) \? <PaidMark icon \/> : null/);
+  assert.match(stick, /!stickOpen\(e\.id\) \? <PaidMark icon \/> : null/);
 });
 
 test("Würfel bei Sperre nur aus den sechs, auch auf Mittel/Schwer", () => {
