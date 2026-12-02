@@ -252,3 +252,51 @@
 /* Vollbild-Ansichten (Notenblatt, Vorschau, Drucken) hängen im Seitenleisten-Layout an <body>
    und liegen über der Leiste - so füllen sie wieder den ganzen Bildschirm. */
 .sfx-portal { position: relative; z-index: 90; }
+
+/* Hand Control In-App-Vollbild (Mac / iPad quer): die Seitenleiste gleitet weg,
+   die Übungsfläche nutzt die ganze Breite - weicher Übergang wie der Trichter. */
+.sfx-side {
+  transition: transform .44s cubic-bezier(.22, .9, .24, 1), opacity .44s cubic-bezier(.22, .9, .24, 1);
+}
+.sfx-stage {
+  transition: left .44s cubic-bezier(.22, .9, .24, 1);
+}
+.sfx.sf-hc-full .sfx-side {
+  transform: translateX(calc(-1 * var(--sfx-w) - 12px));
+  opacity: 0;
+  pointer-events: none;
+}
+.sfx.sf-hc-full .sfx-stage { left: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .sfx-side, .sfx-stage { transition: none; }
+}
+.sfx-full-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  color: #8a969c;
+}
+.top .ghost.sfx-full-btn.on,
+.sfx-full-btn.on {
+  color: #06120f;
+  background: #5cc8b8;
+  background-image: none;
+  border-color: #5cc8b8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+@media (hover: hover) {
+  .sfx-full-btn:not(.on):hover { color: #5cc8b8; }
+}
+
+/* Im Vollbild noch größere, weiterhin gleich große Zeilen. */
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-row { padding: 14px 18px; border-radius: 18px; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-row svg { height: 84px; max-height: 84px; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-now-kick,
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-now-count,
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-now-pos { font-size: 18px; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-now-reps-num { font-size: 32px; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .rud-wheel button { min-width: 58px; height: 58px; font-size: 22px; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .rud-wheel button.on { min-width: 68px; height: 68px; }

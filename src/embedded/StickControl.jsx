@@ -252,7 +252,7 @@ function useMq(q) {
   return m;
 }
 
-export default function StickControl({ preset = null } = {}) {
+export default function StickControl({ preset = null, wide = false } = {}) {
   // Querformat: Übung links, Tempo-Bereich rechts; auf flachen Screens (Phone quer) kleineres Rad.
   // Hochkant knapp: etwas kleineres Rad, damit „Als Nächstes“ und das Rad ohne Überlappung passen.
   const lowWide = useMq("(orientation: landscape) and (max-height: 560px)");
@@ -975,7 +975,7 @@ export default function StickControl({ preset = null } = {}) {
                   })()}
                   playT={counting ? -1 : playT}
                   ternary={ternary}
-                  size={28}
+                  size={wide ? 36 : 28}
                   light={false}
                   markActive
                   tight
@@ -992,7 +992,7 @@ export default function StickControl({ preset = null } = {}) {
                 disabled={playing}
                 aria-label={t("Nummer {n}", { n: e.id })}
               >
-                <NextRow id={e.id} hands={e.hands} ternary={ternary} size={28} tight />
+                <NextRow id={e.id} hands={e.hands} ternary={ternary} size={wide ? 36 : 28} tight />
                 {!stickOpen(e.id) ? <PaidMark icon /> : null}
               </button>
             )))}

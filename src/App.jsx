@@ -37,6 +37,7 @@ import { DemoPaywall } from "./lib/Paywall.jsx";
 import { AudioOffsetControl } from "./lib/AudioOffsetControl.jsx";
 import { HOME_SPLIT_MQ } from "./lib/homeLayout.js";
 import { useExplorer, EXPLORER_ITEMS, genieOrigin } from "./lib/explorer.js";
+import { FullScreenIcon } from "./lib/FullScreen.jsx";
 
 const FLAG_EN = (
   <svg viewBox="0 0 60 30" width="30" height="30" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -110,6 +111,8 @@ export default function App() {
   }, [view]);
   const [printOpen, setPrintOpen] = useState(false);
   const [stage, setStage] = useState(false);
+  // Hand Control in der Seitenleisten-Ansicht: In-App-Vollbild (Leiste aus, ganze Breite).
+  const [hcFull, setHcFull] = useState(false);
   const [unlocked, setUnlockedState] = useState(isUnlocked);
   const [paywall, setPaywall] = useState(false);
   const [storePrice, setStorePrice] = useState(null);
@@ -208,6 +211,7 @@ export default function App() {
   function goHome() {
     setPrintOpen(false);
     setStage(false);
+    setHcFull(false);
     setView("home");
     try {
       if (window.location.pathname !== "/") {
@@ -218,6 +222,7 @@ export default function App() {
 
   function back() {
     if (printOpen) { setPrintOpen(false); return; }
+    if (hcFull) { setHcFull(false); return; }
     if (stage) { setStage(false); return; }
     if (window.history.state?.sf) window.history.back();
     else goHome();
@@ -230,6 +235,7 @@ export default function App() {
     setPreset(preset);
     setPrintOpen(false);
     setStage(false);
+    setHcFull(false);
     if (next === "rhythm") lockGrooveLandscape();
     else unlockGrooveLandscape();
     setView(next);
@@ -265,11 +271,29 @@ export default function App() {
       rememberHomeScroll();
       setPrintOpen(false);
       setStage(false);
+      setHcFull(false);
       setView(next);
     }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [printOpen]);
+
+  // Vollbild nur in der Seitenleisten-Ansicht von Hand Control; Esc beendet es
+  // (offene Dialoge behalten ihr eigenes Esc).
+  useEffect(() => {
+    if (!explorer || view !== "stick") setHcFull(false);
+  }, [explorer, view]);
+  useEffect(() => {
+    if (!hcFull) return undefined;
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      setHcFull(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hcFull]);
 
   // Startseite: Scroll-Richtung verfolgen. Runter = Sprache/„!“/„?“ ausblenden, hoch oder ganz oben = wieder zeigen.
   // „scrolled“ sperrt außerdem das Logo-Metronom (Easter Egg), damit es beim Scrollen nicht aus Versehen aufgeht.
@@ -547,6 +571,18 @@ export default function App() {
                 onClick={() => setStage((v) => !v)}
               >{t("Fokus-Mode")}</button>
             )}
+            {explorer && v === "stick" && !printOpen && (
+              <button
+                type="button"
+                className={hcFull ? "ghost sfx-full-btn on" : "ghost sfx-full-btn"}
+                aria-pressed={hcFull}
+                aria-label={hcFull ? t("Vollbild beenden") : t("Vollbild")}
+                title={hcFull ? t("Vollbild beenden") : t("Vollbild")}
+                onClick={() => setHcFull((on) => !on)}
+              >
+                <FullScreenIcon exit={hcFull} />
+              </button>
+            )}
             {!stage && !printOpen && v !== "first" && v !== "nostick" && v !== "impressum" && v !== "datenschutz" && v !== "news" && <Help topic={meta.help} />}
           </div>
         </div>
@@ -563,7 +599,7 @@ export default function App() {
           : v === "news" ? <News />
           : v === "click" ? <ClickTrainer preset={preset} />
           : v === "pyramid" ? <PyramidTrainer preset={preset} />
-          : v === "stick" ? <StickControl preset={preset} />
+          : v === "stick" ? <StickControl preset={preset} wide={explorer && hcFull} />
           : v === "archive" ? <Archive />
           : v === "lexicon" ? <Lexicon preset={preset} />
           : v === "rhythm" ? <RhythmArchive />
@@ -615,7 +651,7 @@ export default function App() {
   );
   let lastGroup = "";
   return (
-    <div className="sfx">
+    <div className={hcFull ? "sfx sf-hc-full" : "sfx"}>
       {paywall && view === "home" && (
         <DemoPaywall
           price={storePrice}
