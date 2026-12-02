@@ -5,6 +5,13 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-02",
+    items: [
+      { de: "Hand Control auf Mac und iPad quer: Ein kleiner Vollbild-Knopf blendet die Seitenleiste aus. Die Zeilen nutzen die ganze Breite und sind noch größer. Zurück geht mit Esc oder demselben Knopf.",
+        en: "Hand Control on Mac and iPad in landscape: a small full-screen button hides the sidebar. The rows use the full width and are larger still. Leave with Esc or the same button." },
+    ],
+  },
+  {
     date: "2026-12-01",
     items: [
       { de: "Mac und iPad quer: Links steht eine Seitenleiste mit Logo und allen Bereichen, rechts öffnet sich der gewählte Bereich mit einem weichen Übergang. Das Logo-Metronom öffnet sich über der Leiste, ohne dass die Liste springt. iPhone und iPad hochkant bleiben wie bisher.",

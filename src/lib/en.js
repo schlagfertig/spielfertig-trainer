@@ -3,6 +3,8 @@ export const EN = {
   // Home
   "Bereiche": "Sections",
   "Mein Üben": "My practice",
+  "Vollbild": "Full screen",
+  "Vollbild beenden": "Exit full screen",
   "Zweites Rudiment": "Second rudiment",
   "Zweites Rudiment wählen": "Choose the second rudiment",
   "Im Wechsel": "Alternate",

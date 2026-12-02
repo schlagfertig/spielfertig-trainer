@@ -4,6 +4,10 @@ Alle für Nutzer sichtbaren Änderungen, nach Datum gruppiert (neueste zuerst).
 Kleine Fix-Commits sind dem jeweiligen Feature zugeordnet; reine Technik (Build-Fixes,
 Wiederherstellungen, Refactorings) ist weggelassen. Commits in Klammern (Kurz-SHA).
 
+## 02.12.2026
+
+- Hand Control auf Mac und iPad quer: Ein kleiner Vollbild-Knopf blendet die Seitenleiste aus. Die Zeilen nutzen die ganze Breite und sind noch größer. Zurück geht mit Esc oder demselben Knopf.
+
 ## 01.12.2026
 
 - Mac und iPad quer: Links steht eine Seitenleiste mit Logo und allen Bereichen, rechts öffnet sich der gewählte Bereich mit einem weichen Übergang. Das Logo-Metronom öffnet sich über der Leiste, ohne dass die Liste springt. iPhone und iPad hochkant bleiben wie bisher.

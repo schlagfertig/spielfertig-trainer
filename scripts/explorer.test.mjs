@@ -53,3 +53,17 @@ test("Fertigstellung: Zurück aus, Vollbild über <body>, Zeilen in Hand Control
   assert.doesNotMatch(css, /logo-metro\.open \{ min-height/);
   assert.match(css, /\.sfx-portal \{ position: relative; z-index: 90; \}/);
 });
+
+test("Hand Control Vollbild: Knopf, Esc, Leiste gleitet weg, größere Zeilen", () => {
+  const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/styles-explorer.css", import.meta.url), "utf8");
+  const fs = readFileSync(new URL("../src/lib/FullScreen.jsx", import.meta.url), "utf8");
+  assert.match(app, /sfx-full-btn/);
+  assert.match(app, /e\.key !== "Escape"/);
+  assert.match(app, /wide=\{explorer && hcFull\}/);
+  assert.match(fs, /export function FullScreenIcon/);
+  assert.match(css, /\.sfx\.sf-hc-full \.sfx-side/);
+  assert.match(css, /\.sfx\.sf-hc-full \.sfx-stage \{ left: 0; \}/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.match(css, /\.sfx\.sf-hc-full \.stick-wrap\.hc-rows \.stick-row svg/);
+});
