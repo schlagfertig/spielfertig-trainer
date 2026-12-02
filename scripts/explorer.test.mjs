@@ -80,3 +80,15 @@ test("Hand Control ohne Zahlenleiste, Rudiments-Schritte nur am Mac", () => {
   assert.match(rud, /mac \? null : \(\s*<NavScrub/);
   assert.match(css, /html\.sf-mac \.page\.tool\.view-rudiments/);
 });
+
+test("Hand Control Fokus-Modus: größere aktuelle Kachel, abgestufte nächste, kein stray )}", () => {
+  const stick = readFileSync(new URL("../src/embedded/StickControl.jsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/styles-explorer.css", import.meta.url), "utf8");
+  assert.match(stick, /hc-focus/);
+  assert.match(stick, /focus-0/);
+  assert.match(stick, /rowLetterSize/);
+  assert.match(css, /\.stick-wrap\.hc-focus \.stick-row\.focus-0/);
+  assert.match(css, /filter: blur/);
+  const list = stick.slice(stick.indexOf('className="stick-rows"'), stick.indexOf("stick-done"));
+  assert.doesNotMatch(list, /\n\s*\)}\s*\n/);
+});
