@@ -179,28 +179,28 @@
 .sfx-today-grid .first-wrap, .sfx-today-grid .today-wrap { margin: 0; }
 .sfx-today .foot { margin-top: 24px; }
 
-/* Hand Control im Seitenleisten-Layout: mehrere Zeilen untereinander (so viele wie Platz ist), alle gleich groß.
+/* Hand Control im Seitenleisten-Layout: große, gleich große Zeilen, lesbar aus ein paar Metern.
    Die aktuelle Zeile ist leicht teal hinterlegt und bleibt beim Spielen automatisch im Blick. */
 .page.tool .stick-wrap.hc-rows .stick-pin { justify-content: flex-start; padding-top: 4px; }
 .stick-wrap.hc-rows .stick-rows {
   position: relative;
   flex: 1 1 auto; min-height: 0;
   overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 4px 2px 40px;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 4px 2px 28px;
   scrollbar-width: thin;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
 }
 .stick-wrap.hc-rows .stick-row {
   flex: 0 0 auto;
-  display: flex; align-items: center; gap: 8px;
-  width: 100%; padding: 8px 12px; margin: 0;
-  border: 1px solid #2f383d; border-radius: 14px;
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 12px 16px; margin: 0;
+  border: 1px solid #2f383d; border-radius: 16px;
   background: rgba(20, 25, 28, 0.72); color: inherit; text-align: left;
   transition: background-color .25s ease, border-color .25s ease, opacity .25s ease;
 }
-.stick-wrap.hc-rows .stick-row svg { display: block; flex: 1 1 auto; width: 100%; height: auto; max-height: 40px; }
+.stick-wrap.hc-rows .stick-row svg { display: block; flex: 1 1 auto; width: 100%; height: 62px; max-height: 62px; }
 .stick-wrap.hc-rows .stick-row.past { opacity: .55; }
 .stick-wrap.hc-rows .stick-row:disabled { cursor: default; }
 .stick-wrap.hc-rows .stick-row.now {
@@ -209,8 +209,19 @@
   box-shadow: 0 0 18px rgba(92, 200, 184, 0.1);
   opacity: 1;
 }
-.stick-wrap.hc-rows .stick-now { margin: 0 4px 6px; }
 .stick-wrap.hc-rows .stick-row.soon { border-color: #5cc8b8; background: rgba(92, 200, 184, 0.07); opacity: 1; }
+.stick-wrap.hc-rows .stick-now { margin: 0 4px 8px; min-height: 26px; }
+.stick-wrap.hc-rows .stick-now-kick,
+.stick-wrap.hc-rows .stick-now-count { font-size: 16px; }
+.stick-wrap.hc-rows .stick-now-pos { font-size: 16px; }
+.stick-wrap.hc-rows .stick-now-reps { height: 26px; gap: 8px; }
+.stick-wrap.hc-rows .stick-now-reps-kick { font: 800 14px/26px Figtree, sans-serif; }
+.stick-wrap.hc-rows .stick-now-reps-num { font-size: 28px; line-height: 26px; }
+.stick-wrap.hc-rows .stick-now-reps-num .of { font-size: 20px; }
+/* Zahlenleiste und Modus-Knöpfe etwas größer, passend zu den Zeilen. */
+.stick-wrap.hc-rows .rud-wheel button { min-width: 52px; height: 52px; font-size: 20px; }
+.stick-wrap.hc-rows .rud-wheel button.on { min-width: 62px; height: 62px; }
+.stick-wrap.hc-rows .stick-tools .seg button { min-height: 44px; font-size: 16px; padding: 8px 14px; }
 @media (hover: hover) {
   .stick-wrap.hc-rows button.stick-row:not(:disabled):hover { border-color: rgba(92, 200, 184, 0.6); background: rgba(92, 200, 184, 0.08); opacity: 1; }
 }

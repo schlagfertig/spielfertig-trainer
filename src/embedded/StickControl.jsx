@@ -108,8 +108,9 @@ function handFill(ch, on, onLight) {
   return onLight ? "#8a969c" : "#d7dee1";
 }
 
-function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternary, size = 28, light = true, markActive = false }) {
+function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternary, size = 28, light = true, markActive = false, tight = false }) {
   // markActive (Zeilen-Ansicht, dunkler Grund): R/L behalten ihre Farbe, der gespielte Schlag bekommt einen teal Strich darunter.
+  // tight: etwas engerer Abstand, damit die Buchstaben in der schmaleren iPad-Spalte trotzdem groß bleiben.
   // Fokus-Mode, letzte Wiederholung: schon gespielte 4er-Gruppen (swapGroups) zeigen den Handsatz
   // der nächsten Übung - weicher Opacity-Fade, aktuelle und kommende Gruppen bleiben unverändert.
   const letters = (ternary ? triHands(hands) : String(hands || "")).split("");
@@ -118,9 +119,10 @@ function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternar
     : null;
   const active = playT < 0 ? -1 : (ternary ? Math.round(playT) : Math.round(playT / 2));
   const gSize = ternary ? 3 : 4;
-  const cell = size * 0.78;
-  const gap = size * 0.55;
-  const xOf = (i) => 34 + Math.floor(i / gSize) * (gSize * cell + gap) + (i % gSize) * cell;
+  const cell = size * (tight ? 0.56 : 0.78);
+  const gap = size * (tight ? 0.28 : 0.55);
+  // tight: mehr Platz links für zweistellige Nummern (10.–24.), Buchstaben bleiben groß.
+  const xOf = (i) => (tight ? 56 : 34) + Math.floor(i / gSize) * (gSize * cell + gap) + (i % gSize) * cell;
   const end = xOf(letters.length - 1) + 16;
   const y = size;
   const fade = { transition: "opacity 0.28s ease" };
@@ -147,7 +149,7 @@ function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternar
         );
       })}
       {markActive && active >= 0 && active < letters.length ? (
-        <rect x={xOf(active) - cell * 0.36} y={y + 3} width={cell * 0.72} height={2.6} rx={1.3} fill="#5cc8b8" />
+        <rect x={xOf(active) - cell * 0.36} y={y + 3} width={cell * 0.72} height={Math.max(2.6, size * 0.12)} rx={1.6} fill="#5cc8b8" />
       ) : null}
     </svg>
   );
@@ -157,8 +159,8 @@ function Phrase(props) {
   return <Hands {...props} size={28} light />;
 }
 
-function NextRow(props) {
-  return <Hands {...props} size={18} light={false} />;
+function NextRow({ size = 18, ...props }) {
+  return <Hands {...props} size={size} light={false} />;
 }
 
 /* Drehrädchen (iOS-artiger Walzen-Picker) für die Wiederholungen: senkrecht wischen/scrollen rastet ein,
@@ -973,9 +975,10 @@ export default function StickControl({ preset = null } = {}) {
                   })()}
                   playT={counting ? -1 : playT}
                   ternary={ternary}
-                  size={18}
+                  size={28}
                   light={false}
                   markActive
+                  tight
                 />
                 {!stickOpen(e.id) ? <PaidMark icon /> : null}
               </div>
@@ -989,7 +992,7 @@ export default function StickControl({ preset = null } = {}) {
                 disabled={playing}
                 aria-label={t("Nummer {n}", { n: e.id })}
               >
-                <NextRow id={e.id} hands={e.hands} ternary={ternary} />
+                <NextRow id={e.id} hands={e.hands} ternary={ternary} size={28} tight />
                 {!stickOpen(e.id) ? <PaidMark icon /> : null}
               </button>
             )))}
