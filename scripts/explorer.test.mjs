@@ -67,3 +67,16 @@ test("Hand Control Vollbild: Knopf, Esc, Leiste gleitet weg, größere Zeilen", 
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /\.sfx\.sf-hc-full \.stick-wrap\.hc-rows \.stick-row svg/);
 });
+
+test("Hand Control ohne Zahlenleiste, Rudiments-Schritte nur am Mac", () => {
+  const stick = readFileSync(new URL("../src/embedded/StickControl.jsx", import.meta.url), "utf8");
+  const rud = readFileSync(new URL("../src/embedded/RudimentTrainer.jsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/styles-explorer.css", import.meta.url), "utf8");
+  assert.doesNotMatch(stick, /<NavScrub/);
+  assert.match(stick, /PracticeClip inline/);
+  assert.match(stick, /const rows = true;/);
+  assert.match(rud, /useMac/);
+  assert.match(rud, /"Vorheriges Rudiment"/);
+  assert.match(rud, /mac \? null : \(\s*<NavScrub/);
+  assert.match(css, /html\.sf-mac \.page\.tool\.view-rudiments/);
+});

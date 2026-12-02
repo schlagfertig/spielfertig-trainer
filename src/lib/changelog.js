@@ -9,6 +9,10 @@ export const CHANGELOG = [
     items: [
       { de: "Hand Control auf Mac und iPad quer: Ein kleiner Vollbild-Knopf blendet die Seitenleiste aus. Die Zeilen nutzen die ganze Breite und sind noch größer. Zurück geht mit Esc oder demselben Knopf.",
         en: "Hand Control on Mac and iPad in landscape: a small full-screen button hides the sidebar. The rows use the full width and are larger still. Leave with Esc or the same button." },
+      { de: "Hand Control: Die Zahlenleiste ist überall weg – auch am iPhone und iPad. Du wählst die Übung in der Liste; die Zeilen sind antippbar. Der Clip-Knopf sitzt unter dem Tempo-Rad und verdeckt keine Zeile mehr.",
+        en: "Hand Control: the number strip is gone everywhere – including on iPhone and iPad. You choose the exercise in the list; the rows are tappable. The Clip button sits under the tempo dial and no longer covers a row." },
+      { de: "Rudiments am Mac: Statt der Zahlenleiste gibt es die Knöpfe „Vorheriges Rudiment“ und „Nächstes Rudiment“. Am iPad und iPhone bleibt die Leiste.",
+        en: "Rudiments on Mac: instead of the number strip there are “Previous rudiment” and “Next rudiment” buttons. On iPad and iPhone the strip stays." },
     ],
   },
   {
