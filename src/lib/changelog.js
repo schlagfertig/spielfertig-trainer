@@ -5,10 +5,31 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-02",
+    items: [
+      { de: "Hand Control auf Mac und iPad quer: Ein kleiner Vollbild-Knopf blendet die Seitenleiste aus. Die Zeilen nutzen die ganze Breite und sind noch größer. Zurück geht mit Esc oder demselben Knopf.",
+        en: "Hand Control on Mac and iPad in landscape: a small full-screen button hides the sidebar. The rows use the full width and are larger still. Leave with Esc or the same button." },
+      { de: "Hand Control: Die Zahlenleiste ist überall weg – auch am iPhone und iPad. Du wählst die Übung in der Liste; die Zeilen sind antippbar. Der Clip-Knopf sitzt unter dem Tempo-Rad und verdeckt keine Zeile mehr.",
+        en: "Hand Control: the number strip is gone everywhere – including on iPhone and iPad. You choose the exercise in the list; the rows are tappable. The Clip button sits under the tempo dial and no longer covers a row." },
+      { de: "Rudiments am Mac: Statt der Zahlenleiste gibt es die Knöpfe „Vorheriges Rudiment“ und „Nächstes Rudiment“. Am iPad und iPhone bleibt die Leiste.",
+        en: "Rudiments on Mac: instead of the number strip there are “Previous rudiment” and “Next rudiment” buttons. On iPad and iPhone the strip stays." },
+      { de: "Hand Control, Fokus-Modus: Die aktuelle Übung steht oben als größere Kachel, die nächsten zwei etwas kleiner, der Rest blendet sich nach unten weich aus. Im Modus Üben bleibt die gleichmäßige Liste. Gilt überall, auch am Mac und iPad quer und im Vollbild.",
+        en: "Hand Control, Focus mode: the current exercise sits at the top as a larger tile, the next two a little smaller, and the rest fade softly downwards. Practice mode keeps the even list. This applies everywhere, including on Mac and iPad in landscape and in full screen." },
+    ],
+  },
+  {
     date: "2026-12-01",
     items: [
       { de: "Jahresabo: Bei der Gratis-Testphase steht jetzt klar, dass du sofort kündigen kannst und die volle Testphase trotzdem behältst — ohne Zahlung, wenn du vor dem Ende kündigst.",
         en: "Annual subscription: the free trial now states clearly that you can cancel immediately and still keep the full trial — with no charge if you cancel before it ends." },
+      { de: "Mac und iPad quer: Links steht eine Seitenleiste mit Logo und allen Bereichen, rechts öffnet sich der gewählte Bereich mit einem weichen Übergang. Das Logo-Metronom öffnet sich über der Leiste, ohne dass die Liste springt. iPhone und iPad hochkant bleiben wie bisher.",
+        en: "Mac and iPad in landscape: a sidebar on the left shows the logo and every section, and the chosen section opens on the right with a smooth transition. The logo metronome opens over the sidebar without the list jumping. iPhone and iPad in portrait stay as they are." },
+      { de: "Rudiments auf Mac und iPad quer: Zwei Rudiments stehen als eigene Karten untereinander. Oben übst du, unten steht das nächste aus der Liste. Unten kannst du jedes andere wählen, mit „Tauschen“ nach oben holen oder mit „Im Wechsel“ beide abwechselnd spielen.",
+        en: "Rudiments on Mac and iPad in landscape: two rudiments sit one above the other, each in its own card. You practise the top one, and the next one in the list sits below. You can choose any other one for the bottom slot, bring it to the top with “Swap”, or play both in turn with “Alternate”." },
+      { de: "Hand Control auf Mac und iPad quer: Die Zeilen sind groß und alle gleich, damit du sie auch aus ein paar Metern gut lesen kannst. Die aktuelle ist leicht teal hinterlegt und bleibt beim Spielen automatisch im Blick. Eine Zeile antippen wählt sie.",
+        en: "Hand Control on Mac and iPad in landscape: the rows are large and all the same size, so you can still read them clearly from a few metres away. The current one has a light teal background and stays in view automatically while you play. Tap a row to choose it." },
+      { de: "Noten-Vollbild, Vorschau und Drucken füllen auf Mac und iPad quer wieder den ganzen Bildschirm.",
+        en: "Sheet view, preview and printing fill the whole screen again on Mac and iPad in landscape." },
     ],
   },
   {
