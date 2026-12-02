@@ -1,0 +1,416 @@
+/* ENTWURF „Explorer“ (große Bildschirme: Mac-Fenster, iPad quer ab 1024×600).
+   Links feste Glas-Seitenleiste mit Logo (Metronom-Easter-Egg) und allen Bereichen,
+   rechts die Übung. Öffnen/Schließen mit weichem Trichter-Effekt (Genie) aus dem Eintrag.
+   iPhone und iPad hochkant rendern das gar nicht (useExplorer in App.jsx). */
+
+.sfx {
+  --sfx-w: 272px;
+  min-height: 100dvh;
+}
+.sfx-side {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--sfx-w);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px) max(12px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, rgba(30, 36, 40, 0.62), rgba(22, 26, 29, 0.48));
+  -webkit-backdrop-filter: blur(30px) saturate(170%);
+  backdrop-filter: blur(30px) saturate(170%);
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.35), 12px 0 40px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+/* Logo oben links - dasselbe LogoMetronome wie auf der Startseite (Antippen = Metronom). */
+.sfx-brand { flex: 0 0 auto; padding: 0 4px 6px; max-width: none; margin: 0; }
+.sfx-brand .hero.sfx-hero {
+  position: relative; left: auto; top: auto; transform: none;
+  width: 100%; max-width: none; padding: 0; margin: 0; min-height: 0; height: auto;
+  display: block;
+}
+.sfx-brand .hero.sfx-hero::before { display: none; }
+.sfx-brand .hero .logo,
+.sfx-brand .hero .logo-metro::before { width: 176px; margin: 0 auto 0 0; }
+.sfx-brand { position: relative; z-index: 3; }
+.sfx-brand .logo-metro { width: 100%; }
+/* Easter Egg offen: das Rad legt sich als Glas-Karte über den oberen Teil der Leiste.
+   Die Höhe der Leiste ändert sich nicht - die Liste darunter bleibt still stehen. */
+.sfx-brand .logo-dial {
+  inset: 0 0 auto 0; height: 176px;
+  border-radius: 20px;
+  background: rgba(22, 26, 29, 0.9);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  backdrop-filter: blur(22px) saturate(1.3);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 14px 34px rgba(0, 0, 0, 0.35);
+}
+/* Rad und ±5 kleiner, damit beide Knöpfe mit Abstand zum Leistenrand sitzen. */
+.sfx-brand .logo-dial .dial-row { transform: scale(.74); transform-origin: 50% 50%; flex-wrap: nowrap; }
+.sfx-brand .logo-dial-x { top: 6px; left: 6px; z-index: 2; width: 34px; height: 34px; font-size: 20px; }
+.sfx-price { margin: 4px 0 0; color: #5cc8b8; font: 800 12px Figtree, sans-serif; letter-spacing: .02em; }
+
+.sfx-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 2px 8px;
+  scrollbar-width: thin;
+}
+.sfx-group {
+  margin: 12px 10px 4px;
+  font: 800 10px Figtree, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #8a969c;
+}
+.sfx-item {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: #e9eef0;
+  font: 600 14.5px Figtree, sans-serif;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+.sfx-item .tile-icon {
+  position: static;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border-radius: 8px;
+}
+.sfx-item .tile-icon svg { width: 18px; height: 18px; }
+.sfx-label { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sfx-lock { color: #e8b84b; font-size: 18px; line-height: 1; }
+@media (hover: hover) {
+  .sfx-item:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.06); }
+}
+.sfx-item:active { transform: scale(.985); }
+.sfx-item:focus-visible { outline: 2px solid #5cc8b8; outline-offset: 1px; }
+.sfx-item.on {
+  background: linear-gradient(90deg, rgba(92, 200, 184, 0.26), rgba(92, 200, 184, 0.12));
+  border-color: rgba(92, 200, 184, 0.45);
+  color: #fff;
+}
+.sfx-item.on::before {
+  content: "";
+  position: absolute;
+  left: -3px; top: 9px; bottom: 9px;
+  width: 3px;
+  border-radius: 3px;
+  background: #5cc8b8;
+  box-shadow: 0 0 10px rgba(92, 200, 184, 0.7);
+}
+.sfx-tools { flex: 0 0 auto; display: flex; gap: 8px; align-items: center; padding: 8px 4px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.sfx-tools .help-dot { position: static; }
+
+/* Inhaltsfläche rechts. Die Fläche ist Bezugsrahmen für alles „fixed“ in den Übungen
+   (transform), damit Kopfzeile, Rad-Spalte und Zahlenleiste in der Fläche bleiben. */
+.sfx-stage {
+  position: fixed;
+  top: 0; bottom: 0; right: 0;
+  left: var(--sfx-w);
+  overflow: hidden;
+  --gx: 0px;
+  --gy: 50%;
+}
+.sfx-pane {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  container-type: size;
+  transform: translateZ(0);
+  transform-origin: var(--gx) var(--gy);
+  will-change: transform, opacity;
+}
+/* vw → Breite der Inhaltsfläche: Rad-Spalte = linke Hälfte der Fläche, Noten rechts. */
+.sfx-pane .page.tool:has(.sf-land) {
+  --sf-dial-col-width: 50cqw;
+  --sf-land-content-left: 50cqw;
+  height: 100cqh;
+  max-height: 100cqh;
+}
+.sfx-pane .page.tool { min-height: 100cqh; }
+
+/* Trichter-Effekt (Genie): aus dem Eintrag links „herausgezogen“, erst schmal und flach, dann voll. */
+@media (prefers-reduced-motion: no-preference) {
+  .sfx-pane.is-in { animation: sfxGenieIn .44s cubic-bezier(.22, .9, .24, 1) both; }
+  .sfx-pane.is-out { animation: sfxGenieOut .24s cubic-bezier(.5, 0, .75, .3) both; pointer-events: none; }
+}
+@keyframes sfxGenieIn {
+  0%   { opacity: 0;   transform: translateZ(0) scale(.04, .08); filter: blur(8px); border-radius: 40px; }
+  35%  { opacity: .85; transform: translateZ(0) scale(.38, .72); filter: blur(3px); border-radius: 28px; }
+  70%  { opacity: 1;   transform: translateZ(0) scale(.94, .98); filter: blur(0); border-radius: 14px; }
+  100% { opacity: 1;   transform: translateZ(0) scale(1, 1); filter: none; border-radius: 0; }
+}
+@keyframes sfxGenieOut {
+  0%   { opacity: 1; transform: translateZ(0) scale(1, 1); filter: none; }
+  45%  { opacity: .8; transform: translateZ(0) scale(.6, .9); filter: blur(1px); }
+  100% { opacity: 0; transform: translateZ(0) scale(.05, .1); filter: blur(6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sfx-pane.is-in { animation: sfxFade .2s ease both; }
+  .sfx-pane.is-out { animation: sfxFade .14s ease reverse both; pointer-events: none; }
+}
+@keyframes sfxFade { from { opacity: 0; } to { opacity: 1; } }
+
+/* „Heute“ (Startfläche im Explorer): Einstieg + Tagesquest nebeneinander, darunter Latenz und Fußzeile. */
+.sfx-today { max-width: 1100px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 28px) 28px 32px; box-sizing: border-box; }
+.sfx-today-title { margin: 0 0 14px; font: 400 34px "Bebas Neue", Oswald, sans-serif; letter-spacing: .06em; color: #e9eef0; }
+.sfx-today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+.sfx-today-grid .first-wrap, .sfx-today-grid .today-wrap { margin: 0; }
+.sfx-today .foot { margin-top: 24px; }
+
+/* Hand Control: die Übungsliste ist überall die Auswahl (Zahlenleiste entfällt).
+   Kompakt auf dem iPhone; größer erst im Seitenleisten-Layout. */
+.page.tool .stick-wrap.hc-rows .stick-pin { justify-content: flex-start; min-height: 0; overflow: hidden; }
+.stick-wrap.hc-rows .stick-rows {
+  position: relative;
+  flex: 1 1 auto; min-height: 0;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 4px 2px 20px;
+  scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 22px), transparent 100%);
+}
+.stick-wrap.hc-rows .stick-row {
+  flex: 0 0 auto;
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; padding: 8px 12px; margin: 0;
+  border: 1px solid #2f383d; border-radius: 14px;
+  background: rgba(20, 25, 28, 0.72); color: inherit; text-align: left;
+  overflow: hidden;
+  transition: background-color .25s ease, border-color .25s ease, opacity .25s ease, filter .35s ease;
+}
+.stick-wrap.hc-rows .stick-row svg { display: block; flex: 1 1 auto; width: 100%; height: auto; max-height: 40px; }
+.stick-wrap.hc-rows .stick-row.past { opacity: .55; }
+.stick-wrap.hc-rows .stick-row:disabled { cursor: default; }
+.stick-wrap.hc-rows .stick-row.now {
+  border-color: rgba(92, 200, 184, 0.55);
+  background: rgba(92, 200, 184, 0.16);
+  box-shadow: 0 0 18px rgba(92, 200, 184, 0.1);
+  opacity: 1;
+}
+.stick-wrap.hc-rows .stick-row.soon { border-color: #5cc8b8; background: rgba(92, 200, 184, 0.07); opacity: 1; }
+.stick-wrap.hc-rows .stick-now { margin: 0 4px 6px; }
+@media (hover: hover) {
+  .stick-wrap.hc-rows button.stick-row:not(:disabled):hover { border-color: rgba(92, 200, 184, 0.6); background: rgba(92, 200, 184, 0.08); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stick-wrap.hc-rows .stick-row { transition: none; }
+}
+
+/* Große Zeilen nur im Seitenleisten-Layout (Mac-Fenster, iPad quer). */
+@media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
+  .page.tool .stick-wrap.hc-rows .stick-pin { padding-top: 4px; }
+  .page.tool .stick-wrap.hc-rows .stick-pin { justify-content: flex-start; overflow: hidden; min-height: 0; }
+  .stick-wrap.hc-rows .stick-rows { gap: 8px; padding: 4px 2px 24px; }
+  .stick-wrap.hc-rows .stick-row { padding: 12px 16px; border-radius: 16px; gap: 10px; }
+  .stick-wrap.hc-rows .stick-row svg { height: 62px; max-height: 62px; }
+  .stick-wrap.hc-rows .stick-now { margin: 0 4px 8px; min-height: 26px; }
+  .stick-wrap.hc-rows .stick-now-kick,
+  .stick-wrap.hc-rows .stick-now-count,
+  .stick-wrap.hc-rows .stick-now-pos { font-size: 16px; }
+  .stick-wrap.hc-rows .stick-now-reps { height: 26px; gap: 8px; }
+  .stick-wrap.hc-rows .stick-now-reps-kick { font: 800 14px/26px Figtree, sans-serif; }
+  .stick-wrap.hc-rows .stick-now-reps-num { font-size: 28px; line-height: 26px; }
+  .stick-wrap.hc-rows .stick-now-reps-num .of { font-size: 20px; }
+  .stick-wrap.hc-rows .stick-tools .seg button { min-height: 44px; font-size: 16px; padding: 8px 14px; }
+}
+
+/* Clip unter dem Rad, im Seitenleisten-Layout und im Vollbild. */
+.stick-wrap.hc-rows .sf-dial-clip { display: flex; justify-content: center; margin-top: 8px; }
+
+
+/* Fokus-Modus: aktuelle Übung als größere Kachel oben, die nächsten zwei abgestuft,
+   der Rest weich nach unten ausgeblendet (auch im Seitenleisten-Layout und im Vollbild). */
+.stick-wrap.hc-focus .stick-rows {
+  padding-bottom: 56px;
+  /* Nur ein kurzer Verlauf am Ende: die ersten drei Kacheln bleiben scharf,
+     das Ausblurren der weiteren Zeilen macht der Filter an den Zeilen selbst. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 36px), transparent 100%);
+}
+.stick-wrap.hc-focus .stick-row.focus-0 {
+  padding: 16px 14px;
+  border-radius: 18px;
+}
+.stick-wrap.hc-focus .stick-row.focus-0 svg { height: 56px; max-height: 56px; }
+.stick-wrap.hc-focus .stick-row.focus-1 {
+  padding: 10px 12px;
+  border-radius: 16px;
+  opacity: 1;
+}
+.stick-wrap.hc-focus .stick-row.focus-1 svg { height: 40px; max-height: 40px; }
+.stick-wrap.hc-focus .stick-row.focus-2 {
+  padding: 8px 12px;
+  border-radius: 14px;
+  opacity: .9;
+}
+.stick-wrap.hc-focus .stick-row.focus-2 svg { height: 32px; max-height: 32px; }
+.stick-wrap.hc-focus .stick-row.focus-rest {
+  opacity: .22;
+  filter: blur(2.6px);
+  transform: scale(0.985);
+  transform-origin: top center;
+}
+.stick-wrap.hc-focus .stick-row[data-focus="3"] { opacity: .4; filter: blur(1.2px); }
+.stick-wrap.hc-focus .stick-row[data-focus="4"] { opacity: .22; filter: blur(2.4px); }
+.stick-wrap.hc-focus .stick-row[data-focus="5"],
+.stick-wrap.hc-focus .stick-row[data-focus="6"] { opacity: .12; filter: blur(3.2px); }
+.stick-wrap.hc-focus .stick-row[data-focus="7"],
+.stick-wrap.hc-focus .stick-row[data-focus="8"],
+.stick-wrap.hc-focus .stick-row[data-focus="9"] { opacity: .07; filter: blur(4px); }
+.stick-wrap.hc-focus .stick-row.focus-rest svg { height: 26px; max-height: 26px; }
+.stick-wrap.hc-focus:has(.stick-run) .stick-row.focus-rest { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .stick-wrap.hc-focus .stick-row.focus-rest,
+  .stick-wrap.hc-focus .stick-row[data-focus] { filter: none; transform: none; }
+}
+
+/* iPhone hochkant: aktuelle Kachel etwas kompakter, damit die dritte Zeile noch scharf bleibt. */
+@media (orientation: portrait) and (max-height: 900px) {
+  .stick-wrap.hc-focus .stick-row.focus-0 { padding: 12px 14px; }
+  .stick-wrap.hc-focus .stick-row.focus-0 svg { height: 48px; max-height: 48px; }
+  .stick-wrap.hc-focus .stick-rows {
+    padding-bottom: 28px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 20px), transparent 100%);
+  }
+}
+
+
+@media (orientation: landscape) and (min-width: 1024px) and (min-height: 600px) {
+  .stick-wrap.hc-focus .stick-row.focus-0 { padding: 18px 20px; border-radius: 20px; }
+  .stick-wrap.hc-focus .stick-row.focus-0 svg { height: 88px; max-height: 88px; }
+  .stick-wrap.hc-focus .stick-row.focus-1 { padding: 12px 16px; }
+  .stick-wrap.hc-focus .stick-row.focus-1 svg { height: 56px; max-height: 56px; }
+  .stick-wrap.hc-focus .stick-row.focus-2 { padding: 10px 14px; }
+  .stick-wrap.hc-focus .stick-row.focus-2 svg { height: 44px; max-height: 44px; }
+  .stick-wrap.hc-focus .stick-row.focus-rest svg { height: 36px; max-height: 36px; }
+}
+
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-0 { padding: 20px 22px; border-radius: 22px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-0 svg { height: 110px; max-height: 110px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-1 { padding: 14px 18px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-1 svg { height: 68px; max-height: 68px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-2 { padding: 10px 16px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-2 svg { height: 52px; max-height: 52px; }
+.sfx.sf-hc-full .stick-wrap.hc-focus .stick-row.focus-rest svg { height: 40px; max-height: 40px; }
+
+
+/* Rudiments am Mac: statt Zahlenleiste zwei unaufdringliche Schritt-Knöpfe. */
+.rud-step {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.rud-step button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #2f383d;
+  background: #14191c;
+  color: #e9eef0;
+  font: 800 14px Figtree, sans-serif;
+}
+.rud-step button:disabled { opacity: .4; cursor: default; }
+@media (hover: hover) {
+  .rud-step button:not(:disabled):hover { border-color: #5cc8b8; color: #5cc8b8; }
+}
+html.sf-mac .page.tool.view-rudiments { --rud-foot: calc(16px + env(safe-area-inset-bottom, 0px)); }
+
+/* Rudiments im Seitenleisten-Layout: zwei eigenständige Karten untereinander. Oben wird geübt,
+   unten steht das nächste (oder ein frei gewähltes) - Tauschen holt es nach oben, Im Wechsel spielt beide. */
+.page.tool .rud-tool.rud-pair-on > .staff-card { flex: 1 1 0; min-height: 0; }
+.page.tool .rud-tool.rud-pair-on > .staff-card.rud-card2 { margin-top: 12px; display: flex; flex-direction: column; }
+.page.tool:not(.stage) .rud-tool.rud-pair-on .rud-staff-box { flex: 1 1 0; height: auto; min-height: 84px; max-height: none; }
+.rud-card2.on .rud-pair-staff { box-shadow: inset 0 0 0 2px rgba(92, 200, 184, 0.55); border-radius: 12px; }
+.rud-title2.off { opacity: .55; }
+.rud-pair-foot { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.rud-pair-btn {
+  flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid rgba(92, 200, 184, 0.7); background: #fff; color: #0b3d38;
+  font: 800 13px Figtree, sans-serif; white-space: nowrap;
+}
+.rud-pair-btn.on { background: #5cc8b8; border-color: #5cc8b8; color: #06120f; }
+.rud-pair-btn:disabled { opacity: .5; }
+@media (hover: hover) {
+  .rud-pair-btn:not(:disabled):hover { background: rgba(92, 200, 184, 0.16); }
+  .rud-pair-btn.on:not(:disabled):hover { background: #6fd3c4; }
+}
+
+/* Vollbild-Ansichten (Notenblatt, Vorschau, Drucken) hängen im Seitenleisten-Layout an <body>
+   und liegen über der Leiste - so füllen sie wieder den ganzen Bildschirm. */
+.sfx-portal { position: relative; z-index: 90; }
+
+/* Hand Control In-App-Vollbild (Mac / iPad quer): die Seitenleiste gleitet weg,
+   die Übungsfläche nutzt die ganze Breite - weicher Übergang wie der Trichter. */
+.sfx-side {
+  transition: transform .44s cubic-bezier(.22, .9, .24, 1), opacity .44s cubic-bezier(.22, .9, .24, 1);
+}
+.sfx-stage {
+  transition: left .44s cubic-bezier(.22, .9, .24, 1);
+}
+.sfx.sf-hc-full .sfx-side {
+  transform: translateX(calc(-1 * var(--sfx-w) - 12px));
+  opacity: 0;
+  pointer-events: none;
+}
+.sfx.sf-hc-full .sfx-stage { left: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .sfx-side, .sfx-stage { transition: none; }
+}
+.sfx-full-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  color: #8a969c;
+}
+.top .ghost.sfx-full-btn.on,
+.sfx-full-btn.on {
+  color: #06120f;
+  background: #5cc8b8;
+  background-image: none;
+  border-color: #5cc8b8;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+@media (hover: hover) {
+  .sfx-full-btn:not(.on):hover { color: #5cc8b8; }
+}
+
+/* Im Vollbild noch größere, weiterhin gleich große Zeilen. */
+.sfx.sf-hc-full .page.tool .stick-wrap.hc-rows .stick-pin { justify-content: flex-start; overflow: hidden; min-height: 0; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-row { padding: 14px 18px; border-radius: 18px; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-row svg { height: 84px; max-height: 84px; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-now-kick,
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-now-count,
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-now-pos { font-size: 18px; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .stick-now-reps-num { font-size: 32px; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .rud-wheel button { min-width: 58px; height: 58px; font-size: 22px; }
+.sfx.sf-hc-full .stick-wrap.hc-rows .rud-wheel button.on { min-width: 68px; height: 68px; }
