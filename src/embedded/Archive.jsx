@@ -6,6 +6,7 @@ import {
 import { allTags, filterSheets, fold, MAX_NAME_LEN, MAX_TAG_LEN, MAX_TAGS, normTags, suggestTags } from "../lib/archiveMeta.js";
 import { fmtDate, t } from "../lib/i18n.js";
 import { ZoomView, ZOOM_CSS } from "../lib/ZoomView.jsx";
+import { FullScreen } from "../lib/FullScreen.jsx";
 import { NotePanel, NotesBadge, NotesOverlay, NotesToolbar, NOTES_CSS, PinDialog, useAnnotator } from "./SheetNotes.jsx";
 
 const ARCH_CSS = `
@@ -473,8 +474,8 @@ export default function Archive() {
           );
         })}
       </div>
-      {preview ? <PreviewDialog id={preview} onClose={closePreview} onSelect={selectAndOpen} /> : null}
-      {full ? <FullView id={full} list={list.some((r) => r.id === full) ? list : rows} onMove={moveFull} onClose={closeFull} /> : null}
+      {preview ? <FullScreen><PreviewDialog id={preview} onClose={closePreview} onSelect={selectAndOpen} /></FullScreen> : null}
+      {full ? <FullScreen><FullView id={full} list={list.some((r) => r.id === full) ? list : rows} onMove={moveFull} onClose={closeFull} /></FullScreen> : null}
       {edit ? <EditDialog row={edit} known={known} onCancel={() => setEdit(null)} onSave={(meta) => saveMeta(edit.id, meta)} /> : null}
     </div>
   );

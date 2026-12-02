@@ -5,6 +5,7 @@ import { deliverPng, printElement, sheetHtml, tilesToPng } from "../lib/print.js
 import { PrintPreview } from "../lib/PrintPreview.jsx";
 import { t } from "../lib/i18n.js";
 import { askUnlock, rudimentOpen } from "../lib/demo.js";
+import { useExplorer } from "../lib/explorer.js";
 
 const DIM = "#8a969c";
 const SECTION = "Rudiments";
@@ -29,6 +30,7 @@ function Banner({ tone, text }) {
 }
 
 export function PrintDialog({ sel, onClose }) {
+  const explorer = useExplorer();
   const [picked, setPicked] = useState(() => (rudimentOpen(sel) ? [sel] : []));
   const [perPage, setPerPage] = useState(6);
   const [busy, setBusy] = useState(false);
@@ -116,7 +118,7 @@ export function PrintDialog({ sel, onClose }) {
   const onlyCurrent = picked.length === 1 && picked[0] === sel;
 
   return (
-    <div className="modal" style={{ top: 52, zIndex: 30, alignItems: "stretch" }}>
+    <div className="modal" style={{ top: explorer ? 0 : 52, zIndex: 30, alignItems: "stretch" }}>
       <div className="modal-card" style={{ width: "100%", maxWidth: 560, maxHeight: "none", margin: "0 auto" }}>
         <div className="modal-head" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <span>{t("Rudiments drucken")}</span>

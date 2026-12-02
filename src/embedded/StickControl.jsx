@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MetronomeDial, Nudge } from "../lib/metronome.jsx";
 import { playClick, playClickLayer, playStick, unlockAudio } from "../lib/audio.js";
 import { beatDelayMs } from "../lib/audioOffset.js";
-import { NavScrub } from "../lib/NavScrub.jsx";
 import { t } from "../lib/i18n.js";
 import { loadSession, saveSession } from "../lib/session.js";
 import { TERNARY_ENABLED, TRI_LEN, triHands, triNotes } from "../lib/handTernary.js";
@@ -10,6 +9,8 @@ import { usePracticeTrack } from "../lib/PracticeDiary.jsx";
 import { JournalBar } from "../lib/Journal.jsx";
 import { askUnlock, stickOpen } from "../lib/demo.js";
 import { PaidMark } from "../lib/PaidMark.jsx";
+import { useExplorer } from "../lib/explorer.js";
+import { PracticeClip } from "../lib/PracticeClip.jsx";
 import { formatDuration, fokusRun, quartersPerRep, remainingSec, secPerQuarter } from "../lib/stickDuration.js";
 
 const DIM = "#8a969c";
@@ -107,7 +108,9 @@ function handFill(ch, on, onLight) {
   return onLight ? "#8a969c" : "#d7dee1";
 }
 
-function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternary, size = 28, light = true }) {
+function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternary, size = 28, light = true, markActive = false, tight = false }) {
+  // markActive (Zeilen-Ansicht, dunkler Grund): R/L behalten ihre Farbe, der gespielte Schlag bekommt einen teal Strich darunter.
+  // tight: etwas engerer Abstand, damit die Buchstaben in der schmaleren iPad-Spalte trotzdem groß bleiben.
   // Fokus-Mode, letzte Wiederholung: schon gespielte 4er-Gruppen (swapGroups) zeigen den Handsatz
   // der nächsten Übung - weicher Opacity-Fade, aktuelle und kommende Gruppen bleiben unverändert.
   const letters = (ternary ? triHands(hands) : String(hands || "")).split("");
@@ -116,9 +119,10 @@ function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternar
     : null;
   const active = playT < 0 ? -1 : (ternary ? Math.round(playT) : Math.round(playT / 2));
   const gSize = ternary ? 3 : 4;
-  const cell = size * 0.78;
-  const gap = size * 0.55;
-  const xOf = (i) => 34 + Math.floor(i / gSize) * (gSize * cell + gap) + (i % gSize) * cell;
+  const cell = size * (tight ? 0.56 : 0.78);
+  const gap = size * (tight ? 0.28 : 0.55);
+  // tight: mehr Platz links für zweistellige Nummern (10.–24.), Buchstaben bleiben groß.
+  const xOf = (i) => (tight ? 56 : 34) + Math.floor(i / gSize) * (gSize * cell + gap) + (i % gSize) * cell;
   const end = xOf(letters.length - 1) + 16;
   const y = size;
   const fade = { transition: "opacity 0.28s ease" };
@@ -135,15 +139,18 @@ function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternar
         const nextCh = nextLetters?.[i] ?? ch;
         const on = i === active;
         if (!nextLetters) {
-          return <text key={i} x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(ch, on, light)}>{ch}</text>;
+          return <text key={i} x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(ch, on && !markActive, light)}>{ch}</text>;
         }
         return (
           <g key={i}>
-            <text x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(ch, on && !swapped, light)} style={{ ...fade, opacity: swapped ? 0 : 1 }}>{ch}</text>
-            <text x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(nextCh, on && swapped, light)} style={{ ...fade, opacity: swapped ? 1 : 0 }}>{nextCh}</text>
+            <text x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(ch, on && !swapped && !markActive, light)} style={{ ...fade, opacity: swapped ? 0 : 1 }}>{ch}</text>
+            <text x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(nextCh, on && swapped && !markActive, light)} style={{ ...fade, opacity: swapped ? 1 : 0 }}>{nextCh}</text>
           </g>
         );
       })}
+      {markActive && active >= 0 && active < letters.length ? (
+        <rect x={xOf(active) - cell * 0.36} y={y + 3} width={cell * 0.72} height={Math.max(2.6, size * 0.12)} rx={1.6} fill="#5cc8b8" />
+      ) : null}
     </svg>
   );
 }
@@ -152,8 +159,8 @@ function Phrase(props) {
   return <Hands {...props} size={28} light />;
 }
 
-function NextRow(props) {
-  return <Hands {...props} size={18} light={false} />;
+function NextRow({ size = 18, ...props }) {
+  return <Hands {...props} size={size} light={false} />;
 }
 
 /* Drehrädchen (iOS-artiger Walzen-Picker) für die Wiederholungen: senkrecht wischen/scrollen rastet ein,
@@ -245,7 +252,7 @@ function useMq(q) {
   return m;
 }
 
-export default function StickControl({ preset = null } = {}) {
+export default function StickControl({ preset = null, wide = false } = {}) {
   // Querformat: Übung links, Tempo-Bereich rechts; auf flachen Screens (Phone quer) kleineres Rad.
   // Hochkant knapp: etwas kleineres Rad, damit „Als Nächstes“ und das Rad ohne Überlappung passen.
   const lowWide = useMq("(orientation: landscape) and (max-height: 560px)");
@@ -276,6 +283,11 @@ export default function StickControl({ preset = null } = {}) {
   const planRef = useRef(null); // Zahlen der Übersicht, eingefroren solange der Lauf läuft
   const pinRef = useRef(null);
   const wrapRef = useRef(null);
+  const rowsRef = useRef(null);
+  const rowsSeen = useRef(false);
+  // Die Übungsliste ist überall die Auswahl (Zahlenleiste entfällt, auch am iPhone).
+  const rows = true;
+  const explorer = useExplorer();
   const bpmRef = useRef(preset?.bpm || 80);
   bpmRef.current = bpm;
   const ternaryRef = useRef(false);
@@ -284,6 +296,28 @@ export default function StickControl({ preset = null } = {}) {
   hearRef.current = hear;
   useEffect(() => { saveSession("stickHear", { hear }); }, [hear]);
   const idx = Math.max(0, EXERCISES.findIndex((e) => e.id === exId));
+  // Zeilen-Ansicht: die aktuelle Übung bleibt im oberen Drittel sichtbar - auch während des Laufs.
+  useLayoutEffect(() => {
+    if (!rows) { rowsSeen.current = false; return; }
+    const box = rowsRef.current;
+    const el = box?.querySelector(".stick-row.now");
+    if (!box || !el) return;
+    const top = mode === "challenge"
+      ? Math.max(0, el.offsetTop - 2)
+      : Math.max(0, el.offsetTop - Math.round(box.clientHeight * 0.16));
+    const calm = !rowsSeen.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    rowsSeen.current = true;
+    if (typeof box.scrollTo === "function") box.scrollTo({ top, behavior: calm ? "auto" : "smooth" });
+    else box.scrollTop = top;
+  }, [rows, exId, mode]);
+  const baseSize = wide ? 36 : (explorer ? 28 : 18);
+  function rowLetterSize(dist) {
+    if (mode !== "challenge") return baseSize;
+    if (dist === 0) return wide ? 42 : (explorer ? 34 : 24);
+    if (dist === 1) return wide ? 30 : (explorer ? 24 : 18);
+    if (dist === 2) return wide ? 24 : (explorer ? 20 : 15);
+    return wide ? 20 : (explorer ? 16 : 13);
+  }
   const ex = EXERCISES[idx] || EXERCISES[0];
   usePracticeTrack({ ex: "stick", item: ex.id, playing, bpm });
   const nextEx = EXERCISES[idx + 1] || null;
@@ -541,7 +575,7 @@ export default function StickControl({ preset = null } = {}) {
   }
 
   return (
-    <div className="rud-wrap stick-wrap" ref={wrapRef}>
+    <div className={"rud-wrap stick-wrap hc-rows" + (explorer ? " hc-rows-lg" : "") + (challenge ? " hc-focus" : "")} ref={wrapRef}>
       <style>{`
         .stick-wrap {
           --rud-foot: calc(84px + env(safe-area-inset-bottom, 0px));
@@ -700,9 +734,15 @@ export default function StickControl({ preset = null } = {}) {
            sind unsichtbar (Platz bleibt, damit Stop genau dort liegt, wo Start war). Nach Stop ist alles wieder da. */
         .stick-wrap:has(.stick-run) :is(.stick-count, .dial-row .nudge-lg, .cw-hint),
         body:has(.stick-wrap .stick-run) .clip-fab { visibility: hidden; pointer-events: none; }
-        /* Clip-Knopf (links unten, schwebend) deckt sonst „Klang“ ab: Zeile rechts daneben zentrieren */
+        /* Zahlenleiste ist weg: der schwebende Clip würde Zeilen verdecken – er sitzt unter dem Rad. */
+        .page.tool.view-stick .clip-fab:not(.clip-inline) { display: none; }
+        .page.tool .stick-wrap.hc-rows.rud-wrap {
+          --rud-foot: env(safe-area-inset-bottom, 0px);
+          padding-bottom: calc(var(--rud-foot) + 8px) !important;
+        }
+        /* Clip sitzt unter dem Rad, Klang bleibt zentriert. */
         @media (orientation: portrait) and (min-width: 360px) {
-          .page.tool.view-stick .stick-hear { padding-left: 100px; }
+          .page.tool.view-stick .stick-hear { padding-left: 0; }
         }
         /* Hochkant: Rad, Klang/Einzählen und Zahlenleiste im Fluss unter der Vorschau, nicht mehr
            fest über die Karte „Als Nächstes“ gelegt. So bleibt ein Abstand zur Vorschau, und das
@@ -796,7 +836,7 @@ export default function StickControl({ preset = null } = {}) {
           .stick-now { margin: 0 2px 2px; }
           .stick-count { margin-top: 2px; gap: 2px; }
           .stick-dur-sub { display: none; }
-          .page.tool.view-stick .stick-hear { padding-left: 72px; }
+          .page.tool.view-stick .stick-hear { padding-left: 0; }
           .stick-hear-label, .stick-countin-label { font-size: 12px; }
           .page.tool .stick-wrap .stick-count .seg button { padding: 6px 8px; min-height: 36px; font-size: 13px; }
           .stick-wrap .rud-half {
@@ -815,6 +855,10 @@ export default function StickControl({ preset = null } = {}) {
           .page.tool .stick-wrap.rud-wrap {
             --rud-foot: calc(46px + env(safe-area-inset-bottom, 0px));
             padding-bottom: calc(var(--rud-foot) + 10px) !important;
+          }
+          .page.tool .stick-wrap.hc-rows.rud-wrap {
+            --rud-foot: env(safe-area-inset-bottom, 0px);
+            padding-bottom: calc(var(--rud-foot) + 8px) !important;
             display: grid;
             grid-template-columns: minmax(0, 1fr) var(--hc-side, 330px);
             grid-template-rows: minmax(0, 1fr);
@@ -935,34 +979,53 @@ export default function StickControl({ preset = null } = {}) {
             </span>
           ) : null}
         </div>
-        <div className={playing ? "stick-card stick-run staff-card" : "stick-card staff-card"} >
-          <Phrase
-            id={ex.id}
-            hands={ex.hands}
-            nextHands={lastRep && nextEx ? nextEx.hands : null}
-            swapGroups={(() => {
-              // Nur Fokus-Mode + letzte Wdh.: Gruppen mit Index < floor(aktiveLetter / gSize) sind fertig → nächste Übung.
-              if (!(lastRep && nextEx) || counting || playT < 0) return 0;
-              const gSize = ternary ? 3 : 4;
-              const letterI = ternary ? Math.round(playT) : Math.round(playT / 2);
-              return Math.max(0, Math.floor(letterI / gSize));
-            })()}
-            playT={counting ? -1 : playT}
-            ternary={ternary}
-          />
-        </div>
-      <div className={lastRep ? "stick-next soon" : "stick-next"} data-next={nextEx ? nextEx.id : "end"} role="status" aria-live="polite" aria-atomic="true">
-        <div className="stick-next-head">
-          <span className="stick-next-kick">{nextEx ? t("Als Nächstes") : t("Letzte Übung")}{nextEx && !stickOpen(nextEx.id) ? <PaidMark icon /> : null}</span>
-        </div>
-        {nextEx ? (
-          <button type="button" key={nextEx.id} className="stick-next-body" onClick={() => pick(nextEx.id)} disabled={playing} aria-label={t("Nummer {n}", { n: nextEx.id })}>
-            <NextRow id={nextEx.id} hands={nextEx.hands} ternary={ternary} />
-          </button>
-        ) : (
-          <div className="stick-next-end">{challenge ? t("danach fertig") : t("Nr. {n}", { n: ex.id })}</div>
-        )}
-      </div>
+          <div className="stick-rows" ref={rowsRef} aria-label={t("Übungen")}>
+            {EXERCISES.map((e) => {
+              const dist = e.id - ex.id;
+              const focusCls = !challenge ? ""
+                : dist === 0 ? " focus-0"
+                : dist === 1 ? " focus-1"
+                : dist === 2 ? " focus-2"
+                : dist > 2 ? " focus-rest"
+                : " focus-past";
+              const letters = rowLetterSize(dist);
+              return e.id === ex.id ? (
+              <div key={e.id} className={(playing ? "stick-row now stick-run" : "stick-row now") + focusCls} data-row={e.id} data-focus={dist} aria-current="step">
+                <Hands
+                  id={ex.id}
+                  hands={ex.hands}
+                  nextHands={lastRep && nextEx ? nextEx.hands : null}
+                  swapGroups={(() => {
+                    if (!(lastRep && nextEx) || counting || playT < 0) return 0;
+                    const gSize = ternary ? 3 : 4;
+                    const letterI = ternary ? Math.round(playT) : Math.round(playT / 2);
+                    return Math.max(0, Math.floor(letterI / gSize));
+                  })()}
+                  playT={counting ? -1 : playT}
+                  ternary={ternary}
+                  size={letters}
+                  light={false}
+                  markActive
+                  tight={explorer}
+                />
+                {!stickOpen(e.id) ? <PaidMark icon /> : null}
+              </div>
+            ) : (
+              <button
+                type="button"
+                key={e.id}
+                data-row={e.id}
+                data-focus={dist}
+                className={"stick-row" + (e.id < ex.id ? " past" : "") + (lastRep && nextEx && e.id === nextEx.id ? " soon" : "") + focusCls}
+                onClick={() => pick(e.id)}
+                disabled={playing}
+                aria-label={t("Nummer {n}", { n: e.id })}
+              >
+                <NextRow id={e.id} hands={e.hands} ternary={ternary} size={letters} tight={explorer} />
+                {!stickOpen(e.id) ? <PaidMark icon /> : null}
+              </button>
+            );})}
+          </div>
       </div>
       </div>
       {done ? <p className="stick-done" style={{ color: TEAL, textAlign: "center", fontWeight: 700, margin: "12px 0 0" }}>{t("Bis Nr. 24 gehalten (ab Nr. {n}).", { n: done })}</p> : null}
@@ -993,14 +1056,11 @@ export default function StickControl({ preset = null } = {}) {
                 </div>
               </div>
             </div>
+            <div className="sf-dial-clip">
+              <PracticeClip inline title={t("Hand Control")} view="stick" />
+            </div>
           </div>
         </div>
-        <NavScrub
-          items={EXERCISES.map((e) => ({ id: e.id, label: t("Nr. {n}", { n: e.id }), preview: e.hands.slice(0, 8), locked: !stickOpen(e.id) }))}
-          index={idx}
-          disabled={playing}
-          onPick={pick}
-        />
     </div>
   );
 }
