@@ -1,0 +1,134 @@
+name: Watch Prüf-Build
+
+# Nur prüfen, ob die Apple-Watch-App (watchos/SchlagfertigWatch) baut und in die iPhone-App passt.
+# KEIN Signieren, KEIN Upload zu App Store Connect, KEIN TestFlight. Braucht keine Secrets.
+# Start: Push auf den Watch-Branch (nur bei Uhr-Dateien) oder Actions → "Watch Prüf-Build" → Run workflow.
+on:
+  workflow_dispatch:
+  push:
+    branches: [cursor/watchos-metronome-draft-a35c, feat/watch-metronom]
+    paths:
+      - "watchos/**"
+      - "scripts/watchNative.mjs"
+      - ".github/workflows/watch-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    env:
+      MARKETING_VERSION: "1.6.1"
+      BUILD_NUMBER: ${{ github.run_number }}
+      OUT: ${{ github.workspace }}/watch-out
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Xcode wählen
+        run: |
+          if [ -d /Applications/Xcode_27.2.app ]; then
+            sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+          elif [ -d /Applications/Xcode_27.1.app ]; then
+            sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
+          else
+            echo "Weder Xcode 27.2 noch 27.1 gefunden"; ls -d /Applications/Xcode*.app || true; exit 1
+          fi
+          xcodebuild -version
+          mkdir -p "$OUT"
+
+      - name: Web-Build für die App
+        run: |
+          npm install --no-audit --no-fund
+          npm run build:cap
+
+      - name: iOS-Projekt erzeugen (wie TestFlight-Lauf)
+        run: |
+          if [ ! -d ios ]; then
+            mv dist dist.keep
+            npx cap add ios
+            mv dist.keep dist
+          fi
+          node --input-type=module -e 'import { applyIosDeploymentTarget } from "./scripts/storeNative.mjs"; const code = applyIosDeploymentTarget(); if (code) process.exit(code);'
+          npx cap sync ios
+          node --input-type=module -e 'import { applyIosDeploymentTarget } from "./scripts/storeNative.mjs"; const code = applyIosDeploymentTarget(); if (code) process.exit(code);'
+          node --input-type=module -e 'import { applyIosMediaUsageDescriptions } from "./scripts/storeNative.mjs"; const code = applyIosMediaUsageDescriptions(); if (code) process.exit(code);'
+          node --input-type=module -e 'import { applyIosSceneLifecycle } from "./scripts/storeNative.mjs"; const code = applyIosSceneLifecycle(); if (code) process.exit(code);'
+          node --input-type=module -e 'import { applyNativePurchasesSubscriptionInfo } from "./scripts/storeNative.mjs"; const code = applyNativePurchasesSubscriptionInfo(); if (code) process.exit(code);'
+          node --input-type=module -e 'import { applyNativePurchasesStoreEnvironment } from "./scripts/storeNative.mjs"; const code = applyNativePurchasesStoreEnvironment(); if (code) process.exit(code);'
+
+      - name: Uhr einhängen (nach cap sync und allen anderen Ergänzungen)
+        run: |
+          node scripts/watchNative.mjs embed "$MARKETING_VERSION" "$BUILD_NUMBER"
+          xcodebuild -list -workspace ios/App/App.xcworkspace
+
+      - name: watchOS-Plattform da?
+        run: |
+          xcodebuild -showsdks | tee "$OUT/sdks.txt"
+          xcrun simctl list runtimes | tee "$OUT/runtimes.txt"
+          if ! grep -qi "watchsimulator" "$OUT/sdks.txt" || ! grep -qi "watchOS" "$OUT/runtimes.txt"; then
+            echo "watchOS-Plattform fehlt, lade nach (einmalig, dauert)"
+            xcodebuild -downloadPlatform watchOS
+            xcodebuild -showsdks
+            xcrun simctl list runtimes
+          fi
+
+      - name: Uhr für den Simulator bauen
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme SchlagfertigWatch -configuration Debug \
+            -destination 'generic/platform=watchOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd-sim" \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$OUT/build-watch-sim.log" | tail -n 60
+
+      - name: iPhone-App mit Uhr bauen (Gerät, Release, unsigniert)
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd-dev" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 \
+            | tee "$OUT/build-app-device.log" | tail -n 60
+          APP="$RUNNER_TEMP/dd-dev/Build/Products/Release-iphoneos/App.app"
+          WATCH="$APP/Watch/SchlagfertigWatch.app"
+          test -d "$WATCH" || { echo "Uhr fehlt in App.app/Watch"; ls -la "$APP"; exit 1; }
+          echo "Uhr eingebettet: $WATCH" | tee "$OUT/embed-check.txt"
+          lipo -info "$WATCH/SchlagfertigWatch" | tee -a "$OUT/embed-check.txt"
+          plutil -p "$WATCH/Info.plist" | tee -a "$OUT/embed-check.txt"
+
+      - name: Simulator-Bildschirmfotos
+        continue-on-error: true
+        run: |
+          set -x
+          RT=$(xcrun simctl list runtimes -j | node -e 'const j=JSON.parse(require("fs").readFileSync(0,"utf8"));const w=j.runtimes.filter(r=>r.platform==="watchOS"&&r.isAvailable);w.sort((a,b)=>a.version.localeCompare(b.version,undefined,{numeric:true}));const r=w.pop();if(!r)process.exit(1);const t=(r.supportedDeviceTypes||[]).filter(d=>/Apple Watch/.test(d.name));const pick=t.find(d=>/Ultra/.test(d.name))||t.find(d=>/46mm|45mm/.test(d.name))||t.pop();console.log(r.identifier+" "+pick.identifier)')
+          RUNTIME=${RT% *}; DTYPE=${RT#* }
+          UDID=$(xcrun simctl create "SF Watch Check" "$DTYPE" "$RUNTIME")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          SIMAPP="$RUNNER_TEMP/dd-sim/Build/Products/Debug-watchsimulator/SchlagfertigWatch.app"
+          xcrun simctl install "$UDID" "$SIMAPP"
+          xcrun simctl launch "$UDID" de.schlagfertig.app.watchkitapp
+          sleep 8
+          xcrun simctl io "$UDID" screenshot "$OUT/watch-bereit.png"
+          xcrun simctl terminate "$UDID" de.schlagfertig.app.watchkitapp || true
+          sleep 2
+          xcrun simctl launch --terminate-running-process "$UDID" de.schlagfertig.app.watchkitapp -sfDemo34 -sfDemoPlay
+          sleep 6
+          xcrun simctl io "$UDID" screenshot "$OUT/watch-laeuft.png"
+          echo "$DTYPE / $RUNTIME" > "$OUT/simulator.txt"
+          xcrun simctl shutdown "$UDID" || true
+          xcrun simctl delete "$UDID" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watch-check
+          path: watch-out
+          if-no-files-found: ignore
