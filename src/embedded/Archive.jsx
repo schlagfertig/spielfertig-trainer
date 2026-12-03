@@ -49,7 +49,7 @@ const ARCH_CSS = `
   body:has(.arch-full) .page.tool > .top { visibility: hidden; pointer-events: none; }
   .arch-full-chrome {
     flex-shrink: 0;
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: var(--sf-safe-top);
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
     background: #161a1d;
