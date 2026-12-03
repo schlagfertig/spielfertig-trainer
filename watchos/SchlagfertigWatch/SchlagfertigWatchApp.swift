@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Eigene Uhr-App, noch nicht im iPhone-Projekt. Siehe docs/WATCHOS.md.
+// Begleit-App zur iPhone-App de.schlagfertig.app. Siehe docs/WATCHOS.md.
 
 @main
 struct SchlagfertigWatchApp: App {
