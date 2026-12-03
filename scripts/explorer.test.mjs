@@ -43,7 +43,7 @@ test("Fertigstellung: Zurück aus, Vollbild über <body>, Zeilen in Hand Control
   assert.match(arch, /<FullScreen><FullView/);
   assert.match(arch, /<FullScreen><PreviewDialog/);
   assert.match(rud, /<FullScreen><PrintDialog/);
-  assert.match(stick, /className="stick-rows"/);
+  assert.match(stick, /className=\{swapFade \? "stick-rows hc-swap-out" : "stick-rows"\}/);
   assert.match(stick, /"stick-row now"/);
   assert.match(css, /\.stick-row\.now \{[^}]*rgba\(92, 200, 184, 0\.16\)/);
   assert.match(stick, /box\.scrollTo\(/);
@@ -89,6 +89,18 @@ test("Hand Control Fokus-Modus: größere aktuelle Kachel, abgestufte nächste, 
   assert.match(stick, /rowLetterSize/);
   assert.match(css, /\.stick-wrap\.hc-focus \.stick-row\.focus-0/);
   assert.match(css, /filter: blur/);
-  const list = stick.slice(stick.indexOf('className="stick-rows"'), stick.indexOf("stick-done"));
+  const list = stick.slice(stick.indexOf("stick-rows"), stick.indexOf("stick-done"));
   assert.doesNotMatch(list, /\n\s*\)}\s*\n/);
+});
+
+test("Hand Control letzter Durchgang: Takt gleitet nach oben, Wechsel blendet die Liste", () => {
+  const stick = readFileSync(new URL("../src/embedded/StickControl.jsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/styles-explorer.css", import.meta.url), "utf8");
+  assert.match(stick, /scheduleExerciseSwap/);
+  assert.match(stick, /hc-takt/);
+  assert.match(stick, /prefers-reduced-motion: reduce/);
+  assert.match(css, /\.hc-takt\.is-up/);
+  assert.match(css, /translateY\(-0\.85em\)/);
+  assert.match(css, /\.stick-rows\.hc-swap-out/);
+  assert.match(css, /prefers-reduced-motion: reduce[^{]*\{[^}]*\.hc-takt/);
 });
