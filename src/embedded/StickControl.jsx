@@ -296,6 +296,19 @@ export default function StickControl({ preset = null, wide = false } = {}) {
   hearRef.current = hear;
   useEffect(() => { saveSession("stickHear", { hear }); }, [hear]);
   const idx = Math.max(0, EXERCISES.findIndex((e) => e.id === exId));
+  // Fokus-Mode: unter der letzten Zeile bleibt Platz, damit auch die letzten Übungen (z. B. 23 und 24)
+  // nach oben scrollen können wie alle davor. Sonst stößt die Liste unten an, die große Kachel
+  // rutscht nach unten und die schon gespielten Zeilen kommen oben wieder ins Bild.
+  useLayoutEffect(() => {
+    const box = rowsRef.current;
+    if (!box || mode !== "challenge") return undefined;
+    const apply = () => box.style.setProperty("--hc-tail", `${Math.max(0, box.clientHeight - 80)}px`);
+    apply();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(apply);
+    ro.observe(box);
+    return () => { ro.disconnect(); box.style.removeProperty("--hc-tail"); };
+  }, [mode]);
   // Zeilen-Ansicht: die aktuelle Übung bleibt im oberen Drittel sichtbar - auch während des Laufs.
   useLayoutEffect(() => {
     if (!rows) { rowsSeen.current = false; return; }

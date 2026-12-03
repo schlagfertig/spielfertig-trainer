@@ -5,6 +5,15 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-03",
+    items: [
+      { de: "Mac und iPad quer: Der Titel der Übung sitzt etwas tiefer und liegt nicht mehr im weichen Rand am oberen Fensterrand.",
+        en: "Mac and iPad in landscape: the exercise title sits a little lower and no longer falls into the soft edge at the top of the window." },
+      { de: "Hand Control, Fokus-Modus: Bei den letzten Übungen rutscht die aktuelle Kachel jetzt wie bei allen davor nach oben, statt nach unten zu sinken. Die schon gespielten Zeilen tauchen nicht mehr wieder auf.",
+        en: "Hand Control, Focus mode: on the last exercises the current tile now moves to the top just like all the ones before, instead of sinking down. Rows you have already played no longer reappear." },
+    ],
+  },
+  {
     date: "2026-12-02",
     items: [
       { de: "Hand Control auf Mac und iPad quer: Ein kleiner Vollbild-Knopf blendet die Seitenleiste aus. Die Zeilen nutzen die ganze Breite und sind noch größer. Zurück geht mit Esc oder demselben Knopf.",

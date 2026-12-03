@@ -4,6 +4,11 @@ Alle für Nutzer sichtbaren Änderungen, nach Datum gruppiert (neueste zuerst).
 Kleine Fix-Commits sind dem jeweiligen Feature zugeordnet; reine Technik (Build-Fixes,
 Wiederherstellungen, Refactorings) ist weggelassen. Commits in Klammern (Kurz-SHA).
 
+## 03.12.2026
+
+- Mac und iPad quer: Der Titel der Übung sitzt etwas tiefer und liegt nicht mehr im weichen Rand am oberen Fensterrand.
+- Hand Control, Fokus-Modus: Bei den letzten Übungen rutscht die aktuelle Kachel jetzt wie bei allen davor nach oben, statt nach unten zu sinken. Die schon gespielten Zeilen tauchen nicht mehr wieder auf.
+
 ## 02.12.2026
 
 - Hand Control auf Mac und iPad quer: Ein kleiner Vollbild-Knopf blendet die Seitenleiste aus. Die Zeilen nutzen die ganze Breite und sind noch größer. Zurück geht mit Esc oder demselben Knopf.

@@ -149,10 +149,17 @@
   max-height: 100cqh;
 }
 .sfx-pane .page.tool { min-height: 100cqh; }
+/* Kopfzeile (Übungstitel) etwas tiefer: am oberen Fensterrand liegt auf dem Mac die Titelleiste
+   mit ihrem weichen Rand, dort soll der Titel nicht mehr drin sitzen. Ein Wert für alle Ansichten. */
+.sfx { --sfx-top-gap: 18px; }
+.sfx-pane .page.tool,
+.sfx-pane .page.tool:has(.sf-land) { --sf-page-pad-top: calc(env(safe-area-inset-top, 0px) + var(--sfx-top-gap)); }
+.sfx-pane .page.tool { padding-top: var(--sf-page-pad-top) !important; }
 
 /* Trichter-Effekt (Genie): aus dem Eintrag links „herausgezogen“, erst schmal und flach, dann voll. */
 @media (prefers-reduced-motion: no-preference) {
-  .sfx-pane.is-in { animation: sfxGenieIn .44s cubic-bezier(.22, .9, .24, 1) both; }
+  /* backwards statt both: nach dem Einblenden bleibt kein „blur(0)“ als Filter auf der Fläche stehen. */
+  .sfx-pane.is-in { animation: sfxGenieIn .44s cubic-bezier(.22, .9, .24, 1) backwards; }
   .sfx-pane.is-out { animation: sfxGenieOut .24s cubic-bezier(.5, 0, .75, .3) both; pointer-events: none; }
 }
 @keyframes sfxGenieIn {
@@ -249,6 +256,13 @@
      das Ausblurren der weiteren Zeilen macht der Filter an den Zeilen selbst. */
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 36px), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 36px), transparent 100%);
+}
+/* Platz unter der letzten Zeile (Höhe setzt StickControl): die letzten Übungen können nach oben rücken. */
+.stick-wrap.hc-focus .stick-rows::after {
+  content: "";
+  flex: 0 0 auto;
+  height: var(--hc-tail, 0px);
+  pointer-events: none;
 }
 .stick-wrap.hc-focus .stick-row.focus-0 {
   padding: 16px 14px;
