@@ -107,6 +107,9 @@ test("Abo-Texte kommen aus dem Store-Produkt (DE)", () => {
   assert.equal(o.trial, true);
   assert.equal(o.trialLine, "14 Tage gratis, danach 4,99 € pro Jahr");
   assert.equal(o.buyLabel, "Gratis testen");
+  assert.match(o.cancelHint, /sofort in den Einstellungen deiner Apple-ID kündigen/);
+  assert.match(o.cancelHint, /behältst trotzdem die vollen 14 Tage/);
+  assert.match(o.cancelHint, /vor dem Ende kündigst, wird nichts abgebucht/);
 });
 
 test("Abo-Texte (EN, British)", () => {
@@ -114,6 +117,10 @@ test("Abo-Texte (EN, British)", () => {
   assert.equal(o.priceLine, "4,99 € per year");
   assert.equal(o.trialLine, "14 days free, then 4,99 € per year");
   assert.equal(o.buyLabel, "Try free");
+  assert.match(o.cancelHint, /cancel immediately in your Apple ID settings/);
+  assert.match(o.cancelHint, /still keep the full 14 days/);
+  assert.match(o.cancelHint, /you will not be charged/);
+  assert.ok(!/canceled/i.test(o.cancelHint), "British English: cancelled, not canceled");
 });
 
 test("Abo-Texte folgen dem Produkt, nichts ist fest", () => {
@@ -179,8 +186,8 @@ test("Verdrahtung: Transaktions-Event, resume, Produkt-ID, kein Festtext", () =>
   assert.match(iap, /PURCHASE_TYPE\.SUBS/);
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   assert.match(app, /watchEntitlement\(/);
-  assert.equal(app.split("<DemoPaywall").length - 1, 2);
-  assert.equal(app.split("sub={storeSub.product}").length - 1, 3);
+  assert.equal(app.split("<DemoPaywall").length - 1, 3);
+  assert.equal(app.split("sub={storeSub.product}").length - 1, 4);
   assert.match(app, /<Access[\s\S]*sub=\{storeSub\.product\}/);
   // Die Produkt-ID des Abos steht nur in demo.js
   const src = ["../src/lib/iap.js", "../src/lib/Paywall.jsx", "../src/lib/subscriptionText.js", "../src/App.jsx"];

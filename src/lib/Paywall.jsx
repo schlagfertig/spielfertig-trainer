@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { getLang, t } from "./i18n.js";
-import { DEMO_ON, EULA_URL, TESTER_UNLOCK, fallbackPrice, iosApp, isUnlocked, purchaseFullVersion, unlockCodeOk, unlockSource } from "./demo.js";
+import { DEMO_ON, EULA_URL, TESTER_UNLOCK, accessInfo, fallbackPrice, iosApp, isUnlocked, purchaseFullVersion, unlockCodeOk, unlockSource } from "./demo.js";
 import { buyYearly, openManageSubscriptions, restoreFullVersion } from "./iap.js";
 import { subscriptionOffer } from "./subscriptionText.js";
+import { accessStatus } from "./accessText.js";
 
 // Kauf-Blatt. Kaufen ruft purchaseFullVersion (in der nativen Hülle das Apple- bzw. Play-Kaufblatt).
 // Preis ist der Store-String, sonst fallbackPrice.
@@ -21,6 +22,8 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
   const owned = isUnlocked();
   const ios = iosApp();
   const viaSub = owned && unlockSource() === "sub";
+  const trialStatus = viaSub ? accessStatus({ unlocked: owned, source: unlockSource(), info: accessInfo(), lang: getLang() }) : null;
+  const viaTrial = trialStatus && trialStatus.kind === "trial";
 
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -102,7 +105,14 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
         <img className="paywall-logo" src="/logo-vollversion.png" width="512" height="509" alt={t("Logo Schlagfertig Vollversion")} />
         {owned ? (
           <div className="paywall-offer paywall-owned">
-            <p className="paywall-status" role="status"><span aria-hidden="true">✓</span> {t("Bereits freigeschaltet")}</p>
+            {viaTrial ? (
+              <>
+                <p className="paywall-status" role="status">{trialStatus.lines[0]}</p>
+                {trialStatus.lines.slice(1).map((line) => <p className="paywall-sub" key={line}>{line}</p>)}
+              </>
+            ) : (
+              <p className="paywall-status" role="status"><span aria-hidden="true">✓</span> {t("Bereits freigeschaltet")}</p>
+            )}
           </div>
         ) : (
           <PurchaseOptions
@@ -117,7 +127,7 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
         )}
         {viaSub ? (
           <p className="paywall-sub paywall-subs-on">
-            {t("Dein Jahresabo ist aktiv.")}{" "}
+            {viaTrial ? null : <>{t("Dein Jahresabo ist aktiv.")}{" "}</>}
             <button type="button" className="paywall-link" onClick={openManageSubscriptions}>{t("Abo verwalten")}</button>
           </p>
         ) : null}
@@ -131,6 +141,7 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
           <div className="paywall-legal">
             <p>{t("Jahresabo: Die Zahlung läuft über deine Apple-ID. Das Abo verlängert sich automatisch um ein weiteres Jahr, wenn du nicht mindestens 24 Stunden vor Ablauf des laufenden Zeitraums kündigst. Die Verlängerung wird dir innerhalb von 24 Stunden vor Ablauf berechnet.")}</p>
             <p>{t("Du verwaltest und kündigst das Abo jederzeit in den Einstellungen deiner Apple-ID (Einstellungen › Apple-ID › Abonnements). Eine Gratis-Testphase gibt es nur, wenn du sie noch nicht genutzt hast.")}</p>
+            <p>{t("Kündigst du während der Gratis-Testphase, behältst du sie bis zum Ende und es wird nichts abgebucht.")}</p>
             <p className="paywall-legal-links">
               <a className="paywall-link" href={EULA_URL} target="_blank" rel="noopener noreferrer">{t("Nutzungsbedingungen (EULA)")}</a>
               <span aria-hidden="true"> · </span>
@@ -186,6 +197,7 @@ export function PurchaseOptions({ price, sub = null, subPrice = null, busy = fal
               {offer.loaded ? <>{offer.price}<span className="paywall-per"> {offer.per}</span></> : <span className="paywall-per">{offer.priceLine}</span>}
             </p>
             <p className={offer.trial ? "paywall-trial is-on" : "paywall-trial"}>{offer.trialLine}</p>
+            {offer.cancelHint ? <p className="paywall-cancel-hint">{offer.cancelHint}</p> : null}
             <p className="paywall-sub">{t("Verlängert sich automatisch, bis du kündigst.")}</p>
             <button type="button" className="paywall-buy" onClick={onSubscribe} disabled={busy}>{offer.buyLabel}</button>
           </section>
@@ -203,6 +215,7 @@ export function PurchaseOptions({ price, sub = null, subPrice = null, busy = fal
         <div className="paywall-legal">
           <p>{t("Jahresabo: Die Zahlung läuft über deine Apple-ID. Das Abo verlängert sich automatisch um ein weiteres Jahr, wenn du nicht mindestens 24 Stunden vor Ablauf des laufenden Zeitraums kündigst. Die Verlängerung wird dir innerhalb von 24 Stunden vor Ablauf berechnet.")}</p>
           <p>{t("Du verwaltest und kündigst das Abo jederzeit in den Einstellungen deiner Apple-ID (Einstellungen › Apple-ID › Abonnements). Eine Gratis-Testphase gibt es nur, wenn du sie noch nicht genutzt hast.")}</p>
+          <p>{t("Kündigst du während der Gratis-Testphase, behältst du sie bis zum Ende und es wird nichts abgebucht.")}</p>
           <p className="paywall-legal-links">
             <a className="paywall-link" href={EULA_URL} target="_blank" rel="noopener noreferrer">{t("Nutzungsbedingungen (EULA)")}</a>
             <span aria-hidden="true"> · </span>

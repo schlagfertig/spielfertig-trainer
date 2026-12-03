@@ -38,6 +38,8 @@ import { loadStoreInfo, refreshEntitlement, watchEntitlement } from "./lib/iap.j
 import { DemoPaywall } from "./lib/Paywall.jsx";
 import { AudioOffsetControl } from "./lib/AudioOffsetControl.jsx";
 import { HOME_SPLIT_MQ } from "./lib/homeLayout.js";
+import { useExplorer, EXPLORER_ITEMS, genieOrigin } from "./lib/explorer.js";
+import { FullScreenIcon } from "./lib/FullScreen.jsx";
 
 const FLAG_EN = (
   <svg viewBox="0 0 60 30" width="30" height="30" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -86,6 +88,23 @@ function viewFromPath() {
 
 export default function App() {
   const [view, setView] = useState(viewFromPath);
+  // Große Bildschirme (Mac, iPad quer): Seitenleiste links, Übung rechts („Explorer“).
+  const explorer = useExplorer();
+  const [paneView, setPaneView] = useState(view);
+  const [panePhase, setPanePhase] = useState("in");
+  const stageRef = useRef(null);
+  const sideRef = useRef(null);
+  useEffect(() => {
+    if (!explorer || view === paneView) { if (!explorer) setPaneView(view); return undefined; }
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    setPanePhase("out");
+    const t1 = window.setTimeout(() => {
+      genieOrigin(stageRef.current, sideRef.current, view);
+      setPaneView(view);
+      setPanePhase("in");
+    }, reduced ? 140 : 240);
+    return () => window.clearTimeout(t1);
+  }, [view, explorer, paneView]);
   // Journal für alle: „Übe-Tagebuch“ ist jetzt das Journal mit Hausaufgaben und Karteikasten.
   const journal = useRef(journalOn()).current;
   useEffect(() => {
@@ -95,6 +114,8 @@ export default function App() {
   }, [view]);
   const [printOpen, setPrintOpen] = useState(false);
   const [stage, setStage] = useState(false);
+  // Hand Control in der Seitenleisten-Ansicht: In-App-Vollbild (Leiste aus, ganze Breite).
+  const [hcFull, setHcFull] = useState(false);
   const [unlocked, setUnlockedState] = useState(isUnlocked);
   const [paywall, setPaywall] = useState(false);
   const [storePrice, setStorePrice] = useState(null);
@@ -200,6 +221,7 @@ export default function App() {
   function goHome() {
     setPrintOpen(false);
     setStage(false);
+    setHcFull(false);
     setView("home");
     try {
       if (window.location.pathname !== "/") {
@@ -210,6 +232,7 @@ export default function App() {
 
   function back() {
     if (printOpen) { setPrintOpen(false); return; }
+    if (hcFull) { setHcFull(false); return; }
     if (stage) { setStage(false); return; }
     if (window.history.state?.sf) window.history.back();
     else goHome();
@@ -222,6 +245,7 @@ export default function App() {
     setPreset(preset);
     setPrintOpen(false);
     setStage(false);
+    setHcFull(false);
     if (next === "rhythm") lockGrooveLandscape();
     else unlockGrooveLandscape();
     setView(next);
@@ -257,11 +281,29 @@ export default function App() {
       rememberHomeScroll();
       setPrintOpen(false);
       setStage(false);
+      setHcFull(false);
       setView(next);
     }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [printOpen]);
+
+  // Vollbild nur in der Seitenleisten-Ansicht von Hand Control; Esc beendet es
+  // (offene Dialoge behalten ihr eigenes Esc).
+  useEffect(() => {
+    if (!explorer || view !== "stick") setHcFull(false);
+  }, [explorer, view]);
+  useEffect(() => {
+    if (!hcFull) return undefined;
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      e.preventDefault();
+      setHcFull(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hcFull]);
 
   // Startseite: Scroll-Richtung verfolgen. Runter = Sprache/„!“/„?“ ausblenden, hoch oder ganz oben = wieder zeigen.
   // „scrolled“ sperrt außerdem das Logo-Metronom (Easter Egg), damit es beim Scrollen nicht aus Versehen aufgeht.
@@ -356,7 +398,33 @@ export default function App() {
     return canOpen(next) ? t("Öffnen") : t("Volle App");
   }
 
-  if (view === "home") {
+  const firstBlock = firstHidden ? null : (
+          <div className={firstLeaving ? "first-wrap leaving" : "first-wrap"}>
+            <div className="first-inner">
+              <button className="card has-icon" style={{ width: "100%", borderColor: "#5cc8b8" }} onClick={() => open("first")}>
+                <TileIcon name="first" />
+                <div className="card-kicker">
+                  {beginIdx < 0 ? t("Nochmal")
+                    : `${t(beginIdx === 0 ? "Loslegen" : "Weiter")} · ${t("Schritt {n} von {total}", { n: beginIdx + 1, total: BEGIN_STEPS.length })}`}
+                </div>
+                <div className="card-title">{beginIdx < 0 ? t("Einstieg wiederholen") : beginIdx === 0 ? t("Erste Übung starten") : t(beginStep.title)}</div>
+                <div className="card-lead">{beginIdx < 0 ? t("Alle 5 Schritte geschafft - such dir eine Übung aus und spiel sie nochmal.") : t(beginStep.lead)}</div>
+                <div className="bg-progress is-card" aria-hidden="true">
+                  {BEGIN_STEPS.map((x, i) => <span key={x.id} className={`${beginDone.has(x.id) ? "is-done" : ""}${i === beginIdx ? " is-cur" : ""}`} />)}
+                </div>
+                <div className="card-go">Start</div>
+              </button>
+              {/* eigener Knopf neben (nicht in) der Karte - Knöpfe dürfen nicht verschachtelt sein */}
+              <button type="button" className="first-skip" onClick={skipFirstToday} aria-label={t("Erste Übung für heute ausblenden")}>{t("Nicht heute")}</button>
+              {/* Bonus (zählt nicht zum Fortschritt): kleiner Link unter der Einstieg-Karte, verschwindet mit „Nicht heute“ */}
+              <button type="button" className="ns-link" onClick={() => open("nostick")}>
+                <span aria-hidden="true">🥄</span> {t("Bonus: No-Stick-Challenge")} <span className="ns-link-go" aria-hidden="true">›</span>
+              </button>
+            </div>
+          </div>
+        );
+
+  if (view === "home" && !explorer) {
     return (
       <div className={scrolled ? "page home is-scrolled" : "page home"}>
       {paywall && (
@@ -386,31 +454,7 @@ export default function App() {
           {!unlocked && <p className="app-price" style={{ margin: "6px 0 0", color: "#5cc8b8", font: "800 15px Figtree, sans-serif", letterSpacing: "0.02em" }}>{t("Demo")} · {t("volle App")} {storePrice || fallbackPrice(lang)}</p>}
         </header>
         <div className="home-menu" ref={menuRef}>
-        {firstHidden ? null : (
-          <div className={firstLeaving ? "first-wrap leaving" : "first-wrap"}>
-            <div className="first-inner">
-              <button className="card has-icon" style={{ width: "100%", borderColor: "#5cc8b8" }} onClick={() => open("first")}>
-                <TileIcon name="first" />
-                <div className="card-kicker">
-                  {beginIdx < 0 ? t("Nochmal")
-                    : `${t(beginIdx === 0 ? "Loslegen" : "Weiter")} · ${t("Schritt {n} von {total}", { n: beginIdx + 1, total: BEGIN_STEPS.length })}`}
-                </div>
-                <div className="card-title">{beginIdx < 0 ? t("Einstieg wiederholen") : beginIdx === 0 ? t("Erste Übung starten") : t(beginStep.title)}</div>
-                <div className="card-lead">{beginIdx < 0 ? t("Alle 5 Schritte geschafft - such dir eine Übung aus und spiel sie nochmal.") : t(beginStep.lead)}</div>
-                <div className="bg-progress is-card" aria-hidden="true">
-                  {BEGIN_STEPS.map((x, i) => <span key={x.id} className={`${beginDone.has(x.id) ? "is-done" : ""}${i === beginIdx ? " is-cur" : ""}`} />)}
-                </div>
-                <div className="card-go">Start</div>
-              </button>
-              {/* eigener Knopf neben (nicht in) der Karte - Knöpfe dürfen nicht verschachtelt sein */}
-              <button type="button" className="first-skip" onClick={skipFirstToday} aria-label={t("Erste Übung für heute ausblenden")}>{t("Nicht heute")}</button>
-              {/* Bonus (zählt nicht zum Fortschritt): kleiner Link unter der Einstieg-Karte, verschwindet mit „Nicht heute“ */}
-              <button type="button" className="ns-link" onClick={() => open("nostick")}>
-                <span aria-hidden="true">🥄</span> {t("Bonus: No-Stick-Challenge")} <span className="ns-link-go" aria-hidden="true">›</span>
-              </button>
-            </div>
-          </div>
-        )}
+        {firstBlock}
         <Today onOpen={open} />
         <div className="cards">
           <button className="card has-icon" onClick={() => open("rudiments")}>
@@ -512,9 +556,10 @@ export default function App() {
     );
   }
 
-  const meta = journal && view === "diary" ? { title: "Journal", help: "journal" } : META[view] || META.rudiments;
+  function renderToolPage(v) {
+  const meta = journal && v === "diary" ? { title: "Journal", help: "journal" } : META[v] || META.rudiments;
   return (
-    <div className={`page tool view-${view}${stage ? " stage" : ""}`}>
+    <div className={`page tool view-${v}${stage ? " stage" : ""}`}>
       {paywall && (
         <DemoPaywall
           price={storePrice}
@@ -529,15 +574,15 @@ export default function App() {
         <div className="top-row">
           {stage && !printOpen ? (
             <button className="ghost top-back" onClick={() => setStage(false)}>{t("Zurück")}</button>
-          ) : (
+          ) : explorer ? null : (
             <button className="ghost top-back" onClick={back}>{t("Zurück")}</button>
           )}
           <div className="top-right">
-            {view === "rudiments" && !stage && !printOpen && (
+            {v === "rudiments" && !stage && !printOpen && (
               <button className="ghost" onClick={() => setPrintOpen(true)}>{t("Drucken")}</button>
             )}
             {/* Fokus-Mode (früher „Übepad“): gleicher Name in beiden Zuständen, an = türkis gefüllt + aria-pressed */}
-            {view === "rudiments" && !printOpen && (
+            {v === "rudiments" && !printOpen && (
               <button
                 type="button"
                 className={stage ? "ghost on" : "ghost"}
@@ -546,34 +591,142 @@ export default function App() {
                 onClick={() => setStage((v) => !v)}
               >{t("Fokus-Mode")}</button>
             )}
-            {!stage && !printOpen && view !== "first" && view !== "nostick" && view !== "impressum" && view !== "datenschutz" && view !== "news" && view !== "zugang" && <Help topic={meta.help} />}
+            {explorer && v === "stick" && !printOpen && (
+              <button
+                type="button"
+                className={hcFull ? "ghost sfx-full-btn on" : "ghost sfx-full-btn"}
+                aria-pressed={hcFull}
+                aria-label={hcFull ? t("Vollbild beenden") : t("Vollbild")}
+                title={hcFull ? t("Vollbild beenden") : t("Vollbild")}
+                onClick={() => setHcFull((on) => !on)}
+              >
+                <FullScreenIcon exit={hcFull} />
+              </button>
+            )}
+            {!stage && !printOpen && v !== "first" && v !== "nostick" && v !== "impressum" && v !== "datenschutz" && v !== "news" && v !== "zugang" && <Help topic={meta.help} />}
           </div>
         </div>
-        <div className="top-title">{t(printOpen && view === "rudiments" ? "Drucken" : meta.title)}</div>
-        {journal && !printOpen && view !== "stick" ? <JournalBar view={view} /> : null}
+        <div className="top-title">{t(printOpen && v === "rudiments" ? "Drucken" : meta.title)}</div>
+        {journal && !printOpen && v !== "stick" ? <JournalBar view={v} /> : null}
       </header>
       <main className="main">
-        {view === "first" ? <FirstLesson key={preset?.step || "next"} onHome={goHome} onOpen={open} preset={preset} />
-          : view === "nostick" ? <NoStick onHome={goHome} onOpen={open} />
-          : view === "dice" ? <EtudeDice />
-          : view === "diary" ? (journal ? <Journal onOpen={open} /> : <PracticeDiary />)
-          : view === "impressum" ? <Legal topic="impressum" onOpen={open} />
-          : view === "datenschutz" ? <Legal topic="datenschutz" onOpen={open} />
-          : view === "news" ? <News />
-          : view === "zugang" ? <Access onChange={() => setUnlockedState(isUnlocked())} />
-          : view === "click" ? <ClickTrainer preset={preset} />
-          : view === "pyramid" ? <PyramidTrainer preset={preset} />
-          : view === "stick" ? <StickControl preset={preset} />
-          : view === "archive" ? <Archive />
-          : view === "lexicon" ? <Lexicon preset={preset} />
-          : view === "rhythm" ? <RhythmArchive />
+        {v === "first" ? <FirstLesson key={preset?.step || "next"} onHome={goHome} onOpen={open} preset={preset} />
+          : v === "nostick" ? <NoStick onHome={goHome} onOpen={open} />
+          : v === "dice" ? <EtudeDice />
+          : v === "diary" ? (journal ? <Journal onOpen={open} /> : <PracticeDiary />)
+          : v === "impressum" ? <Legal topic="impressum" onOpen={open} />
+          : v === "datenschutz" ? <Legal topic="datenschutz" onOpen={open} />
+          : v === "news" ? <News />
+          : v === "zugang" ? <Access onChange={() => setUnlockedState(isUnlocked())} price={storePrice} sub={storeSub.product} subPrice={storeSub.price} onOpenLegal={open} />
+          : v === "click" ? <ClickTrainer preset={preset} />
+          : v === "pyramid" ? <PyramidTrainer preset={preset} />
+          : v === "stick" ? <StickControl preset={preset} wide={explorer && hcFull} />
+          : v === "archive" ? <Archive />
+          : v === "lexicon" ? <Lexicon preset={preset} />
+          : v === "rhythm" ? <RhythmArchive />
           : <RudimentTrainer printOpen={printOpen} onPrintClose={() => setPrintOpen(false)} stage={stage} preset={preset} />}
       <DiaryToast />
       <TesterFeedback />
       <GeneralFeedback />
       {/* Eigene Grooves: Clip-Knopf sitzt dort im Layout unter dem Notenbild (RhythmArchive). */}
-      {["rudiments", "pyramid", "stick"].includes(view) && !printOpen ? <PracticeClip title={t(meta.title)} view={view} /> : null}
+      {["rudiments", "pyramid", "stick"].includes(v) && !printOpen ? <PracticeClip title={t(meta.title)} view={v} /> : null}
       </main>
+    </div>
+  );
+  }
+
+  if (!explorer) return renderToolPage(view);
+
+  // ---------- Explorer (Mac, iPad quer) ----------
+  function pick(id, e) {
+    if (id === view) return;
+    if (id !== "home" && !canOpen(id)) { setPaywall(true); return; }
+    // Schließen läuft zum aktuellen Eintrag, Öffnen kommt aus dem neuen.
+    genieOrigin(stageRef.current, sideRef.current, paneView);
+    e?.currentTarget?.blur?.();
+    if (id === "home") goHome(); else open(id);
+  }
+  const todayPane = (
+    <div className="page sfx-today">
+      <h2 className="sfx-today-title">{t("Heute")}</h2>
+      <div className="sfx-today-grid">
+        {firstBlock}
+        <Today onOpen={open} />
+      </div>
+      <AudioOffsetControl />
+      <footer className="foot">
+        <div className="foot-copy">Copyright by Thomas Schuster · Version {APP_VERSION}</div>
+        <SocialLinks />
+        <div className="foot-links">
+            {/* Store/native: ein Knopf „Mein Zugang“ (Status, Kaufen, Wiederherstellen). Web ohne Mein Zugang: Fußzeile unverändert. */}
+            {demoOnNow() ? (
+              <button type="button" className="foot-link" onClick={() => open("zugang")}>{t("Mein Zugang")}</button>
+            ) : (
+              <button type="button" className="foot-link" onClick={() => setPaywall(true)}>{t("Vollversion")}</button>
+            )}
+          <button type="button" className="foot-link" onClick={() => open("impressum")}>{t("Impressum")}</button>
+          <button type="button" className="foot-link" onClick={() => open("datenschutz")}>{t("Datenschutz")}</button>
+          <GeneralFeedbackLink />
+          <FeedbackLink />
+        </div>
+      </footer>
+      <DiaryToast />
+      <TesterFeedback pick={startPick} />
+      <GeneralFeedback />
+    </div>
+  );
+  let lastGroup = "";
+  return (
+    <div className={hcFull ? "sfx sf-hc-full" : "sfx"}>
+      {paywall && view === "home" && (
+        <DemoPaywall
+          price={storePrice}
+          sub={storeSub.product}
+          subPrice={storeSub.price}
+          onOpenLegal={(topic) => { setPaywall(false); open(topic); }}
+          onClose={() => setPaywall(false)}
+          onUnlock={() => { setUnlocked(true); setUnlockedState(true); setPaywall(false); }}
+        />
+      )}
+      <nav className="sfx-side" ref={sideRef} aria-label={t("Bereiche")}>
+        <div className="sfx-brand home">
+          <header className="hero sfx-hero">
+            <LogoMetronome />
+          </header>
+          {!unlocked && <p className="sfx-price">{t("Demo")} · {t("volle App")} {storePrice || fallbackPrice(lang)}</p>}
+        </div>
+        <ul className="sfx-list">
+          {EXPLORER_ITEMS.map((it) => {
+            const head = it.group !== lastGroup ? it.group : null;
+            lastGroup = it.group;
+            const title = it.id === "diary" && !journal ? "Übe-Tagebuch" : it.title;
+            const on = (it.id === "home" ? view === "home" : view === it.id);
+            const locked = it.id !== "home" && !canOpen(it.id);
+            return (
+              <li key={it.id}>
+                {head ? <div className="sfx-group">{t(head)}</div> : null}
+                <button type="button" data-sfx={it.id} className={on ? "sfx-item on" : "sfx-item"} aria-current={on ? "page" : undefined} onClick={(e) => pick(it.id, e)}>
+                  <TileIcon name={it.icon} />
+                  <span className="sfx-label">{t(title)}</span>
+                  {locked ? <span className="sfx-lock" aria-label={t("Volle App")}>•</span> : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="sfx-tools">
+          <button type="button" className="help-dot lang-flag" onClick={switchLang} aria-label={lang === "de" ? "Switch to English" : "Auf Deutsch umschalten"}>{lang === "de" ? FLAG_EN : FLAG_DE}</button>
+          <Help topic="home" />
+          <NewsButton />
+        </div>
+      </nav>
+      <div className="sfx-stage" ref={stageRef}>
+        <div key={paneView} className={`sfx-pane is-${panePhase}`}>
+          {paneView === "home" ? todayPane : renderToolPage(paneView)}
+        </div>
+      </div>
+      <Welcome onClose={() => setWelcomeOpen(false)} />
+      {startPick === "whatsnew" ? <WhatsNew onOpen={open} onClose={() => setStartPick(null)} onNews={() => { setStartPick(null); open("news"); }} /> : null}
     </div>
   );
 }

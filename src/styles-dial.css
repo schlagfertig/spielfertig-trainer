@@ -5,7 +5,7 @@
   .page.tool:has(.sf-land) {
     /* Linke Hälfte des Bildschirms: das SpinDial sitzt in deren Mitte (Zentrum bei 25vw). */
     --sf-page-pad-x: 12px;
-    --sf-page-pad-top: 6px;
+    --sf-page-pad-top: calc(6px + var(--sf-safe-top));
     --sf-header-stack: 145px;
     --sf-land-top-space: calc(var(--sf-page-pad-top) + var(--sf-header-stack));
     --sf-dial-col-left: 0px;
@@ -280,7 +280,7 @@
 /* Kurzes iPhone-Querformat: enger, kleineres Rad (Größe kommt aus useDialSize). */
 @media (min-width: 640px) and (orientation: landscape) and (max-height: 500px) {
   .page.tool:has(.sf-land) {
-    --sf-page-pad-top: 4px;
+    --sf-page-pad-top: calc(4px + var(--sf-safe-top));
     --sf-dial-col-gap: 12px;
     --sf-dial-col-pad: 0px max(8px, var(--sf-dial-safe-x)) env(safe-area-inset-bottom, 0px) max(8px, var(--sf-dial-safe-x));
     --sf-dial-row-pad-bottom: 8px;
@@ -288,7 +288,7 @@
     --sf-dial-nudge-row-gap: 8px;
     --sf-dial-clip-mt: 2px;
     --sf-dial-below-min: 0px;
-    padding: 4px var(--sf-page-pad-x) 0;
+    padding: var(--sf-page-pad-top) var(--sf-page-pad-x) 0;
   }
   .page.tool:has(.sf-land) .sf-dial-col .dial-row .nudge-lg {
     width: 44px;

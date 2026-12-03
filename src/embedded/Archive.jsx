@@ -6,6 +6,7 @@ import {
 import { allTags, filterSheets, fold, MAX_NAME_LEN, MAX_TAG_LEN, MAX_TAGS, normTags, suggestTags } from "../lib/archiveMeta.js";
 import { fmtDate, t } from "../lib/i18n.js";
 import { ZoomView, ZOOM_CSS } from "../lib/ZoomView.jsx";
+import { FullScreen } from "../lib/FullScreen.jsx";
 import { NotePanel, NotesBadge, NotesOverlay, NotesToolbar, NOTES_CSS, PinDialog, useAnnotator } from "./SheetNotes.jsx";
 
 const ARCH_CSS = `
@@ -40,9 +41,20 @@ const ARCH_CSS = `
   .arch-prev-name { color: #f4f7f6; font: 700 20px Figtree, sans-serif; overflow-wrap: anywhere; margin: 2px 0 0; }
   .arch-prev-view { background: #0b0d0e; border-radius: 10px; overflow: hidden; height: 52dvh; min-height: 120px; }
   .arch-prev .arch-actions { margin-top: 0; }
-  /* Vollbild: eine Seite, ‹ › blättert durch die Liste */
-  .arch-full { position: fixed; inset: 0; z-index: 60; background: #0b0d0e; display: flex; flex-direction: column; }
-  .arch-full-bar { display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px; background: #161a1d; border-bottom: 1px solid #2f383d; }
+  /* Vollbild: eine Seite, ‹ › blättert durch die Liste.
+     Die Kopfzeile der Übungsseite (.top, sticky) darf nicht über Titel und Werkzeugleiste liegen.
+     Safe-Area sitzt am Chrome-Block, damit Titel und Notiz/Stift/Marker unter der Statusleiste bleiben
+     und sich nicht überlappen. Der Hintergrund der Leiste geht in die Statusleiste weiter. */
+  .arch-full { position: fixed; inset: 0; z-index: 80; background: #0b0d0e; display: flex; flex-direction: column; }
+  body:has(.arch-full) .page.tool > .top { visibility: hidden; pointer-events: none; }
+  .arch-full-chrome {
+    flex-shrink: 0;
+    padding-top: var(--sf-safe-top);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    background: #161a1d;
+  }
+  .arch-full-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: transparent; border-bottom: 1px solid #2f383d; }
   .arch-full-title { flex: 1; min-width: 0; color: #f4f7f6; }
   .arch-full-title strong { display: block; font: 700 16px Figtree, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .arch-full-title span { color: #8a969c; font: 700 12px Figtree, sans-serif; letter-spacing: .06em; }
@@ -215,7 +227,12 @@ function FullView({ id, list, onMove, onClose }) {
 
   useEffect(() => {
     const el = ref.current;
-    // echtes Vollbild, wo der Browser es erlaubt (iPhone: nicht für Elemente - dann bleibt die Fläche bildschirmfüllend)
+    // Kein requestFullscreen auf iPhone/iPad: die native Vollbild-Leiste (rundes ×)
+    // und die Statusleiste würden über Titel und Werkzeugleiste liegen, und
+    // safe-area-inset-top wird im Vollbild oft 0. Die Fläche ist schon bildschirmfüllend.
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (ios) return undefined;
     try { el?.requestFullscreen?.().catch(() => {}); } catch { /* ignore */ }
     const onFs = () => { if (!document.fullscreenElement) onCloseRef.current(); };
     const t0 = window.setTimeout(() => document.addEventListener("fullscreenchange", onFs), 400);
@@ -239,19 +256,21 @@ function FullView({ id, list, onMove, onClose }) {
 
   return (
     <div className="arch-full" ref={ref} role="dialog" aria-modal="true" aria-label={`${t("Einzelseite")}: ${name}`}>
-      <div className="arch-full-bar">
-        <div className="arch-full-title">
-          <strong>{name}</strong>
-          <span>{t("Einzelseite")} · {t("{n} von {m}", { n: pos + 1, m: list.length })}</span>
+      <div className="arch-full-chrome">
+        <div className="arch-full-bar">
+          <div className="arch-full-title">
+            <strong>{name}</strong>
+            <span>{t("Einzelseite")} · {t("{n} von {m}", { n: pos + 1, m: list.length })}</span>
+          </div>
+          <button type="button" className="ghost" onClick={() => { A.flush(); onClose(); }}>{t("Schließen")}</button>
         </div>
-        <button type="button" className="ghost" onClick={() => { A.flush(); onClose(); }}>{t("Schließen")}</button>
+        <NotesToolbar
+          mode={A.mode} setMode={A.setMode} color={A.color} setColor={A.setColor}
+          show={A.show} setShow={A.setShow} hasText={!!A.notes.text.trim()}
+          panel={A.panel} setPanel={A.setPanel}
+          canUndo={A.canUndo} onUndo={A.undo} onClear={A.clearAll} canClear={A.canClear}
+        />
       </div>
-      <NotesToolbar
-        mode={A.mode} setMode={A.setMode} color={A.color} setColor={A.setColor}
-        show={A.show} setShow={A.setShow} hasText={!!A.notes.text.trim()}
-        panel={A.panel} setPanel={A.setPanel}
-        canUndo={A.canUndo} onUndo={A.undo} onClear={A.clearAll} canClear={A.canClear}
-      />
       <div className={A.panel && !editing ? "arch-full-body sn-side" : "arch-full-body"}>
         {!editing ? <button type="button" className="arch-nav prev" onClick={() => onMove(prevId)} disabled={!prevId} aria-label={t("Vorheriges Blatt")}>‹</button> : null}
         <ZoomView
@@ -455,8 +474,8 @@ export default function Archive() {
           );
         })}
       </div>
-      {preview ? <PreviewDialog id={preview} onClose={closePreview} onSelect={selectAndOpen} /> : null}
-      {full ? <FullView id={full} list={list.some((r) => r.id === full) ? list : rows} onMove={moveFull} onClose={closeFull} /> : null}
+      {preview ? <FullScreen><PreviewDialog id={preview} onClose={closePreview} onSelect={selectAndOpen} /></FullScreen> : null}
+      {full ? <FullScreen><FullView id={full} list={list.some((r) => r.id === full) ? list : rows} onMove={moveFull} onClose={closeFull} /></FullScreen> : null}
       {edit ? <EditDialog row={edit} known={known} onCancel={() => setEdit(null)} onSave={(meta) => saveMeta(edit.id, meta)} /> : null}
     </div>
   );

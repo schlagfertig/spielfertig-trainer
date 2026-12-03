@@ -83,8 +83,21 @@ function priceText(product) {
  *   priceLine   „4,99 € pro Jahr“ / Ersatztext
  *   trialLine   „14 Tage gratis, danach 4,99 € pro Jahr“ / Ersatztext
  *   trial       Testphase vom Store bekannt (true) oder nicht (false)
+ *   cancelHint  Hinweis: sofort kündigen, volle Testphase behalten, keine Zahlung
  *   buyLabel    Text auf dem Knopf
  */
+export function trialCancelHint(lang = "de", lengthLabel = "") {
+  const en = lang === "en";
+  if (lengthLabel) {
+    return en
+      ? `You can cancel immediately in your Apple ID settings and still keep the full ${lengthLabel}. If you cancel before it ends, you will not be charged.`
+      : `Du kannst sofort in den Einstellungen deiner Apple-ID kündigen und behältst trotzdem die vollen ${lengthLabel}. Wenn du vor dem Ende kündigst, wird nichts abgebucht.`;
+  }
+  return en
+    ? "You can cancel immediately in your Apple ID settings and still keep the full trial. If you cancel before it ends, you will not be charged."
+    : "Du kannst sofort in den Einstellungen deiner Apple-ID kündigen und behältst trotzdem die volle Testphase. Wenn du vor dem Ende kündigst, wird nichts abgebucht.";
+}
+
 export function subscriptionOffer(product, lang = "de", price = null) {
   const en = lang === "en";
   const shown = (typeof price === "string" && price.trim()) || priceText(product);
@@ -101,6 +114,7 @@ export function subscriptionOffer(product, lang = "de", price = null) {
         ? "New subscribers may get a free trial. Apple shows whether it applies to you, and the exact price, before you confirm."
         : "Neue Abonnenten bekommen womöglich eine Gratis-Testphase. Ob sie für dich gilt und was es kostet, zeigt Apple vor der Bestätigung.",
       trial: false,
+      cancelHint: trialCancelHint(lang),
       buyLabel: en ? "Subscribe" : "Abonnieren",
     };
   }
@@ -115,6 +129,7 @@ export function subscriptionOffer(product, lang = "de", price = null) {
         ? `${trial.label} free, then ${priceLine}`
         : `${trial.label} gratis, danach ${priceLine}`,
       trial: true,
+      cancelHint: trialCancelHint(lang, trial.label),
       buyLabel: en ? "Try free" : "Gratis testen",
     };
   }
@@ -128,6 +143,7 @@ export function subscriptionOffer(product, lang = "de", price = null) {
       ? "If a free trial applies to you, Apple shows it before you confirm."
       : "Gilt für dich eine Gratis-Testphase, zeigt Apple sie vor der Bestätigung.",
     trial: false,
+    cancelHint: "",
     buyLabel: en ? "Subscribe" : "Abonnieren",
   };
 }

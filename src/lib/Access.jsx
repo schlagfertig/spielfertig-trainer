@@ -118,7 +118,11 @@ export function Access({ onChange, price, sub = null, subPrice = null, onOpenLeg
         <button type="button" className="access-btn" onClick={restore} disabled={busy}>{t("Kauf wiederherstellen")}</button>
       ) : null}
       {note ? <p className="access-note" role="status">{t(note)}</p> : null}
-      {manage ? <p className="access-hint">{t("Kündigen und ändern kannst du jederzeit in den Einstellungen deiner Apple-ID (Abonnements).")}</p> : null}
+      {manage ? (
+        <p className="access-hint">{st.kind === "trial"
+          ? t("Kündigen kannst du sofort über „Abo verwalten“. Die Testphase läuft trotzdem bis zum Ende, und es wird nichts abgebucht.")
+          : t("Kündigen und ändern kannst du jederzeit in den Einstellungen deiner Apple-ID (Abonnements).")}</p>
+      ) : null}
       {showTestIgnoreSwitch() ? (
         <div className="access-testmode">
           <label className="access-testmode-lab">

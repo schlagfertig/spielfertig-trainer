@@ -1,6 +1,19 @@
 // Englisch: deutscher Originaltext → Übersetzung
 export const EN = {
   // Home
+  "Bereiche": "Sections",
+  "Mein Üben": "My practice",
+  "Vollbild": "Full screen",
+  "Vorheriges Rudiment": "Previous rudiment",
+  "Nächstes Rudiment": "Next rudiment",
+  "Vollbild beenden": "Exit full screen",
+  "Zweites Rudiment": "Second rudiment",
+  "Zweites Rudiment wählen": "Choose the second rudiment",
+  "Im Wechsel": "Alternate",
+  "Nach oben holen": "Move to the top",
+  "Tauschen": "Swap",
+  "Übungen": "Exercises",
+  "Start": "Start",
   "Nochmal": "Again",
   "Loslegen": "Get started",
   "Erste Übung starten": "Start your first lesson",
