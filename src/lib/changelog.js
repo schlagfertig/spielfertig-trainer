@@ -11,6 +11,8 @@ export const CHANGELOG = [
         en: "Mac and iPad in landscape: the exercise title sits a little lower and no longer falls into the soft edge at the top of the window." },
       { de: "Hand Control, Fokus-Modus: Bei den letzten Übungen rutscht die aktuelle Kachel jetzt wie bei allen davor nach oben, statt nach unten zu sinken. Die schon gespielten Zeilen tauchen nicht mehr wieder auf.",
         en: "Hand Control, Focus mode: on the last exercises the current tile now moves to the top just like all the ones before, instead of sinking down. Rows you have already played no longer reappear." },
+      { de: "Hand Control, Fokus-Modus: Im letzten Durchgang einer Übung gleitet jeder gespielte Takt einzeln weich nach oben und bleibt stehen, bis die nächste Übung wirklich an der Reihe ist. Der Wechsel selbst blendet die Liste kurz aus und wieder ein – ohne Hochrutschen. Mit reduzierter Bewegung ohne Animation.",
+        en: "Hand Control, Focus mode: in the last run of an exercise each played bar slides softly upwards on its own and stays there until the next exercise is actually due. The change itself fades the list out and back in – without scrolling up. With reduced motion there is no animation." },
     ],
   },
   {

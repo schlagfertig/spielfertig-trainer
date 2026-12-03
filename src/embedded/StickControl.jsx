@@ -26,6 +26,7 @@ const INNER = 13;
 const GAP = 20;
 const LINE_L = 30;
 const Q_PER_BAR = 4;
+const HC_SWAP_MS = 320; // Aus-/Einblenden der Liste beim Übungswechsel
 // Klang wie in den Rudiments: Click, oder Tom / Snare (rechts Floortom, links Snare) über playStick.
 // Eigener Session-Key: sf.v1.stick wird beim Start absichtlich gelöscht (alter Fokus-Schalter).
 const HEAR_OK = ["click", "hands"];
@@ -111,8 +112,9 @@ function handFill(ch, on, onLight) {
 function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternary, size = 28, light = true, markActive = false, tight = false }) {
   // markActive (Zeilen-Ansicht, dunkler Grund): R/L behalten ihre Farbe, der gespielte Schlag bekommt einen teal Strich darunter.
   // tight: etwas engerer Abstand, damit die Buchstaben in der schmaleren iPad-Spalte trotzdem groß bleiben.
-  // Fokus-Mode, letzte Wiederholung: schon gespielte 4er-Gruppen (swapGroups) zeigen den Handsatz
-  // der nächsten Übung - weicher Opacity-Fade, aktuelle und kommende Gruppen bleiben unverändert.
+  // Fokus-Mode, letzte Wiederholung: schon gespielte Takte (4er-Gruppen, swapGroups) gleiten
+  // einzeln nach oben und zeigen den Handsatz der nächsten Übung. Sie bleiben stehen, bis
+  // die nächste Übung wirklich an der Reihe ist. Reduced-Motion: ohne Bewegung (nur CSS).
   const letters = (ternary ? triHands(hands) : String(hands || "")).split("");
   const nextLetters = nextHands
     ? (ternary ? triHands(nextHands) : String(nextHands || "")).split("")
@@ -125,7 +127,6 @@ function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternar
   const xOf = (i) => (tight ? 56 : 34) + Math.floor(i / gSize) * (gSize * cell + gap) + (i % gSize) * cell;
   const end = xOf(letters.length - 1) + 16;
   const y = size;
-  const fade = { transition: "opacity 0.28s ease" };
   return (
     <svg viewBox={`0 2 ${end} ${size + 10}`} width="100%" role="img" aria-label={t("Nummer {n}", { n: id })} data-swap-groups={swapGroups}>
       {Array.from({ length: Math.ceil(letters.length / gSize) - 1 }, (_, g) => {
@@ -143,8 +144,8 @@ function Hands({ id, hands, nextHands = null, swapGroups = 0, playT = -1, ternar
         }
         return (
           <g key={i}>
-            <text x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(ch, on && !swapped && !markActive, light)} style={{ ...fade, opacity: swapped ? 0 : 1 }}>{ch}</text>
-            <text x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(nextCh, on && swapped && !markActive, light)} style={{ ...fade, opacity: swapped ? 1 : 0 }}>{nextCh}</text>
+            <text className={swapped ? "hc-takt is-up" : "hc-takt"} x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(ch, on && !swapped && !markActive, light)}>{ch}</text>
+            <text className={swapped ? "hc-takt hc-takt-in is-up" : "hc-takt hc-takt-in"} x={xOf(i)} y={y} textAnchor="middle" fontFamily="Oswald, sans-serif" fontWeight="700" fontSize={size} fill={handFill(nextCh, on && swapped && !markActive, light)}>{nextCh}</text>
           </g>
         );
       })}
@@ -285,6 +286,9 @@ export default function StickControl({ preset = null, wide = false } = {}) {
   const wrapRef = useRef(null);
   const rowsRef = useRef(null);
   const rowsSeen = useRef(false);
+  const skipSmooth = useRef(false);
+  const swapTimers = useRef([]);
+  const [swapFade, setSwapFade] = useState(false);
   // Die Übungsliste ist überall die Auswahl (Zahlenleiste entfällt, auch am iPhone).
   const rows = true;
   const explorer = useExplorer();
@@ -318,7 +322,10 @@ export default function StickControl({ preset = null, wide = false } = {}) {
     const top = mode === "challenge"
       ? Math.max(0, el.offsetTop - 2)
       : Math.max(0, el.offsetTop - Math.round(box.clientHeight * 0.16));
-    const calm = !rowsSeen.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const calm = !rowsSeen.current || skipSmooth.current
+      || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+      || swapFade;
+    skipSmooth.current = false;
     rowsSeen.current = true;
     if (typeof box.scrollTo === "function") box.scrollTo({ top, behavior: calm ? "auto" : "smooth" });
     else box.scrollTop = top;
@@ -353,7 +360,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
   const durFmt = formatDuration(shownSec);
   const durHint = runHint(playing && challenge && planRef.current ? planRef.current : run);
 
-  useEffect(() => () => stopRef.current?.(), []);
+  useEffect(() => () => { swapTimers.current.forEach((id) => window.clearTimeout(id)); stopRef.current?.(); }, []);
   // Während der Click läuft: Liste fest (kein Wischen/Scrollen); Auto-Weiter scrollt weiter per scrollTo.
   useEffect(() => {
     if (!playing) return undefined;
@@ -421,7 +428,33 @@ export default function StickControl({ preset = null, wide = false } = {}) {
     setExId(id);
     setDone("");
   }
+  function clearSwapFade() {
+    swapTimers.current.forEach((id) => window.clearTimeout(id));
+    swapTimers.current = [];
+    setSwapFade(false);
+  }
+  function reduceMotion() {
+    return !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  }
+  // Nächste Übung: gespielte Takte bleiben stehen, bis sie wirklich an der Reihe ist.
+  // Dann weiches Aus- und Einblenden der Liste (kein Hochrutschen). Reduced-Motion: sofort.
+  function scheduleExerciseSwap(nextId, showAt) {
+    const fadeMs = reduceMotion() ? 0 : HC_SWAP_MS;
+    const tOut = window.setTimeout(() => {
+      if (fadeMs) setSwapFade(true);
+    }, Math.max(0, showAt - fadeMs));
+    const tIn = window.setTimeout(() => {
+      skipSmooth.current = true;
+      setExId(nextId);
+      setPlayT(-1);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setSwapFade(false));
+      });
+    }, showAt);
+    swapTimers.current.push(tOut, tIn);
+  }
   function stop() {
+    clearSwapFade();
     stopRef.current?.();
     stopRef.current = null;
     clockRef.current = null;
@@ -512,6 +545,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
       if (cancelled) return;
       cancelled = true;
       window.clearTimeout(timer);
+      clearSwapFade();
       stopRef.current = null;
       clockRef.current = null;
       setPlaying(false);
@@ -572,7 +606,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
             repsInEx = 0;
             // Anzeige erst wechseln, wenn die neue Übung hörbar beginnt (Scheduler plant ~180 ms voraus).
             const nextId = EXERCISES[exIdx].id;
-            window.setTimeout(() => { if (!cancelled) { setExId(nextId); setPlayT(-1); } }, beatDelayMs(ctx, cycleStart));
+            scheduleExerciseSwap(nextId, beatDelayMs(ctx, cycleStart));
             repAt(1, cycleStart);
           } else if (isCh) {
             repAt(repsInEx + 1, cycleStart);
@@ -992,7 +1026,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
             </span>
           ) : null}
         </div>
-          <div className="stick-rows" ref={rowsRef} aria-label={t("Übungen")}>
+          <div className={swapFade ? "stick-rows hc-swap-out" : "stick-rows"} ref={rowsRef} aria-label={t("Übungen")}>
             {EXERCISES.map((e) => {
               const dist = e.id - ex.id;
               const focusCls = !challenge ? ""

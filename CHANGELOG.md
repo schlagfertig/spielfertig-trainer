@@ -8,6 +8,7 @@ Wiederherstellungen, Refactorings) ist weggelassen. Commits in Klammern (Kurz-SH
 
 - Mac und iPad quer: Der Titel der Übung sitzt etwas tiefer und liegt nicht mehr im weichen Rand am oberen Fensterrand.
 - Hand Control, Fokus-Modus: Bei den letzten Übungen rutscht die aktuelle Kachel jetzt wie bei allen davor nach oben, statt nach unten zu sinken. Die schon gespielten Zeilen tauchen nicht mehr wieder auf.
+- Hand Control, Fokus-Modus: Im letzten Durchgang einer Übung gleitet jeder gespielte Takt einzeln weich nach oben und bleibt stehen, bis die nächste Übung wirklich an der Reihe ist. Der Wechsel selbst blendet die Liste kurz aus und wieder ein – ohne Hochrutschen. Mit reduzierter Bewegung ohne Animation.
 
 ## 02.12.2026
 
