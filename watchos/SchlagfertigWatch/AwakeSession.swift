@@ -14,8 +14,9 @@ import WatchKit
 
 final class AwakeSession: NSObject, WKExtendedRuntimeSessionDelegate {
     private var session: WKExtendedRuntimeSession?
+    private var started = false
 
-    /// Wird aufgerufen, wenn die Sitzung endet, ohne dass wir sie beendet haben (Zeit um, App verlassen).
+    /// Wird aufgerufen, wenn eine laufende Sitzung endet, ohne dass wir sie beendet haben (Zeit um, App verlassen).
     var onLost: (() -> Void)?
 
     var isRunning: Bool { session?.state == .running }
@@ -25,6 +26,7 @@ final class AwakeSession: NSObject, WKExtendedRuntimeSessionDelegate {
         let next = WKExtendedRuntimeSession()
         next.delegate = self
         session = next
+        started = false
         next.start()
     }
 
@@ -34,7 +36,12 @@ final class AwakeSession: NSObject, WKExtendedRuntimeSessionDelegate {
         current?.invalidate()
     }
 
-    func extendedRuntimeSessionDidStart(_ extendedRuntimeSession: WKExtendedRuntimeSession) {}
+    func extendedRuntimeSessionDidStart(_ extendedRuntimeSession: WKExtendedRuntimeSession) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.session === extendedRuntimeSession else { return }
+            self.started = true
+        }
+    }
 
     func extendedRuntimeSessionWillExpire(_ extendedRuntimeSession: WKExtendedRuntimeSession) {
         // Kurz vor Ablauf einmal deutlich klopfen, damit man merkt, dass gleich Schluss ist.
@@ -48,8 +55,12 @@ final class AwakeSession: NSObject, WKExtendedRuntimeSessionDelegate {
     ) {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.session === extendedRuntimeSession else { return }
+            let wasRunning = self.started
             self.session = nil
-            self.onLost?()
+            self.started = false
+            // Kam die Sitzung gar nicht erst zustande (z. B. App noch nicht ganz vorne),
+            // läuft das Metronom weiter; beim nächsten Aktivwerden wird es erneut versucht.
+            if wasRunning { self.onLost?() }
         }
     }
 }

@@ -37,7 +37,9 @@ struct ContentView: View {
             // Nur für Bildschirmfotos im Prüf-Build (Simulator): Startargumente -sfDemo34 / -sfDemoPlay.
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-sfDemo34") { engine.setMeter(.threeFour) }
-            if args.contains("-sfDemoPlay") { engine.start() }
+            if args.contains("-sfDemoPlay") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { engine.start() }
+            }
         }
         .onChange(of: crown) { _, newValue in
             engine.userSetTempo(Int(newValue.rounded()))
