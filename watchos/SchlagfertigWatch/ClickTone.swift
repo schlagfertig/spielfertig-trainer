@@ -1,11 +1,12 @@
 import AVFoundation
 import Foundation
-import QuartzCore
 
 // Kurzer Klick, den die Ton-Ausgabe zum festen Zeitpunkt abspielt.
 // Der Puffer wird einen Schlag im Voraus übergeben, nicht erst im Moment des Klopfens.
 
 enum HostClock {
+    // CACurrentMediaTime gibt es auf watchOS nicht. mach_absolute_time ist dieselbe Uhr,
+    // die AVAudioTime(hostTime:) erwartet; hier nur in Sekunden umgerechnet.
     private static let ticksPerSecond: Double = {
         var info = mach_timebase_info_data_t(numer: 0, denom: 0)
         mach_timebase_info(&info)
@@ -13,15 +14,13 @@ enum HostClock {
         return 1e9 * Double(info.denom) / Double(info.numer)
     }()
 
+    /// Jetzt, in Sekunden auf der Host-Uhr.
+    static func now() -> TimeInterval {
+        Double(mach_absolute_time()) / ticksPerSecond
+    }
+
     static func hostTime(forMedia time: TimeInterval) -> UInt64 {
-        let deltaTicks = (time - CACurrentMediaTime()) * ticksPerSecond
-        let now = mach_absolute_time()
-        if deltaTicks >= 0 {
-            let forward = min(deltaTicks, Double(UInt64.max - now))
-            return now &+ UInt64(forward.rounded())
-        }
-        let back = min(-deltaTicks, Double(now))
-        return now &- UInt64(back.rounded())
+        UInt64((max(0, time) * ticksPerSecond).rounded())
     }
 }
 
@@ -55,7 +54,6 @@ final class ClickTone {
         } catch {
             try session.setCategory(.playback, mode: .default, options: [])
         }
-        try? session.setPreferredIOBufferDuration(0.005)
         try session.setActive(true)
         try engine.start()
         player.play()
@@ -80,7 +78,7 @@ final class ClickTone {
     func schedule(accent isAccent: Bool, at mediaTime: TimeInterval) {
         guard isRunning else { return }
         guard let buffer = take(accent: isAccent) else { return }
-        let lead = mediaTime - CACurrentMediaTime()
+        let lead = mediaTime - HostClock.now()
         if lead < 0.008 {
             player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
         } else {

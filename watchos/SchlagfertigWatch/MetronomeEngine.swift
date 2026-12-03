@@ -1,6 +1,5 @@
 import Combine
 import Foundation
-import QuartzCore
 import WatchKit
 
 // Metronom fürs Handgelenk.
@@ -148,7 +147,7 @@ final class MetronomeEngine: ObservableObject {
         activeID = id
         running = true
         barStart = 0
-        clock = BeatClock(origin: CACurrentMediaTime() + startLead, index: 0, bpm: Double(tempo))
+        clock = BeatClock(origin: HostClock.now() + startLead, index: 0, bpm: Double(tempo))
         if sound { startTone() }
         scheduleAudio(for: 0)
         armTimer()
@@ -167,7 +166,7 @@ final class MetronomeEngine: ObservableObject {
 
     private func onFire() {
         guard running else { return }
-        let now = CACurrentMediaTime()
+        let now = HostClock.now()
         let due = clock.time(of: clock.index)
         if due + clock.secondsPerBeat < now {
             restartOnDownbeat(now: now)
@@ -230,7 +229,7 @@ final class MetronomeEngine: ObservableObject {
     }
 
     private func armTimer() {
-        let delay = max(0, clock.time(of: clock.index) - hapticLead - CACurrentMediaTime())
+        let delay = max(0, clock.time(of: clock.index) - hapticLead - HostClock.now())
         let deadline: DispatchTime = .now() + delay
         if let timer {
             timer.schedule(deadline: deadline, leeway: .milliseconds(1))
