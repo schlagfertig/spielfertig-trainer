@@ -8,46 +8,34 @@ import WatchKit
 // Nicht Timer.scheduledTimer: der wartet „noch mal so viele Millisekunden“ und nimmt
 // jeden kleinen Fehler mit. Nach ein paar Minuten sitzt der Click neben dem Fuß.
 // Hier hat jeder Schlag eine Uhrzeit: Start plus Schlagnummer mal Abstand.
-// Das Klopfen geht kurz vor dieser Uhrzeit raus (die Uhr braucht einen Moment).
+// Das Klopfen geht kurz vor dieser Uhrzeit raus (die Taptic Engine braucht einen Moment).
 // Der Ton wird schon beim Schlag davor an die Ausgabe übergeben, damit er pünktlich ankommt.
-// Liegt die Uhr länger still (Handgelenk unten, ohne Ton), werden verpasste Schläge
-// nicht nachgeholt. Es geht auf der Eins im aktuellen Tempo weiter.
+// Verpasst die Uhr Schläge (System hat die App kurz angehalten), wird nichts nachgeholt:
+// es geht auf der Eins im aktuellen Tempo weiter.
 
 final class MetronomeEngine: ObservableObject {
-    enum Phase: Equatable {
-        case idle
-        case click
-        case gap
-    }
-
     @Published private(set) var bpm: Int
     @Published private(set) var playing = false
+    /// 1 … Schläge pro Takt, 0 = steht.
     @Published private(set) var beat = 0
-    @Published private(set) var barPhase: Phase = .idle
-    @Published private(set) var barsLeftInPhase = 0
-    @Published private(set) var atCap = false
+    @Published private(set) var meter: Meter
+    @Published private(set) var soundOn: Bool
     @Published private(set) var toneProblem = false
-    @Published var mode: PracticeMode
-    @Published var step: Int
-    @Published var everyBars: Int
-    @Published var cap: Int
-    @Published var clickBars: Int
-    @Published var gapBars: Int
-    @Published var soundOn: Bool
 
     /// Erstes Klopfen ein kleines Stück nach Start, damit der Ton Vorlauf hat.
-    private let startLead = 0.12
-    /// Das Taptic Engine-Klopfen kommt etwas später an als der Aufruf. Startwert, am Handgelenk nachstellen.
+    private let startLead = 0.15
+    /// Das Klopfen kommt etwas später an als der Aufruf. Startwert, am Handgelenk nachstellen.
     private let hapticLead = 0.012
 
     private let queue = DispatchQueue(label: "de.schlagfertig.watch.metronome", qos: .userInteractive)
+    private let awake = AwakeSession()
     private var timer: DispatchSourceTimer?
-    private var clock = BeatClock(origin: 0, index: 0, bpm: 80)
+    private var clock = BeatClock(origin: 0, index: 0, bpm: Double(Tempo.fallback))
     private var tone: ClickTone?
-    private var recipe = Recipe()
-    private var liveBpm = 80
-    private var rampBase = 80
-    private var rampAnchor = 0
+    // Nur auf `queue` benutzt:
+    private var beatsPerBar = 4
+    private var barStart = 0
+    private var sound = false
     private var running = false
     private var activeID = 0
     private var runID = 0
@@ -56,20 +44,17 @@ final class MetronomeEngine: ObservableObject {
         assert(WatchMetronomeRules.selfCheck())
         let stored = UserDefaults.standard
         let storedBpm = stored.integer(forKey: Store.bpm)
-        bpm = (30 ... 300).contains(storedBpm) ? storedBpm : 80
-        let storedMode = PracticeMode(rawValue: stored.string(forKey: Store.mode) ?? "")
-        mode = storedMode ?? .hold
-        step = Self.clamp(stored.integer(forKey: Store.step), fallback: 4, min: 1, max: 20)
-        everyBars = Self.clamp(stored.integer(forKey: Store.every), fallback: 4, min: 1, max: 16)
-        cap = Self.clamp(stored.integer(forKey: Store.cap), fallback: 160, min: 40, max: 300)
-        clickBars = Self.clamp(stored.integer(forKey: Store.click), fallback: 2, min: 1, max: 8)
-        gapBars = Self.clamp(stored.integer(forKey: Store.gap), fallback: 2, min: 1, max: 8)
+        bpm = Tempo.range.contains(storedBpm) ? storedBpm : Tempo.fallback
+        meter = Meter(rawValue: stored.integer(forKey: Store.meter)) ?? .fourFour
         soundOn = stored.bool(forKey: Store.sound)
         // Noch läuft nichts auf der Takt-Schlange. Die Werte dürfen hier direkt stehen.
-        recipe = makeRecipe()
-        liveBpm = bpm
-        rampBase = bpm
+        beatsPerBar = meter.beats
+        sound = soundOn
         clock.bpm = Double(bpm)
+        awake.onLost = { [weak self] in
+            // Zeit um oder App verlassen: lieber sauber anhalten als still weiterzählen.
+            self?.stop()
+        }
     }
 
     func toggle() {
@@ -82,16 +67,11 @@ final class MetronomeEngine: ObservableObject {
         let id = runID
         playing = true
         beat = 0
-        barPhase = .click
-        barsLeftInPhase = 0
-        atCap = false
         toneProblem = false
+        awake.begin()
         let tempo = bpm
         queue.async { [weak self] in
-            guard let self else { return }
-            self.liveBpm = tempo
-            self.rampBase = tempo
-            self.startOnQueue(id: id)
+            self?.startOnQueue(id: id, tempo: tempo)
         }
     }
 
@@ -100,40 +80,46 @@ final class MetronomeEngine: ObservableObject {
         runID += 1
         playing = false
         beat = 0
-        barPhase = .idle
-        barsLeftInPhase = 0
-        atCap = false
+        awake.end()
         queue.async { [weak self] in
             self?.stopOnQueue()
         }
     }
 
-    func select(_ next: PracticeMode) {
-        guard next != mode else { return }
-        if playing { stop() }
-        mode = next
-        save()
-        syncRecipe()
+    /// Wenn die App wieder ganz vorne ist und das Metronom läuft, die Wach-Sitzung sicherstellen.
+    func ensureAwake() {
+        if playing && !awake.isRunning { awake.begin() }
     }
 
     func userSetTempo(_ raw: Int) {
-        let tempo = min(300, max(30, raw))
+        let tempo = Tempo.clamp(raw)
         guard tempo != bpm else { return }
         bpm = tempo
-        if mode == .ramp && tempo > cap { cap = tempo }
         save()
-        let capNow = cap
         queue.async { [weak self] in
             guard let self else { return }
-            self.liveBpm = tempo
-            self.rampBase = tempo
-            self.rampAnchor = self.barForAnchor
-            self.recipe.cap = capNow
             if self.running {
                 self.clock.retarget(bpm: Double(tempo))
             } else {
                 self.clock.bpm = Double(tempo)
             }
+        }
+    }
+
+    func nextMeter() {
+        setMeter(meter.next)
+    }
+
+    func setMeter(_ next: Meter) {
+        guard next != meter else { return }
+        meter = next
+        save()
+        let beats = next.beats
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.beatsPerBar = beats
+            // Der nächste Schlag wird die neue Eins.
+            self.barStart = self.clock.index
         }
     }
 
@@ -143,7 +129,7 @@ final class MetronomeEngine: ObservableObject {
         save()
         queue.async { [weak self] in
             guard let self else { return }
-            self.recipe.sound = on
+            self.sound = on
             guard self.running else { return }
             if on {
                 self.startTone()
@@ -155,20 +141,15 @@ final class MetronomeEngine: ObservableObject {
         }
     }
 
-    func setStep(_ value: Int) { step = min(20, max(1, value)); save(); syncRecipe() }
-    func setEvery(_ value: Int) { everyBars = min(16, max(1, value)); save(); syncRecipe() }
-    func setCap(_ value: Int) { cap = min(300, max(40, value)); save(); syncRecipe() }
-    func setClickBars(_ value: Int) { clickBars = min(8, max(1, value)); save(); syncRecipe() }
-    func setGapBars(_ value: Int) { gapBars = min(8, max(1, value)); save(); syncRecipe() }
+    // MARK: - Takt-Schlange
 
-    private func startOnQueue(id: Int) {
+    private func startOnQueue(id: Int, tempo: Int) {
         stopTimer()
         activeID = id
         running = true
-        rampAnchor = 0
-        rampBase = liveBpm
-        clock = BeatClock(origin: CACurrentMediaTime() + startLead, index: 0, bpm: Double(liveBpm))
-        if recipe.sound { startTone() }
+        barStart = 0
+        clock = BeatClock(origin: CACurrentMediaTime() + startLead, index: 0, bpm: Double(tempo))
+        if sound { startTone() }
         scheduleAudio(for: 0)
         armTimer()
     }
@@ -180,102 +161,50 @@ final class MetronomeEngine: ObservableObject {
         tone = nil
     }
 
+    private func position(of index: Int) -> BarPosition {
+        BarPosition(index: index - barStart, beatsPerBar: beatsPerBar)
+    }
+
     private func onFire() {
         guard running else { return }
         let now = CACurrentMediaTime()
         let due = clock.time(of: clock.index)
         if due + clock.secondsPerBeat < now {
-            restartKeepingTempo(now: now)
+            restartOnDownbeat(now: now)
             return
         }
         if due - now > hapticLead + 0.008 {
             armTimer()
             return
         }
-
-        let pos = BarPosition(index: clock.index)
-        if isAudible(pos) {
-            WKInterfaceDevice.current().play(pos.isDownbeat ? WKHapticType.start : WKHapticType.click)
-        }
-        if recipe.mode == .ramp && pos.isDownbeat {
-            let next = WatchMetronomeRules.rampTempo(
-                bar: pos.bar,
-                anchor: rampAnchor,
-                base: rampBase,
-                step: recipe.step,
-                every: recipe.every,
-                cap: recipe.cap
-            )
-            if next != liveBpm {
-                liveBpm = next
-                clock.retarget(bpm: Double(next))
-            }
-        }
-        publish(pos)
+        let pos = position(of: clock.index)
+        WKInterfaceDevice.current().play(pos.isDownbeat ? .start : .click)
+        publish(beat: pos.displayBeat)
         clock.index += 1
         scheduleAudio(for: clock.index)
         armTimer()
     }
 
-    private func restartKeepingTempo(now: TimeInterval) {
-        rampBase = liveBpm
-        rampAnchor = 0
-        clock = BeatClock(origin: now + startLead, index: 0, bpm: Double(liveBpm))
+    private func restartOnDownbeat(now: TimeInterval) {
+        clock = BeatClock(origin: now + startLead, index: 0, bpm: clock.bpm)
+        barStart = 0
         tone?.flush()
         scheduleAudio(for: 0)
         armTimer()
-        publishIdleHold()
+        publish(beat: 0)
     }
 
-    private func isAudible(_ pos: BarPosition) -> Bool {
-        switch recipe.mode {
-        case .hold, .ramp:
-            return true
-        case .noClick:
-            return WatchMetronomeRules.isAudible(bar: pos.bar, clickBars: recipe.clickBars, gapBars: recipe.gapBars)
-        }
-    }
-
-    private func publish(_ pos: BarPosition) {
-        let phase: Phase
-        let left: Int
-        switch recipe.mode {
-        case .hold, .ramp:
-            phase = .click
-            left = 0
-        case .noClick:
-            let info = WatchMetronomeRules.phaseLeft(bar: pos.bar, clickBars: recipe.clickBars, gapBars: recipe.gapBars)
-            phase = info.gap ? .gap : .click
-            left = info.left
-        }
-        let reachedCap = recipe.mode == .ramp && liveBpm >= recipe.cap
-        let face = Face(id: activeID, beat: pos.displayBeat, phase: phase, left: left, bpm: liveBpm, atCap: reachedCap)
+    private func publish(beat value: Int) {
+        let id = activeID
         DispatchQueue.main.async { [weak self] in
-            self?.apply(face)
+            guard let self, self.playing, self.runID == id else { return }
+            self.beat = value
         }
-    }
-
-    private func publishIdleHold() {
-        let face = Face(id: activeID, beat: 0, phase: .click, left: 0, bpm: liveBpm, atCap: false)
-        DispatchQueue.main.async { [weak self] in
-            self?.apply(face)
-        }
-    }
-
-    private func apply(_ face: Face) {
-        guard playing, runID == face.id else { return }
-        beat = face.beat
-        barPhase = face.phase
-        barsLeftInPhase = face.left
-        atCap = face.atCap
-        if bpm != face.bpm { bpm = face.bpm }
     }
 
     private func scheduleAudio(for index: Int) {
-        guard recipe.sound, let tone, tone.isRunning else { return }
-        let pos = BarPosition(index: index)
-        guard isAudible(pos) else { return }
-        tone.schedule(accent: pos.isDownbeat, at: clock.time(of: index))
+        guard sound, let tone, tone.isRunning else { return }
+        tone.schedule(accent: position(of: index).isDownbeat, at: clock.time(of: index))
     }
 
     private func startTone() {
@@ -293,7 +222,7 @@ final class MetronomeEngine: ObservableObject {
     }
 
     private func failTone() {
-        recipe.sound = false
+        sound = false
         DispatchQueue.main.async { [weak self] in
             self?.soundOn = false
             self?.toneProblem = true
@@ -322,66 +251,16 @@ final class MetronomeEngine: ObservableObject {
         timer = nil
     }
 
-    private var barForAnchor: Int {
-        guard running, clock.index > 0 else { return 0 }
-        return BarPosition(index: clock.index - 1).bar
-    }
-
-    private func syncRecipe() {
-        let snapshot = makeRecipe()
-        queue.async { [weak self] in
-            self?.recipe = snapshot
-        }
-    }
-
-    private func makeRecipe() -> Recipe {
-        Recipe(mode: mode, step: step, every: everyBars, cap: cap, clickBars: clickBars, gapBars: gapBars, sound: soundOn)
-    }
-
     private func save() {
         let stored = UserDefaults.standard
         stored.set(bpm, forKey: Store.bpm)
-        stored.set(mode.rawValue, forKey: Store.mode)
+        stored.set(meter.rawValue, forKey: Store.meter)
         stored.set(soundOn, forKey: Store.sound)
-        stored.set(step, forKey: Store.step)
-        stored.set(everyBars, forKey: Store.every)
-        stored.set(cap, forKey: Store.cap)
-        stored.set(clickBars, forKey: Store.click)
-        stored.set(gapBars, forKey: Store.gap)
-    }
-
-    private static func clamp(_ value: Int, fallback: Int, min: Int, max: Int) -> Int {
-        guard value >= min, value <= max else { return fallback }
-        return value
-    }
-
-    private struct Recipe {
-        var mode: PracticeMode = .hold
-        var step = 4
-        var every = 4
-        var cap = 160
-        var clickBars = 2
-        var gapBars = 2
-        var sound = false
-    }
-
-    private struct Face {
-        var id: Int
-        var beat: Int
-        var phase: Phase
-        var left: Int
-        var bpm: Int
-        var atCap: Bool
     }
 
     private enum Store {
         static let bpm = "sf.watch.bpm"
-        static let mode = "sf.watch.mode"
+        static let meter = "sf.watch.meter"
         static let sound = "sf.watch.sound"
-        static let step = "sf.watch.step"
-        static let every = "sf.watch.every"
-        static let cap = "sf.watch.cap"
-        static let click = "sf.watch.click"
-        static let gap = "sf.watch.gap"
     }
 }

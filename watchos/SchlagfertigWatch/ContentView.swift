@@ -1,144 +1,115 @@
 import SwiftUI
 
-// Entwurf der Oberfläche. Ablauf: docs/WATCHOS.md
-// Die Krone dreht das Tempo. Gold nur auf der Eins (und bei „Ziel“).
+// Ein Bildschirm: große Tempo-Zahl (Krone dreht), Schlag-Punkte, Taktart, Ton, Start/Stopp.
+// Gold nur auf der laufenden Eins.
 
 struct ContentView: View {
     @StateObject private var engine = MetronomeEngine()
-    @State private var crown = 80.0
-    @State private var showSettings = false
+    @State private var crown = Double(Tempo.fallback)
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
             Theme.ink.ignoresSafeArea()
-            if showSettings {
-                SettingsPage(engine: engine) { showSettings = false }
-            } else {
-                PlayPage(engine: engine, tempo: Int(crown.rounded())) {
-                    showSettings = true
+            VStack(spacing: 4) {
+                tempoBlock
+                BeatDots(beats: engine.meter.beats, current: engine.playing ? engine.beat : 0)
+                HStack(spacing: 6) {
+                    meterButton
+                    soundButton
                 }
+                startButton
             }
+            .padding(.horizontal, 4)
         }
-        .onAppear { crown = Double(engine.bpm) }
-        .onChange(of: engine.bpm) { _, newValue in
-            let next = Double(newValue)
-            if abs(crown - next) > 0.4 { crown = next }
-        }
-        .onChange(of: crown) { _, newValue in
-            engine.userSetTempo(Int(newValue.rounded()))
-        }
+        .focusable()
         .digitalCrownRotation(
             $crown,
-            from: 30.0,
-            through: 300.0,
+            from: Double(Tempo.range.lowerBound),
+            through: Double(Tempo.range.upperBound),
             by: 1.0,
             sensitivity: .medium,
             isContinuous: false,
             isHapticFeedbackEnabled: !engine.playing
         )
-        .focusable()
+        .onAppear {
+            crown = Double(engine.bpm)
+            if UserDefaults.standard.bool(forKey: "sfDemoPlay") { engine.start() }
+        }
+        .onChange(of: crown) { _, newValue in
+            engine.userSetTempo(Int(newValue.rounded()))
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active: engine.ensureAwake()
+            case .background: engine.stop()
+            default: break
+            }
+        }
         .tint(Theme.teal)
-        .containerBackground(Theme.ink, for: .navigation)
     }
-}
 
-private struct PlayPage: View {
-    @ObservedObject var engine: MetronomeEngine
-    var tempo: Int
-    var openSettings: () -> Void
-
-    var body: some View {
-        VStack(spacing: 3) {
-            modeRow
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("\(tempo)")
-                    .font(.system(size: 42, weight: .semibold, design: .rounded))
-                    .foregroundStyle(engine.playing && engine.barPhase == .gap ? Theme.gray : Theme.teal)
-                    .accessibilityLabel("\(tempo) Schläge pro Minute")
+    private var tempoBlock: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text("\(engine.bpm)")
+                    .font(.system(size: 46, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.teal)
                 Text("BPM")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.gray)
             }
-            dots
-            Text(status)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(statusColor)
+            Text(engine.toneProblem ? "Ton geht gerade nicht" : "Krone dreht das Tempo")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.gray)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            HStack(spacing: 8) {
-                soundButton
-                settingsButton
-            }
-            startButton
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-    }
-
-    private var modeRow: some View {
-        HStack(spacing: 3) {
-            ForEach(PracticeMode.allCases) { mode in
-                Button {
-                    engine.select(mode)
-                } label: {
-                    Text(mode.title)
-                        .font(.system(size: 10, weight: .bold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(engine.mode == mode ? Theme.teal : Theme.line)
-                        )
-                        .foregroundStyle(engine.mode == mode ? Theme.onTeal : Theme.gray)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(engine.mode == mode ? .isSelected : AccessibilityTraits())
-            }
-        }
-    }
-
-    private var dots: some View {
-        HStack(spacing: 6) {
-            ForEach(1 ... 4, id: \.self) { number in
-                BeatDot(
-                    number: number,
-                    current: engine.playing && engine.beat == number,
-                    downbeat: number == 1,
-                    gap: engine.playing && engine.barPhase == .gap
-                )
-            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(engine.playing ? "Schlag \(engine.beat) von 4" : "Takt 4/4")
+        .accessibilityLabel("Tempo \(engine.bpm) Schläge pro Minute")
+        .accessibilityHint("Mit der Krone ändern")
+    }
+
+    private var meterButton: some View {
+        Button {
+            engine.nextMeter()
+        } label: {
+            VStack(spacing: 0) {
+                Text("Takt")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.gray)
+                Text(engine.meter.label)
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(Theme.teal)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.line))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Taktart \(engine.meter.label)")
+        .accessibilityHint("Tippen für die nächste Taktart")
     }
 
     private var soundButton: some View {
         Button {
             engine.setSound(!engine.soundOn)
         } label: {
-            Text(engine.soundOn ? "Ton an" : "Ton aus")
-                .font(.system(size: 11, weight: .bold))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 4)
-                .foregroundStyle(engine.soundOn ? Theme.teal : Theme.gray)
+            VStack(spacing: 0) {
+                Text("Ton")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.gray)
+                Text(engine.soundOn ? "an" : "aus")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(engine.soundOn ? Theme.teal : Theme.gray)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.line))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(engine.soundOn ? "Ton an" : "Ton aus")
-    }
-
-    private var settingsButton: some View {
-        Button(action: openSettings) {
-            Text("Einstellen")
-                .font(.system(size: 11, weight: .bold))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 4)
-                .foregroundStyle(Theme.gray)
-        }
-        .buttonStyle(.plain)
     }
 
     private var startButton: some View {
@@ -146,69 +117,37 @@ private struct PlayPage: View {
             engine.toggle()
         } label: {
             Text(engine.playing ? "Stopp" : "Start")
-                .font(.system(size: 17, weight: .bold, design: .rounded))
+                .font(.system(size: 18, weight: .bold, design: .rounded))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
+                .padding(.vertical, 7)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(engine.playing ? Theme.line : Theme.teal)
                 )
                 .foregroundStyle(engine.playing ? Theme.teal : Theme.onTeal)
         }
         .buttonStyle(.plain)
     }
-
-    private var status: String {
-        switch engine.mode {
-        case .hold:
-            return engine.playing ? "4/4" : "Krone = Tempo"
-        case .ramp:
-            if engine.playing && engine.atCap { return "Ziel" }
-            return "+\(engine.step) alle \(engine.everyBars) Takte"
-        case .noClick:
-            guard engine.playing else { return "\(engine.clickBars) an · \(engine.gapBars) aus" }
-            let left = noch(engine.barsLeftInPhase)
-            return engine.barPhase == .gap ? "ohne Click · \(left)" : "Click · \(left)"
-        }
-    }
-
-    private var statusColor: Color {
-        if engine.mode == .ramp && engine.playing && engine.atCap { return Theme.gold }
-        return Theme.gray
-    }
-
-    private func noch(_ count: Int) -> String {
-        count == 1 ? "noch 1 Takt" : "noch \(count) Takte"
-    }
 }
 
-private struct BeatDot: View {
-    var number: Int
-    var current: Bool
-    var downbeat: Bool
-    var gap: Bool
+private struct BeatDots: View {
+    var beats: Int
+    var current: Int
 
     var body: some View {
-        Text("\(number)")
-            .font(.system(size: 12, weight: .bold, design: .rounded))
-            .frame(width: 22, height: 22)
-            .foregroundStyle(foreground)
-            .background(Circle().fill(fill))
-            .overlay(Circle().stroke(stroke, lineWidth: 1))
-    }
-
-    private var fill: Color {
-        guard current, !gap else { return Theme.line }
-        return downbeat ? Theme.gold : Theme.teal
-    }
-
-    private var foreground: Color {
-        guard current, !gap else { return Theme.gray }
-        return Theme.onTeal
-    }
-
-    private var stroke: Color {
-        current && gap ? Theme.gray : Color.clear
+        HStack(spacing: beats > 4 ? 4 : 6) {
+            ForEach(1 ... max(1, beats), id: \.self) { number in
+                let on = current == number
+                Text("\(number)")
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .frame(width: 22, height: 22)
+                    .foregroundStyle(on ? Theme.onTeal : Theme.gray)
+                    .background(Circle().fill(on ? (number == 1 ? Theme.gold : Theme.teal) : Theme.line))
+            }
+        }
+        .animation(.easeOut(duration: 0.06), value: current)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(current > 0 ? "Schlag \(current) von \(beats)" : "Takt \(beats)/4")
     }
 }
 
