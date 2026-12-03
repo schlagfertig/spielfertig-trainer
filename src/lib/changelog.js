@@ -7,6 +7,8 @@ export const CHANGELOG = [
   {
     date: "2026-12-03",
     items: [
+      { de: "iPad: Titel und Inhalt sitzen unter der Statusleiste, mit etwas Luft – im Hoch- und Querformat, in der App und in Safari. Am iPhone ändert sich nichts.",
+        en: "iPad: titles and content sit below the status bar, with a little breathing room – in portrait and landscape, in the app and in Safari. Nothing changes on iPhone." },
       { de: "Mac und iPad quer: Der Titel der Übung sitzt etwas tiefer und liegt nicht mehr im weichen Rand am oberen Fensterrand.",
         en: "Mac and iPad in landscape: the exercise title sits a little lower and no longer falls into the soft edge at the top of the window." },
       { de: "Hand Control, Fokus-Modus: Bei den letzten Übungen rutscht die aktuelle Kachel jetzt wie bei allen davor nach oben, statt nach unten zu sinken. Die schon gespielten Zeilen tauchen nicht mehr wieder auf.",
