@@ -34,7 +34,10 @@ struct ContentView: View {
         )
         .onAppear {
             crown = Double(engine.bpm)
-            if UserDefaults.standard.bool(forKey: "sfDemoPlay") { engine.start() }
+            // Nur für Bildschirmfotos im Prüf-Build (Simulator): Startargumente -sfDemo34 / -sfDemoPlay.
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-sfDemo34") { engine.setMeter(.threeFour) }
+            if args.contains("-sfDemoPlay") { engine.start() }
         }
         .onChange(of: crown) { _, newValue in
             engine.userSetTempo(Int(newValue.rounded()))
