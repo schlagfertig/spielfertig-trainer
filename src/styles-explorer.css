@@ -17,7 +17,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  padding: calc(env(safe-area-inset-top, 0px) + 14px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px) max(12px, env(safe-area-inset-left, 0px));
+  padding: calc(var(--sf-safe-top) + 14px) 12px calc(env(safe-area-inset-bottom, 0px) + 12px) max(12px, env(safe-area-inset-left, 0px));
   background: linear-gradient(180deg, rgba(30, 36, 40, 0.62), rgba(22, 26, 29, 0.48));
   -webkit-backdrop-filter: blur(30px) saturate(170%);
   backdrop-filter: blur(30px) saturate(170%);
@@ -153,7 +153,7 @@
    mit ihrem weichen Rand, dort soll der Titel nicht mehr drin sitzen. Ein Wert für alle Ansichten. */
 .sfx { --sfx-top-gap: 18px; }
 .sfx-pane .page.tool,
-.sfx-pane .page.tool:has(.sf-land) { --sf-page-pad-top: calc(env(safe-area-inset-top, 0px) + var(--sfx-top-gap)); }
+.sfx-pane .page.tool:has(.sf-land) { --sf-page-pad-top: calc(var(--sf-safe-top) + var(--sfx-top-gap)); }
 .sfx-pane .page.tool { padding-top: var(--sf-page-pad-top) !important; }
 
 /* Trichter-Effekt (Genie): aus dem Eintrag links „herausgezogen“, erst schmal und flach, dann voll. */
@@ -180,7 +180,7 @@
 @keyframes sfxFade { from { opacity: 0; } to { opacity: 1; } }
 
 /* „Heute“ (Startfläche im Explorer): Einstieg + Tagesquest nebeneinander, darunter Latenz und Fußzeile. */
-.sfx-today { max-width: 1100px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 28px) 28px 32px; box-sizing: border-box; }
+.sfx-today { max-width: 1100px; margin: 0 auto; padding: calc(var(--sf-safe-top) + 28px) 28px 32px; box-sizing: border-box; }
 .sfx-today-title { margin: 0 0 14px; font: 400 34px "Bebas Neue", Oswald, sans-serif; letter-spacing: .06em; color: #e9eef0; }
 .sfx-today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
 .sfx-today-grid .first-wrap, .sfx-today-grid .today-wrap { margin: 0; }

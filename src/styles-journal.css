@@ -194,7 +194,7 @@
    „Journal mitnehmen“ wird zur schmalen Leiste, damit Tagebuch-Einträge und Karten wirklich sichtbar sind. */
 @media (min-width: 640px) and (orientation: landscape) and (max-height: 500px) {
   .page.tool.view-diary {
-    padding-top: max(8px, env(safe-area-inset-top, 0px));
+    padding-top: max(8px, var(--sf-safe-top));
     padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
   }
   .page.tool.view-diary .top { padding-top: 0; padding-bottom: 2px; }

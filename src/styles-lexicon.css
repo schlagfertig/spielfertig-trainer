@@ -261,7 +261,7 @@
 /* Kurzes Querformat (iPhone typisch 390 px hoch): noch enger, Bild bleibt im Fenster. */
 @media (min-width: 640px) and (orientation: landscape) and (max-height: 500px) {
   .page.tool.view-lexicon {
-    padding-top: max(4px, env(safe-area-inset-top, 0px));
+    padding-top: max(4px, var(--sf-safe-top));
     padding-bottom: max(4px, env(safe-area-inset-bottom, 0px));
   }
   body .page.tool.view-lexicon .top { padding: 0 0 8px; gap: 4px 8px; }
