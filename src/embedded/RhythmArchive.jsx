@@ -481,7 +481,7 @@ export default function RhythmArchive() {
       {screen === "build" ? (
         <>
           <div className="rhythm-tip">
-            <img src="/rotate-device.png" alt="" width="186" height="200" />
+            <img src="/rotate-device.webp" alt="" width="186" height="200" />
             <p>{t("Zum Eintippen das Handy quer drehen. Hochkant siehst du nur den Rhythmus.")}</p>
           </div>
           <div className="rhythm-entry">
