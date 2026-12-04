@@ -1,24 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import RudimentTrainer from "./embedded/RudimentTrainer.jsx";
-import ClickTrainer from "./embedded/ClickTrainer.jsx";
-import PyramidTrainer from "./embedded/PyramidTrainer.jsx";
-import StickControl from "./embedded/StickControl.jsx";
-import Lexicon from "./embedded/Lexicon.jsx";
-import Archive from "./embedded/Archive.jsx";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+// Die Übungen laden erst beim Öffnen (lib/lazyViews.js).
+import { RudimentTrainer, ClickTrainer, PyramidTrainer, StickControl, Lexicon, Archive, RhythmArchive, FirstLesson, NoStick, EtudeDice, Legal, preloadView, whenViewReady } from "./lib/lazyViews.js";
 import { PracticeClip } from "./lib/PracticeClip.jsx";
-import RhythmArchive, { lockGrooveLandscape, unlockGrooveLandscape } from "./embedded/RhythmArchive.jsx";
+import { lockGrooveLandscape, unlockGrooveLandscape } from "./lib/grooveLandscape.js";
 import { Help } from "./lib/Help.jsx";
 import { Welcome } from "./lib/Welcome.jsx";
-import FirstLesson, { loadBeginnerDone } from "./lib/FirstLesson.jsx";
-import NoStick from "./lib/NoStick.jsx";
-import EtudeDice from "./lib/EtudeDice.jsx";
+import { loadBeginnerDone } from "./lib/beginnerDone.js";
 import PracticeDiary, { DiaryToast } from "./lib/PracticeDiary.jsx";
 import Journal, { JournalBar } from "./lib/Journal.jsx";
 import { journalOn } from "./lib/journalStore.js";
 import { STEPS as BEGIN_STEPS, nextIndex as beginNext } from "./lib/beginner.js";
 import Today from "./lib/Today.jsx";
 import { FIRST_SKIP_KEY, hideFirstToday, isFirstHidden } from "./lib/firstSkip.js";
-import Legal from "./lib/Legal.jsx";
 import News, { NewsButton } from "./lib/News.jsx";
 import { loadSession, saveSession } from "./lib/session.js";
 import { LogoMetronome } from "./lib/LogoMetronome.jsx";
@@ -38,6 +31,8 @@ import { AudioOffsetControl } from "./lib/AudioOffsetControl.jsx";
 import { HOME_SPLIT_MQ } from "./lib/homeLayout.js";
 import { useExplorer, EXPLORER_ITEMS, genieOrigin } from "./lib/explorer.js";
 import { FullScreenIcon } from "./lib/FullScreen.jsx";
+// Lexikon-Stylesheet im Haupt-Stylesheet lassen (das Lexikon selbst lädt erst beim Öffnen) - so bleibt die Reihenfolge der Regeln gleich.
+import "./styles-lexicon.css";
 
 const FLAG_EN = (
   <svg viewBox="0 0 60 30" width="30" height="30" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -56,6 +51,9 @@ const FLAG_DE = (
     <path d="M0,2h5v1h-5z" fill="#FFCE00" />
   </svg>
 );
+
+// Beim Antippen oder Überfahren schon die Übung laden: bis der Finger loslässt oder der Übergang startet, ist sie meist da.
+const pre = (id) => ({ onPointerDown: () => preloadView(id), onPointerEnter: () => preloadView(id) });
 
 const META = {
   first: { title: "Einstieg", help: "home" },
@@ -142,6 +140,7 @@ export default function App() {
   const [lang, setLangState] = useState(getLang);
   const viewRef = useRef(view);
   viewRef.current = view;
+  const openSeq = useRef(0);
   // Scroll-Position der Startseite (beim Verlassen gemerkt, bei der Rückkehr wiederhergestellt).
   const homeScrollRef = useRef(0);
   const menuRef = useRef(null);
@@ -209,6 +208,7 @@ export default function App() {
   }
 
   function goHome() {
+    openSeq.current += 1; // ein noch ladendes „Öffnen“ verwerfen
     setPrintOpen(false);
     setStage(false);
     setHcFull(false);
@@ -231,13 +231,21 @@ export default function App() {
   function open(next, nextPreset = null) {
     if (!canOpen(next)) { setPaywall(true); return; }
     rememberHomeScroll();
+    // Die Querformat-Sperre braucht den Fingertipp - deshalb sofort, nicht erst nach dem Laden.
+    if (next === "rhythm") lockGrooveLandscape();
+    else unlockGrooveLandscape();
+    // Ist die Übung schon geladen (Normalfall), läuft alles sofort wie bisher. Sonst bleibt die alte Ansicht
+    // stehen, bis die neue Datei da ist - so blitzt kein leerer Platzhalter auf. Ein späterer Tipp gewinnt.
+    const seq = ++openSeq.current;
+    whenViewReady(next, () => { if (seq === openSeq.current) show(next, nextPreset); });
+  }
+
+  function show(next, nextPreset) {
     const preset = nextPreset && typeof nextPreset === "object" && !("nativeEvent" in nextPreset) ? nextPreset : null;
     setPreset(preset);
     setPrintOpen(false);
     setStage(false);
     setHcFull(false);
-    if (next === "rhythm") lockGrooveLandscape();
-    else unlockGrooveLandscape();
     setView(next);
     try {
       const path = next === "impressum" ? "/impressum"
@@ -268,6 +276,7 @@ export default function App() {
     function onPop() {
       if (printOpen) { setPrintOpen(false); return; }
       const next = viewFromPath();
+      openSeq.current += 1;
       rememberHomeScroll();
       setPrintOpen(false);
       setStage(false);
@@ -391,7 +400,7 @@ export default function App() {
   const firstBlock = firstHidden ? null : (
           <div className={firstLeaving ? "first-wrap leaving" : "first-wrap"}>
             <div className="first-inner">
-              <button className="card has-icon" style={{ width: "100%", borderColor: "#5cc8b8" }} onClick={() => open("first")}>
+              <button className="card has-icon" style={{ width: "100%", borderColor: "#5cc8b8" }} {...pre("first")} onClick={() => open("first")}>
                 <TileIcon name="first" />
                 <div className="card-kicker">
                   {beginIdx < 0 ? t("Nochmal")
@@ -407,7 +416,7 @@ export default function App() {
               {/* eigener Knopf neben (nicht in) der Karte - Knöpfe dürfen nicht verschachtelt sein */}
               <button type="button" className="first-skip" onClick={skipFirstToday} aria-label={t("Erste Übung für heute ausblenden")}>{t("Nicht heute")}</button>
               {/* Bonus (zählt nicht zum Fortschritt): kleiner Link unter der Einstieg-Karte, verschwindet mit „Nicht heute“ */}
-              <button type="button" className="ns-link" onClick={() => open("nostick")}>
+              <button type="button" className="ns-link" {...pre("nostick")} onClick={() => open("nostick")}>
                 <span aria-hidden="true">🥄</span> {t("Bonus: No-Stick-Challenge")} <span className="ns-link-go" aria-hidden="true">›</span>
               </button>
             </div>
@@ -444,7 +453,7 @@ export default function App() {
         {firstBlock}
         <Today onOpen={open} />
         <div className="cards">
-          <button className="card has-icon" onClick={() => open("rudiments")}>
+          <button className="card has-icon" {...pre("rudiments")} onClick={() => open("rudiments")}>
             <TileIcon name="rudiments" />
             <div className="card-kicker">{t("Üben")}</div>
             <div className="card-title">Rudiments</div>
@@ -453,7 +462,7 @@ export default function App() {
               : t("6 gratis · 40 in der Vollversion")}</div>
             <div className="card-go">{t("Öffnen")}</div>
           </button>
-          <button className="card has-icon" onClick={() => go("dice")}>
+          <button className="card has-icon" {...pre("dice")} onClick={() => go("dice")}>
             <TileIcon name="dice" />
             <div className="card-kicker">{`${t("Neu")} · Rudiment`}</div>
             <div className="card-title">{t("Rudiment-Würfel")}</div>
@@ -462,7 +471,7 @@ export default function App() {
               : t("6 gratis · 40 in der Vollversion")}</div>
             <div className="card-go">{cta("dice")}</div>
           </button>
-          <button className="card has-icon" onClick={() => open("click")}>
+          <button className="card has-icon" {...pre("click")} onClick={() => open("click")}>
             <TileIcon name="click" />
             <div className="card-kicker">Tempo</div>
             <div className="card-title">{t("Click-Trainer")}</div>
@@ -471,14 +480,14 @@ export default function App() {
               : t("Takte ohne Click: Vollversion")}</div>
             <div className="card-go">{t("Öffnen")}</div>
           </button>
-          <button className="card has-icon" onClick={() => go("pyramid")}>
+          <button className="card has-icon" {...pre("pyramid")} onClick={() => go("pyramid")}>
             <TileIcon name="pyramid" />
             <div className="card-kicker">Subdivision</div>
             <div className="card-title">{t("Rhythmuspyramide")}</div>
             <div className="card-lead">{t("Von 4teln bis 32teln: Übe deine Pulskontrolle und wechsle sauber zwischen den Unterteilungen.")}</div>
             <div className="card-go">{cta("pyramid")}</div>
           </button>
-          <button className="card has-icon" onClick={() => go("stick")}>
+          <button className="card has-icon" {...pre("stick")} onClick={() => go("stick")}>
             <TileIcon name="stick" />
             <div className="card-kicker">{t("Technik")}</div>
             <div className="card-title">{t("Hand Control")}</div>
@@ -492,21 +501,21 @@ export default function App() {
             <div className="card-lead">{journal ? t("Tagebuch, Hausaufgaben und Karteikasten - alles für dein Üben an einem Ort.") : t("Deine Übezeit zählt automatisch mit - ab 30 Sekunden am Stück. Mit Monatsauswertung und deinen Top 3.")}</div>
             <div className="card-go">{t("Öffnen")}</div>
           </button>
-          <button className="card has-icon" onClick={() => open("lexicon")}>
+          <button className="card has-icon" {...pre("lexicon")} onClick={() => open("lexicon")}>
             <TileIcon name="lexicon" />
             <div className="card-kicker">{t("Nachschlagen")}</div>
             <div className="card-title">{t("Lexikon")}</div>
             <div className="card-lead">{t("Manche Begriffe verwirren dich? Schlag nach!")}</div>
             <div className="card-go">{t("Öffnen")}</div>
           </button>
-          <button className="card has-icon" type="button" onClick={() => go("rhythm")}>
+          <button className="card has-icon" type="button" {...pre("rhythm")} onClick={() => go("rhythm")}>
             <TileIcon name="rhythm" />
             <div className="card-kicker">{t("Groove")}</div>
             <div className="card-title">{t("Eigene Grooves")}</div>
             <div className="card-lead">{t("Entwirf deinen eigenen Groove und übe ihn, bis er sitzt.")}</div>
             <div className="card-go">{cta("rhythm")}</div>
           </button>
-          <button className="card has-icon" onClick={() => go("archive")}>
+          <button className="card has-icon" {...pre("archive")} onClick={() => go("archive")}>
             <TileIcon name="archive" />
             <div className="card-kicker">{t("Eigene Blätter")}</div>
             <div className="card-title">{t("Noten")}</div>
@@ -590,6 +599,7 @@ export default function App() {
         {journal && !printOpen && v !== "stick" ? <JournalBar view={v} /> : null}
       </header>
       <main className="main">
+        <Suspense fallback={null}>
         {v === "first" ? <FirstLesson key={preset?.step || "next"} onHome={goHome} onOpen={open} preset={preset} />
           : v === "nostick" ? <NoStick onHome={goHome} onOpen={open} />
           : v === "dice" ? <EtudeDice />
@@ -604,6 +614,7 @@ export default function App() {
           : v === "lexicon" ? <Lexicon preset={preset} />
           : v === "rhythm" ? <RhythmArchive />
           : <RudimentTrainer printOpen={printOpen} onPrintClose={() => setPrintOpen(false)} stage={stage} preset={preset} />}
+        </Suspense>
       <DiaryToast />
       <TesterFeedback />
       <GeneralFeedback />
@@ -676,7 +687,7 @@ export default function App() {
             return (
               <li key={it.id}>
                 {head ? <div className="sfx-group">{t(head)}</div> : null}
-                <button type="button" data-sfx={it.id} className={on ? "sfx-item on" : "sfx-item"} aria-current={on ? "page" : undefined} onClick={(e) => pick(it.id, e)}>
+                <button type="button" data-sfx={it.id} className={on ? "sfx-item on" : "sfx-item"} aria-current={on ? "page" : undefined} {...pre(it.id)} onClick={(e) => pick(it.id, e)}>
                   <TileIcon name={it.icon} />
                   <span className="sfx-label">{t(title)}</span>
                   {locked ? <span className="sfx-lock" aria-label={t("Volle App")}>•</span> : null}
