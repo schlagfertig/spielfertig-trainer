@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 const INK = "#161a1d";
 const GOLD = "#e8b84b";
 const RCOL = "#8a969c";
@@ -287,7 +289,7 @@ function StickLine({ x, x2, y, text, flam, handwritten }) {
   );
 }
 
-export function RudimentStaff({ rud, playingT = -1, handwritten, svgId, hideTime = false }) {
+export const RudimentStaff = memo(function RudimentStaff({ rud, playingT = -1, handwritten, svgId, hideTime = false }) {
   const notes = rud.notes || [];
   const sounded = notes.filter((nt) => !nt.rest);
   const minDur = sounded.reduce((m, nt) => Math.min(m, nt.dur || 1), 4);
@@ -498,6 +500,6 @@ export function RudimentStaff({ rud, playingT = -1, handwritten, svgId, hideTime
       </g>
     </svg>
   );
-}
+});
 
 export { INK, GOLD };

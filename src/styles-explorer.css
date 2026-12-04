@@ -272,7 +272,7 @@
 .stick-wrap.hc-focus .stick-rows {
   padding-bottom: 56px;
   /* Nur ein kurzer Verlauf am Ende: die ersten drei Kacheln bleiben scharf,
-     das Ausblurren der weiteren Zeilen macht der Filter an den Zeilen selbst. */
+     die weiteren Zeilen treten über Opacity und die Maske zurück (ohne Live-Blur). */
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 36px), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 36px), transparent 100%);
 }
@@ -302,17 +302,16 @@
 .stick-wrap.hc-focus .stick-row.focus-2 svg { height: 32px; max-height: 32px; }
 .stick-wrap.hc-focus .stick-row.focus-rest {
   opacity: .22;
-  filter: blur(2.6px);
   transform: scale(0.985);
   transform-origin: top center;
 }
-.stick-wrap.hc-focus .stick-row[data-focus="3"] { opacity: .4; filter: blur(1.2px); }
-.stick-wrap.hc-focus .stick-row[data-focus="4"] { opacity: .22; filter: blur(2.4px); }
+.stick-wrap.hc-focus .stick-row[data-focus="3"] { opacity: .4; }
+.stick-wrap.hc-focus .stick-row[data-focus="4"] { opacity: .22; }
 .stick-wrap.hc-focus .stick-row[data-focus="5"],
-.stick-wrap.hc-focus .stick-row[data-focus="6"] { opacity: .12; filter: blur(3.2px); }
+.stick-wrap.hc-focus .stick-row[data-focus="6"] { opacity: .12; }
 .stick-wrap.hc-focus .stick-row[data-focus="7"],
 .stick-wrap.hc-focus .stick-row[data-focus="8"],
-.stick-wrap.hc-focus .stick-row[data-focus="9"] { opacity: .07; filter: blur(4px); }
+.stick-wrap.hc-focus .stick-row[data-focus="9"] { opacity: .07; }
 .stick-wrap.hc-focus .stick-row.focus-rest svg { height: 26px; max-height: 26px; }
 .stick-wrap.hc-focus:has(.stick-run) .stick-row.focus-rest { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
