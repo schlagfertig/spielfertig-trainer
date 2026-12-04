@@ -36,7 +36,7 @@ import { loadStorePrice, refreshEntitlement } from "./lib/iap.js";
 import { DemoPaywall } from "./lib/Paywall.jsx";
 import { AudioOffsetControl } from "./lib/AudioOffsetControl.jsx";
 import { HOME_SPLIT_MQ } from "./lib/homeLayout.js";
-import { useExplorer, EXPLORER_ITEMS, genieOrigin } from "./lib/explorer.js";
+import { useExplorer, EXPLORER_ITEMS } from "./lib/explorer.js";
 import { FullScreenIcon } from "./lib/FullScreen.jsx";
 
 const FLAG_EN = (
@@ -88,20 +88,32 @@ export default function App() {
   // Große Bildschirme (Mac, iPad quer): Seitenleiste links, Übung rechts („Explorer“).
   const explorer = useExplorer();
   const [paneView, setPaneView] = useState(view);
+  // Phasen: in = gleitet herein, idle = Ruhelage, out = gleitet zur Leiste, pre = neue Ansicht ist
+  // gebaut, aber noch unsichtbar (der Aufbau fällt so nicht in die sichtbare Bewegung).
   const [panePhase, setPanePhase] = useState("in");
-  const stageRef = useRef(null);
-  const sideRef = useRef(null);
+  const panePhaseRef = useRef(panePhase);
+  panePhaseRef.current = panePhase;
   useEffect(() => {
-    if (!explorer || view === paneView) { if (!explorer) setPaneView(view); return undefined; }
+    if (!explorer) { setPaneView(view); return undefined; }
+    // Zurück zur schon gezeigten Ansicht, noch während sie ausblendet: wieder einblenden statt unsichtbar bleiben.
+    if (view === paneView) { if (panePhaseRef.current === "out") setPanePhase("in"); return undefined; }
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    setPanePhase("out");
+    // Schnelles zweites Tippen vor dem Einblenden: die unsichtbare Ansicht nicht kurz aufblitzen lassen.
+    const hidden = panePhaseRef.current === "pre";
+    if (!hidden) setPanePhase("out");
     const t1 = window.setTimeout(() => {
-      genieOrigin(stageRef.current, sideRef.current, view);
       setPaneView(view);
-      setPanePhase("in");
-    }, reduced ? 140 : 240);
+      setPanePhase("pre");
+    }, hidden ? 0 : reduced ? 120 : 200);
     return () => window.clearTimeout(t1);
   }, [view, explorer, paneView]);
+  useEffect(() => {
+    if (panePhase !== "pre") return undefined;
+    // Erst nach zwei Frames einblenden: Aufbau und erstes Layout sind dann schon durch.
+    let r2 = 0;
+    const r1 = window.requestAnimationFrame(() => { r2 = window.requestAnimationFrame(() => setPanePhase("in")); });
+    return () => { window.cancelAnimationFrame(r1); window.cancelAnimationFrame(r2); };
+  }, [panePhase]);
   // Journal für alle: „Übe-Tagebuch“ ist jetzt das Journal mit Hausaufgaben und Karteikasten.
   const journal = useRef(journalOn()).current;
   useEffect(() => {
@@ -620,8 +632,6 @@ export default function App() {
   function pick(id, e) {
     if (id === view) return;
     if (id !== "home" && !canOpen(id)) { setPaywall(true); return; }
-    // Schließen läuft zum aktuellen Eintrag, Öffnen kommt aus dem neuen.
-    genieOrigin(stageRef.current, sideRef.current, paneView);
     e?.currentTarget?.blur?.();
     if (id === "home") goHome(); else open(id);
   }
@@ -659,7 +669,7 @@ export default function App() {
           onUnlock={() => { setUnlocked(true); setUnlockedState(true); setPaywall(false); }}
         />
       )}
-      <nav className="sfx-side" ref={sideRef} aria-label={t("Bereiche")}>
+      <nav className="sfx-side" aria-label={t("Bereiche")}>
         <div className="sfx-brand home">
           <header className="hero sfx-hero">
             <LogoMetronome />
@@ -691,8 +701,12 @@ export default function App() {
           <NewsButton />
         </div>
       </nav>
-      <div className="sfx-stage" ref={stageRef}>
-        <div key={paneView} className={`sfx-pane is-${panePhase}`}>
+      <div className="sfx-stage">
+        <div
+          key={paneView}
+          className={`sfx-pane is-${panePhase}`}
+          onAnimationEnd={(e) => { if (e.target === e.currentTarget && panePhaseRef.current === "in") setPanePhase("idle"); }}
+        >
           {paneView === "home" ? todayPane : renderToolPage(paneView)}
         </div>
       </div>
