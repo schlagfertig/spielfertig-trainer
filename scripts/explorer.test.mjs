@@ -22,10 +22,11 @@ test("Seitenleiste: alle Bereiche der Startseite, Heute zuerst, keine doppelt", 
   assert.equal(new Set(ids).size, ids.length);
 });
 
-test("Übergang: Trichter-Effekt mit Fallback für reduzierte Bewegung, Logo-Metronom in der Leiste", () => {
+test("Übergang: Gleiten aus der Leiste (ohne Filter) mit Fallback für reduzierte Bewegung, Logo-Metronom in der Leiste", () => {
   const css = readFileSync(new URL("../src/styles-explorer.css", import.meta.url), "utf8");
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-  assert.match(css, /@keyframes sfxGenieIn/);
+  assert.match(css, /@keyframes sfxSlideIn/);
+  assert.doesNotMatch(css, /sfxGenie/);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /backdrop-filter: blur/);
   assert.match(app, /className="sfx-side"[\s\S]*<LogoMetronome \/>/);
