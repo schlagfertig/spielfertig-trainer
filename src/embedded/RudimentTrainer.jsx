@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATS, RUDIMENTS, meterPulse, rudimentDuration } from "../lib/rudiments.js";
 import { RudimentStaff } from "../lib/staff.jsx";
 import { MetronomeDial, Nudge } from "../lib/metronome.jsx";
@@ -85,240 +85,7 @@ function readRudimentSession() {
   };
 }
 
-export default function RudimentTrainer({ printOpen = false, onPrintClose, stage = false, preset = null }) {
-  // Aus der „Heute“-Karte: Rudiment und Tempo vorgeben, Klang/Ziel bleiben wie zuletzt.
-  const init = useRef((() => {
-    const s = readRudimentSession();
-    const want = preset && RUDIMENTS.some((r) => r.id === preset.rud) ? preset.rud : s.sel;
-    return {
-      ...s,
-      sel: rudimentOpen(want) ? want : FREE_RUDIMENT,
-      bpm: preset?.bpm ? clamp(preset.bpm, 30, 260) : s.bpm,
-    };
-  })()).current;
-  const [sel, setSel] = useState(init.sel);
-  const [bpm, setBpm] = useState(init.bpm);
-  const [hear, setHear] = useState(init.hear);
-  const [goalId, setGoalId] = useState(init.goalId);
-  const [playing, setPlaying] = useState(false);
-  const [playT, setPlayT] = useState(-1);
-  const [beat, setBeat] = useState(false);
-  const [loopN, setLoopN] = useState(0);
-  const [leftSec, setLeftSec] = useState(0);
-  const [cheer, setCheer] = useState(null); // { i, text, goal } - Motivation am Ende des Ziels
-  const [info, setInfo] = useState(false);
-  // Mac / iPad quer: zweites Rudiment darunter (Standard: das nächste in der Liste, frei wählbar).
-  const pairOn = useExplorer() && !stage;
-  const mac = useMac();
-  const [pairPin, setPairPin] = useState(null);
-  const [alt, setAlt] = useState(false);
-  const [playPart, setPlayPart] = useState(0);
-  const altRef = useRef(alt); altRef.current = alt;
-  const lastCheer = useRef(-1);
-  const stopRef = useRef(null);
-  const bpmRef = useRef(bpm); bpmRef.current = bpm;
-  const hearRef = useRef(hear); hearRef.current = hear;
-  const rud = RUDIMENTS.find((r) => r.id === sel) || RUDIMENTS[0];
-  usePracticeTrack({ ex: "rudiments", item: rud.id, label: String(rud.label || "").replace(/^\d+\.\s*/, ""), playing, bpm });
-  const goal = GOALS.find((g) => g.id === goalId) || GOALS[0];
-  const compact = useShortScreen() && !stage;
-  const lowLand = useLowLandscape();
-  const land = useWideLayout();
-  const dialSize = useDialSize();
-
-  useEffect(() => {
-    saveSession("rudiments", { sel, bpm, hear, goalId });
-  }, [sel, bpm, hear, goalId]);
-  useEffect(() => () => stopRef.current?.(), []);
-  useEffect(() => {
-    if (printOpen && !rudimentOpen(sel)) {
-      askUnlock();
-      onPrintClose?.();
-    }
-  }, [printOpen, sel]);
-  // Motivation blendet sich nach ein paar Sekunden selbst aus (Antippen schließt sofort)
-  useEffect(() => {
-    if (!cheer) return undefined;
-    const id = window.setTimeout(() => setCheer(null), CHEER_MS);
-    return () => window.clearTimeout(id);
-  }, [cheer]);
-
-  function stop() {
-    stopRef.current?.();
-    stopRef.current = null;
-    setPlaying(false);
-    setPlayT(-1);
-    setBeat(false);
-    setLoopN(0);
-    setLeftSec(0);
-    setPlayPart(0);
-  }
-
-  const demo = !isUnlocked();
-  const scrubItems = demo ? RUDIMENTS.filter((r) => FREE_RUDIMENTS.includes(r.id)) : RUDIMENTS;
-  const pairRud = (() => {
-    if (!pairOn) return null;
-    if (pairPin && pairPin !== rud.id && rudimentOpen(pairPin)) return RUDIMENTS.find((r) => r.id === pairPin) || null;
-    const pool = scrubItems.length ? scrubItems : RUDIMENTS;
-    if (pool.length < 2) return null;
-    const at = pool.findIndex((r) => r.id === rud.id);
-    return pool[(at + 1) % pool.length];
-  })();
-  const pairRef = useRef(pairRud); pairRef.current = pairRud;
-
-  function pickPair(id) {
-    if (!rudimentOpen(id)) { askUnlock(); return; }
-    setPairPin(id);
-  }
-
-  // Tauschen: das untere Rudiment wird zum Übe-Rudiment oben, das bisherige rutscht nach unten.
-  function swapPair() {
-    if (!pairRud) return;
-    const was = rud.id;
-    pickRud(pairRud.id);
-    setPairPin(was);
-  }
-
-  const stepAt = Math.max(0, scrubItems.findIndex((r) => r.id === rud.id));
-  const stepPrev = stepAt > 0 ? scrubItems[stepAt - 1] : null;
-  const stepNext = stepAt >= 0 && stepAt < scrubItems.length - 1 ? scrubItems[stepAt + 1] : null;
-
-  function randomRud() {
-    const pool = demo ? scrubItems : RUDIMENTS;
-    if (pool.length < 2) return;
-    let next = rud.id;
-    while (next === rud.id) next = pool[Math.floor(Math.random() * pool.length)].id;
-    pickRud(next);
-  }
-
-  function pickRud(id) {
-    if (!rudimentOpen(id)) { askUnlock(); return; }
-    if (id !== sel) stop();
-    setSel(id);
-    setCheer(null);
-    setInfo(false);
-  }
-
-  function pulse(when, ctx, stillOn) {
-    window.setTimeout(() => {
-      if (stillOn && !stillOn()) return;
-      setBeat(true);
-      window.setTimeout(() => setBeat(false), 80);
-    }, beatDelayMs(ctx, when));
-  }
-
-  function startLoop() {
-    stop();
-    setCheer(null);
-    const ctx = unlockAudio();
-    // „Im Wechsel“: oben und unten abwechselnd, je ein Durchgang.
-    const second = pairOn && altRef.current ? pairRef.current : null;
-    const parts = second && second.id !== rud.id ? [rud, second] : [rud];
-    let part = 0;
-    let notes = [];
-    let steps = 1;
-    let meter = meterPulse(rud.time);
-    const usePart = (i) => {
-      const r = parts[i];
-      notes = (r.notes || []).filter((nt) => !nt.rest);
-      steps = rudimentDuration(r);
-      meter = meterPulse(r.time);
-    };
-    usePart(0);
-    setPlayPart(0);
-    const targetLoops = goal.loops || 0;
-    const endAt = goal.sec ? ctx.currentTime + goal.sec : Infinity;
-    let cancelled = false;
-    let timer = 0;
-    let loopsDone = 1;
-    const stepSec = () => 60 / Math.max(30, bpmRef.current) / 4;
-    const events = () => {
-      if (hearRef.current === "click") {
-        const ev = [];
-        for (let s = 0; s < steps; s += meter.pulse) ev.push({ t: s, kind: "click", down: s % meter.bar < 0.01 });
-        return ev;
-      }
-      const kind = hearRef.current === "hands" ? "stick" : "snare";
-      return notes.map((nt) => ({ t: nt.t, kind, nt }));
-    };
-    let listEv = events();
-    if (!listEv.length) listEv = [{ t: 0, kind: "click", down: true }];
-    let evIndex = 0;
-    let cycleStart = ctx.currentTime + 0.02;
-    setLoopN(1);
-    if (goal.sec) setLeftSec(goal.sec);
-
-    const finishOk = () => {
-      if (cancelled) return;
-      cancelled = true;
-      window.clearTimeout(timer);
-      stopRef.current = null;
-      setPlaying(false);
-      setPlayT(-1);
-      setBeat(false);
-      setLeftSec(0);
-      const c = pickCheer(getLang(), lastCheer.current);
-      lastCheer.current = c.i;
-      setCheer({ ...c, goal: goal.label });
-    };
-
-    const schedule = () => {
-      if (cancelled) return;
-      const now = ctx.currentTime;
-      if (goal.sec && now >= endAt) {
-        finishOk();
-        return;
-      }
-      const horizon = now + 0.16;
-      while (!cancelled) {
-        const ev = listEv[evIndex];
-        const when = cycleStart + ev.t * stepSec();
-        if (when >= horizon) break;
-        if (goal.sec && when >= endAt) {
-          finishOk();
-          return;
-        }
-        if (when >= now - 0.02) {
-          if (ev.kind === "click") playClick(ctx, when, ev.down);
-          else playOrnament(ctx, ev.nt, when, ev.kind === "stick" ? "stick" : "snare", stepSec());
-          const delay = beatDelayMs(ctx, when);
-          window.setTimeout(() => { if (!cancelled) setPlayT(ev.t); }, delay);
-          if (ev.kind === "click" || Math.abs((ev.t || 0) % meter.pulse) < 0.08) pulse(when, ctx, () => !cancelled);
-        }
-        evIndex += 1;
-        if (evIndex >= listEv.length) {
-          evIndex = 0;
-          cycleStart += steps * stepSec();
-          if (parts.length > 1) {
-            part = (part + 1) % parts.length;
-            usePart(part);
-            const shown = part;
-            window.setTimeout(() => { if (!cancelled) setPlayPart(shown); }, beatDelayMs(ctx, cycleStart));
-          }
-          listEv = events();
-          if (!listEv.length) listEv = [{ t: 0, kind: "click", down: true }];
-          loopsDone += 1;
-          setLoopN(loopsDone);
-          if (targetLoops && loopsDone > targetLoops) {
-            finishOk();
-            return;
-          }
-        }
-      }
-      if (goal.sec) setLeftSec(Math.max(0, endAt - ctx.currentTime));
-      timer = window.setTimeout(schedule, 25);
-    };
-    setPlaying(true);
-    schedule();
-    stopRef.current = () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }
-
-  return (
-    <div className={(compact ? "rud-wrap rud-tool rud-short sf-land" : "rud-wrap rud-tool sf-land") + (pairRud ? " rud-pair-on" : "")}>
-      <style>{`
+const RUDIMENT_CSS = `
         .rud-wrap {
           /* Platz für Hören-Umschalter über dem Dial */
           --rud-dock: 240px;
@@ -529,173 +296,592 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
         .rud-back { padding: 28px 8px 8px; color: #161a1d; text-align: left; }
         .rud-back h3 { margin: 12px 0 4px; font: 800 13px Figtree, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #0b3d38; }
         .rud-back p { margin: 0; font: 600 15px/1.4 Figtree, sans-serif; }
-      `}</style>
-      <div className={info ? "staff-card rud-card-info" : "staff-card"}>
-        <button type="button" className="rud-info" onClick={() => setInfo((v) => !v)} aria-pressed={info}>{info ? t("Zurück") : t("Info")}</button>
-        <div className="rud-title">
-          <div className="rud-title-kicker">{t("Rudiment wählen")}</div>
-          <div className="rud-title-row">
-            <div className="rud-title-name">{rud.label}</div>
-            <span className="rud-title-caret" aria-hidden="true">▾</span>
-          </div>
-          <select className="rud-title-select" value={rud.id} onChange={(e) => {
-            const id = Number(e.target.value);
-            if (!rudimentOpen(id)) { e.target.value = String(rud.id); askUnlock(); return; }
-            pickRud(id);
-          }} aria-label={t("Rudiment wählen")}>
-            {CATS.map((c) => (
-              <optgroup key={c.id} label={c.label}>
-                {RUDIMENTS.filter((r) => r.cat === c.id).map((r) => (
-                  <option key={r.id} value={r.id}>{r.label}{demo && !rudimentOpen(r.id) ? ` · ${t("Volle App")}` : ""}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-        {info ? (
-          <RudimentBack rud={rud} onBack={() => setInfo(false)} />
-        ) : (
-          <>
-            <div className="rud-staff-box">
-              <RudimentStaff rud={rud} playingT={playPart === 0 ? playT : -1} svgId="rud-live" />
-            </div>
-            <div className={playing ? "beat-loop on" : "beat-loop"} aria-live="polite">
-              {playing && goal.sec ? fmt(leftSec) : playing ? `Loop ${loopN}${goal.loops ? " / " + goal.loops : ""}` : "Loop -"}
-            </div>
-            {land && !stage ? (
-              <div className="rud-hear rud-picks rud-picks-land">
-                <label className={playing ? "rud-pick off" : "rud-pick"}>
-                  <span className="rud-pick-kick">{t("Ziel", null, "rud")}</span>
-                  <span className="rud-pick-val">{t(goal.label)}</span>
-                  <span className="rud-pick-caret" aria-hidden="true">▾</span>
-                  <select value={goalId} disabled={playing} onChange={(e) => setGoalId(e.target.value)} aria-label={t("Ziel", null, "rud")}>
-                    {GOALS.map((g) => <option key={g.id} value={g.id}>{t(g.label)}</option>)}
-                  </select>
-                </label>
-                <label className="rud-pick">
-                  <span className="rud-pick-kick">{t("Klang")}</span>
-                  <span className="rud-pick-val">{t((HEARS.find((h) => h.id === hear) || HEARS[0]).label)}</span>
-                  <span className="rud-pick-caret" aria-hidden="true">▾</span>
-                  <select value={hear} onChange={(e) => setHear(e.target.value)} aria-label={t("Klang")}>
-                    {HEARS.map((h) => <option key={h.id} value={h.id}>{h.id === "hands" ? `${t(h.label)} (${t("rechts Floortom, links 14er Snare")})` : t(h.label)}</option>)}
-                  </select>
-                </label>
-                {printOpen ? null : (
-                  <button type="button" className="rud-random" onClick={randomRud}>{t("Zufall")}</button>
-                )}
-              </div>
-            ) : null}
-          </>
-        )}
+`;
+
+const RudimentStyles = memo(function RudimentStyles() {
+  return <style>{RUDIMENT_CSS}</style>;
+});
+
+const RudimentLoop = memo(function RudimentLoop({ playing, goalSec, leftSec, loopN, goalLoops }) {
+  return (
+    <div className={playing ? "beat-loop on" : "beat-loop"} aria-live="polite">
+      {playing && goalSec ? fmt(leftSec) : playing ? `Loop ${loopN}${goalLoops ? " / " + goalLoops : ""}` : "Loop -"}
+    </div>
+  );
+});
+
+const RudimentPicks = memo(function RudimentPicks({ landClass, playing, goalId, goalLabel, hear, hearLabel, onGoal, onHear, showRandom, onRandom, lang }) {
+  return (
+    <div className={landClass ? "rud-hear rud-picks rud-picks-land" : "rud-hear rud-picks"}>
+      <label className={playing ? "rud-pick off" : "rud-pick"}>
+        <span className="rud-pick-kick">{t("Ziel", null, "rud")}</span>
+        <span className="rud-pick-val">{t(goalLabel)}</span>
+        <span className="rud-pick-caret" aria-hidden="true">▾</span>
+        <select value={goalId} disabled={playing} onChange={onGoal} aria-label={t("Ziel", null, "rud")}>
+          {GOALS.map((g) => <option key={g.id} value={g.id}>{t(g.label)}</option>)}
+        </select>
+      </label>
+      <label className="rud-pick">
+        <span className="rud-pick-kick">{t("Klang")}</span>
+        <span className="rud-pick-val">{t(hearLabel)}</span>
+        <span className="rud-pick-caret" aria-hidden="true">▾</span>
+        <select value={hear} onChange={onHear} aria-label={t("Klang")}>
+          {HEARS.map((h) => <option key={h.id} value={h.id}>{h.id === "hands" ? `${t(h.label)} (${t("rechts Floortom, links 14er Snare")})` : t(h.label)}</option>)}
+        </select>
+      </label>
+      {landClass && showRandom ? (
+        <button type="button" className="rud-random" onClick={onRandom}>{t("Zufall")}</button>
+      ) : null}
+    </div>
+  );
+});
+
+const RudimentTitle = memo(function RudimentTitle({ kicker, name, value, onChange, aria, demo, lang, extraClass, disabled, excludeId }) {
+  return (
+    <div className={extraClass || "rud-title"}>
+      <div className="rud-title-kicker">{kicker}</div>
+      <div className="rud-title-row">
+        <div className="rud-title-name">{name}</div>
+        <span className="rud-title-caret" aria-hidden="true">▾</span>
       </div>
-      {pairRud ? (
-        <div className={playing && alt && playPart === 1 ? "staff-card rud-card2 on" : "staff-card rud-card2"}>
-          <div className={playing ? "rud-title rud-title2 off" : "rud-title rud-title2"}>
-            <div className="rud-title-kicker">{pairPin ? t("Zweites Rudiment") : t("Als Nächstes")}</div>
-            <div className="rud-title-row">
-              <div className="rud-title-name">{pairRud.label}</div>
-              <span className="rud-title-caret" aria-hidden="true">▾</span>
-            </div>
-            <select className="rud-title-select" value={pairRud.id} disabled={playing} onChange={(e) => {
-              const id = Number(e.target.value);
-              if (!rudimentOpen(id)) { e.target.value = String(pairRud.id); askUnlock(); return; }
-              pickPair(id);
-            }} aria-label={t("Zweites Rudiment wählen")}>
-              {CATS.map((c) => (
-                <optgroup key={c.id} label={c.label}>
-                  {RUDIMENTS.filter((r) => r.cat === c.id && r.id !== rud.id).map((r) => (
-                    <option key={r.id} value={r.id}>{r.label}{demo && !rudimentOpen(r.id) ? ` · ${t("Volle App")}` : ""}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-          <div className="rud-staff-box rud-pair-staff">
-            <RudimentStaff rud={pairRud} playingT={playPart === 1 ? playT : -1} svgId="rud-pair" />
-          </div>
-          <div className="rud-pair-foot">
-            <button type="button" className={alt ? "rud-pair-btn on" : "rud-pair-btn"} aria-pressed={alt} disabled={playing} onClick={() => setAlt((v) => !v)}>{t("Im Wechsel")}</button>
-            <button type="button" className="rud-pair-btn" disabled={playing} onClick={swapPair} aria-label={t("Nach oben holen")}>⇅ {t("Tauschen")}</button>
-          </div>
+      <select className="rud-title-select" value={value} disabled={disabled} onChange={onChange} aria-label={aria}>
+        {CATS.map((c) => (
+          <optgroup key={c.id} label={c.label}>
+            {RUDIMENTS.filter((r) => r.cat === c.id && r.id !== excludeId).map((r) => (
+              <option key={r.id} value={r.id}>{r.label}{demo && !rudimentOpen(r.id) ? ` · ${t("Volle App")}` : ""}</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </div>
+  );
+});
+
+const RudimentStaffBox = memo(function RudimentStaffBox({ rud, playingT, svgId, extraClass }) {
+  return (
+    <div className={extraClass || "rud-staff-box"}>
+      <RudimentStaff rud={rud} playingT={playingT} svgId={svgId} />
+    </div>
+  );
+});
+
+const RudimentMainCard = memo(function RudimentMainCard({
+  info, onInfo, onBack, rud, playingT, lang, demo, onMainSelect,
+  playing, goalSec, leftSec, loopN, goalLoops,
+  land, stage, printOpen, goalId, goalLabel, hear, hearLabel, onGoal, onHear, onRandom,
+}) {
+  return (
+    <div className={info ? "staff-card rud-card-info" : "staff-card"}>
+      <button type="button" className="rud-info" onClick={onInfo} aria-pressed={info}>{info ? t("Zurück") : t("Info")}</button>
+      <RudimentTitle
+        kicker={t("Rudiment wählen")}
+        name={rud.label}
+        value={rud.id}
+        onChange={onMainSelect}
+        aria={t("Rudiment wählen")}
+        demo={demo}
+        lang={lang}
+      />
+      {info ? (
+        <RudimentBack rud={rud} onBack={onBack} lang={lang} />
+      ) : (
+        <>
+          <RudimentStaffBox rud={rud} playingT={playingT} svgId="rud-live" />
+          <RudimentLoop playing={playing} goalSec={goalSec} leftSec={leftSec} loopN={loopN} goalLoops={goalLoops} />
+          {land && !stage ? (
+            <RudimentPicks
+              landClass
+              playing={playing}
+              goalId={goalId}
+              goalLabel={goalLabel}
+              hear={hear}
+              hearLabel={hearLabel}
+              onGoal={onGoal}
+              onHear={onHear}
+              showRandom={!printOpen}
+              onRandom={onRandom}
+              lang={lang}
+            />
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+});
+
+const RudimentPairCard = memo(function RudimentPairCard({
+  playing, alt, playPart, playingT, pairRud, pairPin, rudId, demo, lang,
+  onPairSelect, onAlt, onSwap,
+}) {
+  return (
+    <div className={playing && alt && playPart === 1 ? "staff-card rud-card2 on" : "staff-card rud-card2"}>
+      <RudimentTitle
+        extraClass={playing ? "rud-title rud-title2 off" : "rud-title rud-title2"}
+        kicker={pairPin ? t("Zweites Rudiment") : t("Als Nächstes")}
+        name={pairRud.label}
+        value={pairRud.id}
+        disabled={playing}
+        onChange={onPairSelect}
+        aria={t("Zweites Rudiment wählen")}
+        demo={demo}
+        lang={lang}
+        excludeId={rudId}
+      />
+      <RudimentStaffBox rud={pairRud} playingT={playingT} svgId="rud-pair" extraClass="rud-staff-box rud-pair-staff" />
+      <div className="rud-pair-foot">
+        <button type="button" className={alt ? "rud-pair-btn on" : "rud-pair-btn"} aria-pressed={alt} disabled={playing} onClick={onAlt}>{t("Im Wechsel")}</button>
+        <button type="button" className="rud-pair-btn" disabled={playing} onClick={onSwap} aria-label={t("Nach oben holen")}>⇅ {t("Tauschen")}</button>
+      </div>
+    </div>
+  );
+});
+
+const RudimentSteps = memo(function RudimentSteps({ playing, stepPrev, stepNext, onPick, lang }) {
+  return (
+    <div className="rud-step">
+      <button type="button" disabled={playing || !stepPrev} onClick={() => stepPrev && onPick(stepPrev.id)} aria-label={t("Vorheriges Rudiment")}>‹ {t("Vorheriges Rudiment")}</button>
+      <button type="button" disabled={playing || !stepNext} onClick={() => stepNext && onPick(stepNext.id)} aria-label={t("Nächstes Rudiment")}>{t("Nächstes Rudiment")} ›</button>
+    </div>
+  );
+});
+
+const RudimentCheer = memo(function RudimentCheer({ cheer, bpm, onClose, lang }) {
+  return (
+    <div className="rud-cheer" role="status" aria-live="polite" onClick={onClose}>
+      <div className="rud-cheer-kick">{t("Geschafft!")}</div>
+      <div className="rud-cheer-goal">{`${t(cheer.goal)} · ${bpm} BPM`}</div>
+      <div className="rud-cheer-text">{cheer.text}</div>
+      <div className="rud-cheer-hint">{t("Antippen zum Schließen")}</div>
+    </div>
+  );
+});
+
+const RudimentClip = memo(function RudimentClip({ land, stage, lang }) {
+  return (
+    <div className="sf-dial-below">
+      {land && !stage ? (
+        <div className="sf-dial-clip">
+          <PracticeClip inline title={t("Rudiments")} view="rudiments" />
         </div>
+      ) : (
+        <div className="sf-dial-clip" />
+      )}
+      <div className="sf-dial-slot" />
+    </div>
+  );
+});
+
+const RudimentMetro = memo(function RudimentMetro({
+  stage, land, bpm, setBpm, beat, playing, onToggle, size, lang,
+  goalId, goalLabel, hear, hearLabel, onGoal, onHear, onRandom,
+}) {
+  return (
+    <div className="metro-shell rud-metro sf-dial-col">
+      <div
+        className="dock metro-face"
+        style={{
+          borderRadius: "16px 16px 0 0",
+          background: "transparent",
+          border: "none",
+          boxShadow: "none",
+        }}
+      >
+        {stage || land ? null : (
+          <RudimentPicks
+            landClass={false}
+            playing={playing}
+            goalId={goalId}
+            goalLabel={goalLabel}
+            hear={hear}
+            hearLabel={hearLabel}
+            onGoal={onGoal}
+            onHear={onHear}
+            showRandom={false}
+            onRandom={onRandom}
+            lang={lang}
+          />
+        )}
+        <div className="dial-row">
+          <Nudge by={-10} bpm={bpm} set={setBpm} min={30} max={260} />
+          <Nudge by={-5} bpm={bpm} set={setBpm} min={30} max={260} />
+          <MetronomeDial bpm={bpm} setBpm={setBpm} beat={beat} active={playing} onToggle={onToggle} size={size} now subLabel={playing ? "Stop" : "Start"} wheel />
+          <Nudge by={5} bpm={bpm} set={setBpm} min={30} max={260} />
+          <Nudge by={10} bpm={bpm} set={setBpm} min={30} max={260} />
+        </div>
+        <RudimentClip land={land} stage={stage} lang={lang} />
+      </div>
+    </div>
+  );
+});
+
+
+export default function RudimentTrainer({ printOpen = false, onPrintClose, stage = false, preset = null }) {
+  // Aus der „Heute“-Karte: Rudiment und Tempo vorgeben, Klang/Ziel bleiben wie zuletzt.
+  const init = useRef((() => {
+    const s = readRudimentSession();
+    const want = preset && RUDIMENTS.some((r) => r.id === preset.rud) ? preset.rud : s.sel;
+    return {
+      ...s,
+      sel: rudimentOpen(want) ? want : FREE_RUDIMENT,
+      bpm: preset?.bpm ? clamp(preset.bpm, 30, 260) : s.bpm,
+    };
+  })()).current;
+  const [sel, setSel] = useState(init.sel);
+  const [bpm, setBpm] = useState(init.bpm);
+  const [hear, setHear] = useState(init.hear);
+  const [goalId, setGoalId] = useState(init.goalId);
+  const [playing, setPlaying] = useState(false);
+  const [playT, setPlayT] = useState(-1);
+  const [beat, setBeat] = useState(false);
+  const [loopN, setLoopN] = useState(0);
+  const [leftSec, setLeftSec] = useState(0);
+  const [cheer, setCheer] = useState(null); // { i, text, goal } - Motivation am Ende des Ziels
+  const [info, setInfo] = useState(false);
+  // Mac / iPad quer: zweites Rudiment darunter (Standard: das nächste in der Liste, frei wählbar).
+  const pairOn = useExplorer() && !stage;
+  const mac = useMac();
+  const [pairPin, setPairPin] = useState(null);
+  const [alt, setAlt] = useState(false);
+  const [playPart, setPlayPart] = useState(0);
+  const altRef = useRef(alt); altRef.current = alt;
+  const lastCheer = useRef(-1);
+  const stopRef = useRef(null);
+  const bpmRef = useRef(bpm); bpmRef.current = bpm;
+  const hearRef = useRef(hear); hearRef.current = hear;
+  const rud = RUDIMENTS.find((r) => r.id === sel) || RUDIMENTS[0];
+  usePracticeTrack({ ex: "rudiments", item: rud.id, label: String(rud.label || "").replace(/^\d+\.\s*/, ""), playing, bpm });
+  const goal = GOALS.find((g) => g.id === goalId) || GOALS[0];
+  const compact = useShortScreen() && !stage;
+  const lowLand = useLowLandscape();
+  const land = useWideLayout();
+  const dialSize = useDialSize();
+
+  useEffect(() => {
+    saveSession("rudiments", { sel, bpm, hear, goalId });
+  }, [sel, bpm, hear, goalId]);
+  useEffect(() => () => stopRef.current?.(), []);
+  useEffect(() => {
+    if (printOpen && !rudimentOpen(sel)) {
+      askUnlock();
+      onPrintClose?.();
+    }
+  }, [printOpen, sel]);
+  // Motivation blendet sich nach ein paar Sekunden selbst aus (Antippen schließt sofort)
+  useEffect(() => {
+    if (!cheer) return undefined;
+    const id = window.setTimeout(() => setCheer(null), CHEER_MS);
+    return () => window.clearTimeout(id);
+  }, [cheer]);
+
+  function stop() {
+    stopRef.current?.();
+    stopRef.current = null;
+    setPlaying(false);
+    setPlayT(-1);
+    setBeat(false);
+    setLoopN(0);
+    setLeftSec(0);
+    setPlayPart(0);
+  }
+
+  const stopRefFn = useRef(stop);
+  stopRefFn.current = stop;
+  const startLoopRef = useRef(null);
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  const onToggle = useCallback(() => {
+    if (playingRef.current) stopRefFn.current();
+    else startLoopRef.current();
+  }, []);
+  const setInfoToggle = useCallback(() => setInfo((v) => !v), []);
+  const closeInfo = useCallback(() => setInfo(false), []);
+  const closeCheer = useCallback(() => setCheer(null), []);
+  const toggleAlt = useCallback(() => setAlt((v) => !v), []);
+
+  const demo = !isUnlocked();
+  const scrubItems = useMemo(() => (demo ? RUDIMENTS.filter((r) => FREE_RUDIMENTS.includes(r.id)) : RUDIMENTS), [demo]);
+  const pairRud = (() => {
+    if (!pairOn) return null;
+    if (pairPin && pairPin !== rud.id && rudimentOpen(pairPin)) return RUDIMENTS.find((r) => r.id === pairPin) || null;
+    const pool = scrubItems.length ? scrubItems : RUDIMENTS;
+    if (pool.length < 2) return null;
+    const at = pool.findIndex((r) => r.id === rud.id);
+    return pool[(at + 1) % pool.length];
+  })();
+  const pairRef = useRef(pairRud); pairRef.current = pairRud;
+
+  function pickPair(id) {
+    if (!rudimentOpen(id)) { askUnlock(); return; }
+    setPairPin(id);
+  }
+
+  // Tauschen: das untere Rudiment wird zum Übe-Rudiment oben, das bisherige rutscht nach unten.
+  function swapPair() {
+    if (!pairRud) return;
+    const was = rud.id;
+    pickRud(pairRud.id);
+    setPairPin(was);
+  }
+
+  const stepAt = Math.max(0, scrubItems.findIndex((r) => r.id === rud.id));
+  const stepPrev = stepAt > 0 ? scrubItems[stepAt - 1] : null;
+  const stepNext = stepAt >= 0 && stepAt < scrubItems.length - 1 ? scrubItems[stepAt + 1] : null;
+
+  function randomRud() {
+    const pool = demo ? scrubItems : RUDIMENTS;
+    if (pool.length < 2) return;
+    let next = rud.id;
+    while (next === rud.id) next = pool[Math.floor(Math.random() * pool.length)].id;
+    pickRud(next);
+  }
+
+  function pickRud(id) {
+    if (!rudimentOpen(id)) { askUnlock(); return; }
+    if (id !== sel) stop();
+    setSel(id);
+    setCheer(null);
+    setInfo(false);
+  }
+
+  function pulse(when, ctx, stillOn) {
+    window.setTimeout(() => {
+      if (stillOn && !stillOn()) return;
+      setBeat(true);
+      window.setTimeout(() => setBeat(false), 80);
+    }, beatDelayMs(ctx, when));
+  }
+
+  function startLoop() {
+    stop();
+    setCheer(null);
+    const ctx = unlockAudio();
+    // „Im Wechsel“: oben und unten abwechselnd, je ein Durchgang.
+    const second = pairOn && altRef.current ? pairRef.current : null;
+    const parts = second && second.id !== rud.id ? [rud, second] : [rud];
+    let part = 0;
+    let notes = [];
+    let steps = 1;
+    let meter = meterPulse(rud.time);
+    const usePart = (i) => {
+      const r = parts[i];
+      notes = (r.notes || []).filter((nt) => !nt.rest);
+      steps = rudimentDuration(r);
+      meter = meterPulse(r.time);
+    };
+    usePart(0);
+    setPlayPart(0);
+    const targetLoops = goal.loops || 0;
+    const endAt = goal.sec ? ctx.currentTime + goal.sec : Infinity;
+    let cancelled = false;
+    let timer = 0;
+    let loopsDone = 1;
+    const stepSec = () => 60 / Math.max(30, bpmRef.current) / 4;
+    const events = () => {
+      if (hearRef.current === "click") {
+        const ev = [];
+        for (let s = 0; s < steps; s += meter.pulse) ev.push({ t: s, kind: "click", down: s % meter.bar < 0.01 });
+        return ev;
+      }
+      const kind = hearRef.current === "hands" ? "stick" : "snare";
+      return notes.map((nt) => ({ t: nt.t, kind, nt }));
+    };
+    let listEv = events();
+    if (!listEv.length) listEv = [{ t: 0, kind: "click", down: true }];
+    let evIndex = 0;
+    let cycleStart = ctx.currentTime + 0.02;
+    setLoopN(1);
+    if (goal.sec) setLeftSec(goal.sec);
+
+    const finishOk = () => {
+      if (cancelled) return;
+      cancelled = true;
+      window.clearTimeout(timer);
+      stopRef.current = null;
+      setPlaying(false);
+      setPlayT(-1);
+      setBeat(false);
+      setLeftSec(0);
+      const c = pickCheer(getLang(), lastCheer.current);
+      lastCheer.current = c.i;
+      setCheer({ ...c, goal: goal.label });
+    };
+
+    const schedule = () => {
+      if (cancelled) return;
+      const now = ctx.currentTime;
+      if (goal.sec && now >= endAt) {
+        finishOk();
+        return;
+      }
+      const horizon = now + 0.16;
+      while (!cancelled) {
+        const ev = listEv[evIndex];
+        const when = cycleStart + ev.t * stepSec();
+        if (when >= horizon) break;
+        if (goal.sec && when >= endAt) {
+          finishOk();
+          return;
+        }
+        if (when >= now - 0.02) {
+          if (ev.kind === "click") playClick(ctx, when, ev.down);
+          else playOrnament(ctx, ev.nt, when, ev.kind === "stick" ? "stick" : "snare", stepSec());
+          const delay = beatDelayMs(ctx, when);
+          window.setTimeout(() => { if (!cancelled) setPlayT(ev.t); }, delay);
+          if (ev.kind === "click" || Math.abs((ev.t || 0) % meter.pulse) < 0.08) pulse(when, ctx, () => !cancelled);
+        }
+        evIndex += 1;
+        if (evIndex >= listEv.length) {
+          evIndex = 0;
+          cycleStart += steps * stepSec();
+          if (parts.length > 1) {
+            part = (part + 1) % parts.length;
+            usePart(part);
+            const shown = part;
+            window.setTimeout(() => { if (!cancelled) setPlayPart(shown); }, beatDelayMs(ctx, cycleStart));
+          }
+          listEv = events();
+          if (!listEv.length) listEv = [{ t: 0, kind: "click", down: true }];
+          loopsDone += 1;
+          setLoopN(loopsDone);
+          if (targetLoops && loopsDone > targetLoops) {
+            finishOk();
+            return;
+          }
+        }
+      }
+      if (goal.sec) setLeftSec(Math.max(0, endAt - ctx.currentTime));
+      timer = window.setTimeout(schedule, 25);
+    };
+    setPlaying(true);
+    schedule();
+    stopRef.current = () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }
+  startLoopRef.current = startLoop;
+
+  const lang = getLang();
+  const hearLabel = (HEARS.find((h) => h.id === hear) || HEARS[0]).label;
+  const rudIdRef = useRef(rud.id);
+  rudIdRef.current = rud.id;
+  const pairIdRef = useRef(pairRud && pairRud.id);
+  pairIdRef.current = pairRud && pairRud.id;
+  const pickRudRef = useRef(pickRud);
+  pickRudRef.current = pickRud;
+  const pickPairRef = useRef(pickPair);
+  pickPairRef.current = pickPair;
+  const swapPairRef = useRef(swapPair);
+  swapPairRef.current = swapPair;
+  const randomRudRef = useRef(randomRud);
+  randomRudRef.current = randomRud;
+  const onGoal = useCallback((e) => setGoalId(e.target.value), []);
+  const onHear = useCallback((e) => setHear(e.target.value), []);
+  const onPickRud = useCallback((id) => pickRudRef.current(id), []);
+  const onSwap = useCallback(() => swapPairRef.current(), []);
+  const onRandom = useCallback(() => randomRudRef.current(), []);
+  const onMainSelect = useCallback((e) => {
+    const id = Number(e.target.value);
+    if (!rudimentOpen(id)) { e.target.value = String(rudIdRef.current); askUnlock(); return; }
+    pickRudRef.current(id);
+  }, []);
+  const onPairSelect = useCallback((e) => {
+    const id = Number(e.target.value);
+    if (!rudimentOpen(id)) { e.target.value = String(pairIdRef.current); askUnlock(); return; }
+    pickPairRef.current(id);
+  }, []);
+  const scrubNavItems = useMemo(
+    () => scrubItems.map((r) => ({ id: r.id, label: r.label, preview: r.label })),
+    [scrubItems],
+  );
+  const scrubIndex = Math.max(0, scrubItems.findIndex((r) => r.id === rud.id));
+  const renderRudPreview = useCallback((row) => (
+    <div className="rud-scrub-pv">
+      <RudimentStaff rud={RUDIMENTS.find((r) => r.id === row.id)} />
+    </div>
+  ), []);
+  const dialPx = land ? dialSize : (lowLand || compact ? 88 : stage ? 152 : 124);
+  const liveT = playPart === 0 ? playT : -1;
+  const pairT = playPart === 1 ? playT : -1;
+
+  return (
+    <div className={(compact ? "rud-wrap rud-tool rud-short sf-land" : "rud-wrap rud-tool sf-land") + (pairRud ? " rud-pair-on" : "")}>
+      <RudimentStyles />
+      <RudimentMainCard
+        info={info}
+        onInfo={setInfoToggle}
+        onBack={closeInfo}
+        rud={rud}
+        playingT={liveT}
+        lang={lang}
+        demo={demo}
+        onMainSelect={onMainSelect}
+        playing={playing}
+        goalSec={goal.sec}
+        leftSec={leftSec}
+        loopN={loopN}
+        goalLoops={goal.loops}
+        land={land}
+        stage={stage}
+        printOpen={printOpen}
+        goalId={goalId}
+        goalLabel={goal.label}
+        hear={hear}
+        hearLabel={hearLabel}
+        onGoal={onGoal}
+        onHear={onHear}
+        onRandom={onRandom}
+      />
+      {pairRud ? (
+        <RudimentPairCard
+          playing={playing}
+          alt={alt}
+          playPart={playPart}
+          playingT={pairT}
+          pairRud={pairRud}
+          pairPin={pairPin}
+          rudId={rud.id}
+          demo={demo}
+          lang={lang}
+          onPairSelect={onPairSelect}
+          onAlt={toggleAlt}
+          onSwap={onSwap}
+        />
       ) : null}
       {mac ? (
-        <div className="rud-step">
-          <button type="button" disabled={playing || !stepPrev} onClick={() => stepPrev && pickRud(stepPrev.id)} aria-label={t("Vorheriges Rudiment")}>‹ {t("Vorheriges Rudiment")}</button>
-          <button type="button" disabled={playing || !stepNext} onClick={() => stepNext && pickRud(stepNext.id)} aria-label={t("Nächstes Rudiment")}>{t("Nächstes Rudiment")} ›</button>
-        </div>
+        <RudimentSteps playing={playing} stepPrev={stepPrev} stepNext={stepNext} onPick={onPickRud} lang={lang} />
       ) : null}
       {printOpen || land ? null : (
-        <button type="button" className="rud-random" onClick={randomRud}>{t("Zufall")}</button>
+        <button type="button" className="rud-random" onClick={onRandom}>{t("Zufall")}</button>
       )}
       {cheer ? (
-        <div className="rud-cheer" role="status" aria-live="polite" onClick={() => setCheer(null)}>
-          <div className="rud-cheer-kick">{t("Geschafft!")}</div>
-          <div className="rud-cheer-goal">{`${t(cheer.goal)} · ${bpm} BPM`}</div>
-          <div className="rud-cheer-text">{cheer.text}</div>
-          <div className="rud-cheer-hint">{t("Antippen zum Schließen")}</div>
-        </div>
+        <RudimentCheer cheer={cheer} bpm={bpm} onClose={closeCheer} lang={lang} />
       ) : null}
-      <div className="metro-shell rud-metro sf-dial-col">
-        <div
-          className="dock metro-face"
-          style={{
-            borderRadius: "16px 16px 0 0",
-            background: "transparent",
-            border: "none",
-            boxShadow: "none",
-          }}
-        >
-          {stage || land ? null : (
-            <div className="rud-hear rud-picks">
-              <label className={playing ? "rud-pick off" : "rud-pick"}>
-                <span className="rud-pick-kick">{t("Ziel", null, "rud")}</span>
-                <span className="rud-pick-val">{t(goal.label)}</span>
-                <span className="rud-pick-caret" aria-hidden="true">▾</span>
-                <select value={goalId} disabled={playing} onChange={(e) => setGoalId(e.target.value)} aria-label={t("Ziel", null, "rud")}>
-                  {GOALS.map((g) => <option key={g.id} value={g.id}>{t(g.label)}</option>)}
-                </select>
-              </label>
-              <label className="rud-pick">
-                <span className="rud-pick-kick">{t("Klang")}</span>
-                <span className="rud-pick-val">{t((HEARS.find((h) => h.id === hear) || HEARS[0]).label)}</span>
-                <span className="rud-pick-caret" aria-hidden="true">▾</span>
-                <select value={hear} onChange={(e) => setHear(e.target.value)} aria-label={t("Klang")}>
-                  {HEARS.map((h) => <option key={h.id} value={h.id}>{h.id === "hands" ? `${t(h.label)} (${t("rechts Floortom, links 14er Snare")})` : t(h.label)}</option>)}
-                </select>
-              </label>
-            </div>
-          )}
-          <div className="dial-row">
-            <Nudge by={-10} bpm={bpm} set={setBpm} min={30} max={260} />
-            <Nudge by={-5} bpm={bpm} set={setBpm} min={30} max={260} />
-            <MetronomeDial bpm={bpm} setBpm={setBpm} beat={beat} active={playing} onToggle={() => (playing ? stop() : startLoop())} size={land ? dialSize : (lowLand || compact ? 88 : stage ? 152 : 124)} now subLabel={playing ? "Stop" : "Start"} wheel />
-            <Nudge by={5} bpm={bpm} set={setBpm} min={30} max={260} />
-            <Nudge by={10} bpm={bpm} set={setBpm} min={30} max={260} />
-          </div>
-          <div className="sf-dial-below">
-            {land && !stage ? (
-              <div className="sf-dial-clip">
-                <PracticeClip inline title={t("Rudiments")} view="rudiments" />
-              </div>
-            ) : (
-              <div className="sf-dial-clip" />
-            )}
-            <div className="sf-dial-slot" />
-          </div>
-        </div>
-      </div>
+      <RudimentMetro
+        stage={stage}
+        land={land}
+        bpm={bpm}
+        setBpm={setBpm}
+        beat={beat}
+        playing={playing}
+        onToggle={onToggle}
+        size={dialPx}
+        lang={lang}
+        goalId={goalId}
+        goalLabel={goal.label}
+        hear={hear}
+        hearLabel={hearLabel}
+        onGoal={onGoal}
+        onHear={onHear}
+        onRandom={onRandom}
+      />
       {mac ? null : (
       <NavScrub
-        items={scrubItems.map((r) => ({ id: r.id, label: r.label, preview: r.label }))}
-        index={Math.max(0, scrubItems.findIndex((r) => r.id === rud.id))}
+        items={scrubNavItems}
+        index={scrubIndex}
         disabled={playing}
-        onPick={pickRud}
-        renderPreview={(row) => (
-          <div className="rud-scrub-pv">
-            <RudimentStaff rud={RUDIMENTS.find((r) => r.id === row.id)} />
-          </div>
-        )}
+        onPick={onPickRud}
+        renderPreview={renderRudPreview}
       />
       )}
       {printOpen && rudimentOpen(sel) ? <FullScreen><PrintDialog sel={sel} onClose={onPrintClose} /></FullScreen> : null}
@@ -703,8 +889,8 @@ export default function RudimentTrainer({ printOpen = false, onPrintClose, stage
   );
 }
 
-function RudimentBack({ rud, onBack }) {
-  const info = rudimentInfo(rud.id, getLang());
+const RudimentBack = memo(function RudimentBack({ rud, onBack, lang }) {
+  const info = rudimentInfo(rud.id, lang);
   const foot = <div className="rud-back-foot"><button type="button" onClick={onBack}>{t("Zurück")}</button></div>;
   if (!info) return <div className="rud-back"><p>{t("Zu diesem Rudiment liegt noch keine Info.")}</p>{foot}</div>;
   return (
@@ -720,4 +906,4 @@ function RudimentBack({ rud, onBack }) {
       {foot}
     </div>
   );
-}
+});
