@@ -2,24 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { MetronomeDial } from "./metronome.jsx";
 import { playClick, unlockAudio } from "./audio.js";
 import { beatDelayMs } from "./audioOffset.js";
-import { loadSession, saveSession } from "./session.js";
+import { saveSession } from "./session.js";
 import { getLang, t } from "./i18n.js";
 import { pickCheer } from "./cheers.js";
 import { useJournalCtx } from "./journalStore.js";
 import { recordFinished } from "./PracticeDiary.jsx";
-import { BEGINNER_KEY, STEPS, doneSet, markDone, nextIndex, planSeconds, stepIndex, stepMeta, tempoPlan, waveDir, waveLevels } from "./beginner.js";
+import { loadBeginnerDone, markFirstLessonDone } from "./beginnerDone.js";
+import { BEGINNER_KEY, STEPS, markDone, nextIndex, planSeconds, stepIndex, stepMeta, tempoPlan, waveDir, waveLevels } from "./beginner.js";
+
+export { loadBeginnerDone, markFirstLessonDone };
 
 const DIM = "#8a969c";
 const KICK = { color: "#5cc8b8", fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", fontSize: 13, margin: "8px 0 10px" };
-
-export function markFirstLessonDone() {
-  saveSession("firstLesson", { done: true });
-}
-
-// Fortschritt im Einstieg (Schritte 1-5), inkl. alter Speicherung der Ersten Übung.
-export function loadBeginnerDone() {
-  return doneSet(loadSession(BEGINNER_KEY, {}), !!loadSession("firstLesson", {}).done);
-}
 
 function saveStepDone(id) {
   if (id === STEPS[0].id) markFirstLessonDone();
