@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { t } from "./i18n.js";
+import { getLang, t } from "./i18n.js";
 import { clipAudioMix, unlockAudio } from "./audio.js";
 import { CLIP_CARD_STYLE, drawClipFrame, prepareClipAssets, renderBackdrop, renderCard } from "./clipFrame.js";
 
@@ -51,13 +51,14 @@ function svgImage(xml) {
 export const CLIP_ENABLED = true;
 
 export function PracticeClip(props) {
-  return CLIP_ENABLED ? <PracticeClipInner {...props} /> : null;
+  // lang: nur damit der Knopf bei Sprachwechsel neu zeichnet (PracticeClipInner rendert sonst nur bei neuen Props).
+  return CLIP_ENABLED ? <PracticeClipInner {...props} lang={getLang()} /> : null;
 }
 
 // inline: Knopf im Layout statt schwebend (Eigene Grooves: rechts unter dem Notenbild,
 // damit die Spurnamen frei bleiben). Das Kamera-Dock haengt dann direkt am <body>,
 // damit es nicht in der Stapel-Ebene des Elternelements gefangen ist.
-function PracticeClipInner({ title, view, inline = false }) {
+const PracticeClipInner = memo(function PracticeClipInner({ title, view, inline = false }) {
   const [open, setOpen] = useState(false);
   const [rec, setRec] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -321,4 +322,4 @@ function PracticeClipInner({ title, view, inline = false }) {
       `}</style>
     </>
   );
-}
+});
