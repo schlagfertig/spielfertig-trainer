@@ -1,5 +1,5 @@
 // Journal: Tagebuch, Hausaufgaben und Karteikasten unter einer Kachel, unten „Journal mitnehmen“ (Export/Import).
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { getLang, t } from "./i18n.js";
 import { loadSession, saveSession } from "./session.js";
 import { RUDIMENTS } from "./rudiments.js";
@@ -124,7 +124,13 @@ function ItemNote({ text, onSave }) {
 }
 
 // Glas-Knöpfe in der Kopfzeile einer Übung: „Zu Hausaufgaben“ (und bei Rudiments „In den Karteikasten“).
-export function JournalBar({ view }) {
+// Rendert nur neu, wenn sich view, Sprache oder Freischaltung ändern oder das Journal meldet (useJournal) –
+// nicht mehr bei jedem Ton der Übung darunter.
+export function JournalBar({ view, unlocked }) {
+  return <JournalBarInner view={view} unlocked={unlocked} lang={getLang()} />;
+}
+
+const JournalBarInner = memo(function JournalBarInner({ view }) {
   useJournal();
   if (!journalOn()) return null;
   const ctx = getCtx();
@@ -156,7 +162,7 @@ export function JournalBar({ view }) {
       ) : null}
     </div>
   );
-}
+});
 
 function targetLocked(x) {
   if (isUnlocked()) return false;

@@ -587,7 +587,7 @@ export default function App() {
           </div>
         </div>
         <div className="top-title">{t(printOpen && v === "rudiments" ? "Drucken" : meta.title)}</div>
-        {journal && !printOpen && v !== "stick" ? <JournalBar view={v} /> : null}
+        {journal && !printOpen && v !== "stick" ? <JournalBar view={v} unlocked={unlocked} /> : null}
       </header>
       <main className="main">
         {v === "first" ? <FirstLesson key={preset?.step || "next"} onHome={goHome} onOpen={open} preset={preset} />
