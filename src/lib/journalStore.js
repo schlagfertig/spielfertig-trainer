@@ -54,7 +54,13 @@ export function useJournalCtx(ctx) {
   const labs = useRef(journalOn()).current;
   const id = useRef(0);
   if (labs && !id.current) id.current = ++ids;
-  useEffect(() => { if (!labs) return; if (ctx) publishCtx(id.current, ctx); else clearCtx(id.current); });
+  // Nur melden, wenn sich Übung, Name oder Tempo ändern (nicht nach jedem Render, also nicht bei jedem Ton).
+  // Der Click-Trainer bleibt wie bisher: sein Schlüssel hängt am gespeicherten Click-Modus, der in keinem dieser Werte steckt.
+  const everyRender = ctx?.ex === "click";
+  const renders = useRef(0);
+  if (everyRender) renders.current += 1;
+  useEffect(() => { if (!labs) return; if (ctx) publishCtx(id.current, ctx); else clearCtx(id.current); },
+    [labs, ctx?.ex, ctx?.item, ctx?.label, ctx?.bpm, everyRender ? renders.current : 0]);
   useEffect(() => () => { if (labs) clearCtx(id.current); }, [labs]);
   return labs;
 }
