@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect, useLayoutEffect, useId } from "react";
+import { useRef, useState, useEffect, useLayoutEffect, useId, memo } from "react";
 import { createPortal } from "react-dom";
 import { t } from "./i18n.js";
 import { holdWake } from "./wake.js";
@@ -6,7 +6,6 @@ import { toOverlayCoords, overlayViewBox } from "./leverOverlay.js";
 
 const TEAL = "#5cc8b8";
 const INK = "#161a1d";
-const TEAL_GLOW = "rgba(92,200,184,0.45)";
 const MINUS = "-";
 const MOVE_PX = 8;
 const HOLD_MS = 480;
@@ -371,6 +370,34 @@ export function Nudge({ by, bpm, set, min = 30, max = 260 }) {
   );
 }
 
+
+/* Ruhende Ziffern/Beschriftung; die Beat-Ebene nutzt dasselbe Markup in Teal auf Weiß. */
+const DialFace = memo(function DialFace({ bpm, bpmSize, large, labelSize, color, subLabel, now, on }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", lineHeight: 1, pointerEvents: "none" }}>
+      <div style={{
+        color,
+        fontSize: bpmSize,
+        fontFamily: "'Space Mono', ui-monospace, monospace",
+        fontWeight: 700,
+        letterSpacing: "-0.04em",
+        lineHeight: 1,
+      }}>{bpm}</div>
+      {large && (
+        <div style={{
+          color,
+          fontSize: labelSize,
+          fontWeight: 800,
+          letterSpacing: "0.16em",
+          textTransform: "uppercase",
+          marginTop: 4,
+          opacity: 0.85,
+        }}>{subLabel != null ? subLabel : (now && on ? "Now" : "BPM")}</div>
+      )}
+    </div>
+  );
+});
+
 export function MetronomeDial({
   bpm,
   setBpm,
@@ -391,9 +418,9 @@ export function MetronomeDial({
     if (!on) return undefined;
     return holdWake();
   }, [on]);
-  const fill = beat ? "#fff" : on ? TEAL : INK;
-  const ring = beat ? "#fff" : TEAL;
-  const num = beat ? TEAL : on ? INK : TEAL;
+  const fill = on ? TEAL : INK;
+  const ring = TEAL;
+  const num = on ? INK : TEAL;
   const labelCol = num;
   const bpmSize = Math.max(12, Math.round(size * (large ? 0.36 : 0.34)));
   const labelSize = Math.max(8, Math.round(size * 0.11));
@@ -600,69 +627,50 @@ export function MetronomeDial({
       >
         {cw ? <Clickwheel size={size} bpm={bpm} open={wheelOpen} thumb={thumb} k={wheelK} /> : null}
         {setBpm && !cw && !lever.mounted ? <WheelHints /> : null}
-        <button
-          type="button"
-          onClick={cw ? (e) => { if (e.detail === 0) onToggle?.(); } : setBpm ? undefined : () => onToggle?.()}
-          onKeyDown={cw ? (e) => {
-            const k = e.key;
-            const dir = k === "ArrowRight" || k === "ArrowUp" ? 1 : k === "ArrowLeft" || k === "ArrowDown" ? -1 : 0;
-            if (!dir) return;
-            e.preventDefault();
-            setBpm(clamp((Number(bpm) || min) + dir, min, max));
-            openWheel();
-            shrinkWheelSoon(1200);
-          } : undefined}
-          {...(cw ? {} : { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp })}
-          title={t("Tipp = Start/Stop. Zum Einstellen am Ring drehen.")}
-          aria-label={t(active ? "Metronom stoppen. Halten und drehen ändert das Tempo." : "Metronom starten. Halten und drehen ändert das Tempo.")}
-          style={{
-            position: "absolute",
-            left: layoutPad,
-            top: layoutPad,
-            background: fill,
-            border: (large ? 3.5 : 2.5) + "px solid " + ring,
-            borderRadius: "50%",
-            width: size,
-            height: size,
-            cursor: setBpm ? "grab" : "pointer",
-            touchAction: "none",
-            userSelect: "none",
-            padding: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            boxShadow: beat
-              ? "0 0 24px 7px " + TEAL
-              : on
-                ? "0 0 16px 3px " + TEAL_GLOW
-                : "none",
-            transform: beat ? "scale(1.07)" : "scale(1)",
-            transition: "transform .05s linear, background .05s linear, box-shadow .05s linear, border-color .05s linear, color .05s linear",
-            zIndex: 1,
-          }}
+        <div
+          className={"metro-dial-pulse" + (on ? " is-on" : "") + (beat ? " is-beat" : "")}
+          style={{ left: layoutPad, top: layoutPad, width: size, height: size, "--metro-bw": (large ? 3.5 : 2.5) + "px" }}
         >
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", lineHeight: 1, pointerEvents: "none" }}>
-            <div style={{
-              color: num,
-              fontSize: bpmSize,
-              fontFamily: "'Space Mono', ui-monospace, monospace",
-              fontWeight: 700,
-              letterSpacing: "-0.04em",
-              lineHeight: 1,
-            }}>{bpm}</div>
-            {large && (
-              <div style={{
-                color: labelCol,
-                fontSize: labelSize,
-                fontWeight: 800,
-                letterSpacing: "0.16em",
-                textTransform: "uppercase",
-                marginTop: 4,
-                opacity: 0.85,
-              }}>{subLabel != null ? subLabel : (now && on ? "Now" : "BPM")}</div>
-            )}
+          <button
+            type="button"
+            onClick={cw ? (e) => { if (e.detail === 0) onToggle?.(); } : setBpm ? undefined : () => onToggle?.()}
+            onKeyDown={cw ? (e) => {
+              const k = e.key;
+              const dir = k === "ArrowRight" || k === "ArrowUp" ? 1 : k === "ArrowLeft" || k === "ArrowDown" ? -1 : 0;
+              if (!dir) return;
+              e.preventDefault();
+              setBpm(clamp((Number(bpm) || min) + dir, min, max));
+              openWheel();
+              shrinkWheelSoon(1200);
+            } : undefined}
+            {...(cw ? {} : { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp })}
+            title={t("Tipp = Start/Stop. Zum Einstellen am Ring drehen.")}
+            aria-label={t(active ? "Metronom stoppen. Halten und drehen ändert das Tempo." : "Metronom starten. Halten und drehen ändert das Tempo.")}
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: fill,
+              border: (large ? 3.5 : 2.5) + "px solid " + ring,
+              borderRadius: "50%",
+              width: "100%",
+              height: "100%",
+              cursor: setBpm ? "grab" : "pointer",
+              touchAction: "none",
+              userSelect: "none",
+              padding: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              boxShadow: "none",
+            }}
+          >
+            <DialFace bpm={bpm} bpmSize={bpmSize} large={large} labelSize={labelSize} color={labelCol} subLabel={subLabel} now={now} on={on} />
+          </button>
+          <div className="metro-dial-on-glow" aria-hidden="true" />
+          <div className="metro-dial-beat" aria-hidden="true">
+            <DialFace bpm={bpm} bpmSize={bpmSize} large={large} labelSize={labelSize} color={TEAL} subLabel={subLabel} now={now} on={on} />
           </div>
-        </button>
+        </div>
       </div>
       {setBpm && !cw && lever.mounted ? (
         <DragArrows cx={lever.cx} cy={lever.cy} size={size} visible={lever.visible} />
