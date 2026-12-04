@@ -313,3 +313,49 @@
   }
   .page.tool.view-rudiments:has(.sf-land) .staff-card { margin-top: 46px; }
 }
+
+
+/* Takt-Leuchten am Metronom-Rad: vorgerenderte Ebenen, nur opacity/transform (Paket D). */
+.metro-dial-pulse {
+  position: absolute;
+  z-index: 1;
+  transform: scale(1);
+  transition: transform 0.05s linear;
+}
+.metro-dial-pulse.is-beat {
+  transform: scale(1.07);
+}
+.metro-dial-pulse.is-on {
+  will-change: transform;
+}
+.metro-dial-on-glow,
+.metro-dial-beat {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.05s linear;
+}
+.metro-dial-pulse.is-on .metro-dial-on-glow,
+.metro-dial-pulse.is-on .metro-dial-beat {
+  will-change: opacity;
+}
+.metro-dial-on-glow {
+  box-shadow: 0 0 16px 3px rgba(92, 200, 184, 0.45);
+}
+.metro-dial-pulse.is-on:not(.is-beat) .metro-dial-on-glow {
+  opacity: 1;
+}
+.metro-dial-beat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  background: #fff;
+  border: var(--metro-bw, 3.5px) solid #fff;
+  box-shadow: 0 0 24px 7px #5cc8b8;
+}
+.metro-dial-pulse.is-beat .metro-dial-beat {
+  opacity: 1;
+}
