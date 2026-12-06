@@ -192,4 +192,5 @@ export const EN2 = {
   "Ja, löschen": "Yes, delete",
   "Deine Songs bleiben auf diesem Gerät.": "Your songs stay on this device.",
   "Tipp die Struktur eines Songs mit, während du ihn hörst: Teile, Takte und Notizen für deinen Drumpart.": "Tap in the structure of a song while you listen: parts, bars and notes for your drum part.",
+  "Gesamtansicht": "Overview",
 };
