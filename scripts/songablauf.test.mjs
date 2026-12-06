@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PART_TYPES, QUICK_BARS, DEFAULT_BARS, MAX_BARS, parseBars, clampBars, newSong, addPart, updatePart, nudgeBars, movePart, duplicatePart, removePart, totalBars, hasNotes, normalizeSongs, removeSong, sortSongs, setField, partLabel } from "../src/lib/songs.js";
+import { PART_TYPES, QUICK_BARS, DEFAULT_BARS, MAX_BARS, parseBars, clampBars, newSong, addPart, updatePart, nudgeBars, movePart, duplicatePart, removePart, totalBars, hasNotes, normalizeSongs, removeSong, sortSongs, setField, partLabel, barsShort } from "../src/lib/songs.js";
 import { EN2 } from "../src/lib/en2.js";
 import { EN } from "../src/lib/en.js";
 import { canOpen, viewOpen, freeView } from "../src/lib/demo.js";
@@ -124,7 +124,41 @@ test("Vollversion: Songablauf ist keine Gratis-Ansicht", () => {
 test("Englische Texte für alle Bausteine und Beschriftungen", () => {
   const all = { ...EN, ...EN2 };
   for (const p of PART_TYPES) assert.ok(partLabel(p.id));
-  for (const k of ["Songablauf", "Neuer Song", "Meine Songs", "Interpret", "Text / Lyrics", "C-Teil / Bridge", "Strophe", "Refrain", "Eigener Teil", "Eigener"]) {
+  for (const k of ["Songablauf", "Neuer Song", "Meine Songs", "Interpret", "Text / Lyrics", "C-Teil / Bridge", "Strophe", "Refrain", "Eigener Teil", "Eigener", "Gesamtansicht"]) {
     assert.ok(all[k], `EN fehlt: ${k}`);
   }
+});
+
+test("Gesamtansicht: kompakte Taktangabe wie auf dem Blatt (4T / 4 bars)", () => {
+  assert.equal(barsShort(4, "de"), "4T");
+  assert.equal(barsShort(10, "de"), "10T");
+  assert.equal(barsShort(1, "de"), "1T");
+  assert.equal(barsShort(1, "en"), "1 bar");
+  assert.equal(barsShort(16, "en"), "16 bars");
+  assert.equal(barsShort("8", "de"), "8T");
+});
+
+test("Lounge Act: 12 Teile, 90 Takte, Reihenfolge wie auf dem Blatt", () => {
+  let s = setField(setField(newSong(1), "title", "Lounge Act", 2), "artist", "Nirvana", 3);
+  const add = (type, name, bars, drums, now) => {
+    const r = addPart(s, type, name, now);
+    s = updatePart(r.song, r.part.id, { bars, drums }, now + 1);
+  };
+  add("intro", "", 4, "Bass, no drums", 10);
+  add("inst", "", 4, "open HH", 12);
+  add("verse", "", 10, "", 14);
+  add("chorus", "", 8, "", 16);
+  add("post", "", 4, "Crash auf 1 alle 2 Takte", 18);
+  add("verse", "", 10, "", 20);
+  add("chorus", "", 8, "", 22);
+  add("post", "", 4, "", 24);
+  add("inst", "", 4, "Ride", 26);
+  add("bridge", "", 10, "wie Verse mit Ride", 28);
+  add("chorus", "", 16, "", 30);
+  add("custom", "Postchorus/Outro", 8, "", 32);
+  assert.equal(s.parts.length, 12);
+  assert.equal(totalBars(s), 90);
+  assert.deepEqual(s.parts.map((p) => barsShort(p.bars, "de")), ["4T", "4T", "10T", "8T", "4T", "10T", "8T", "4T", "4T", "10T", "16T", "8T"]);
+  assert.equal(s.parts[11].name, "Postchorus/Outro");
+  assert.equal(s.parts[4].drums, "Crash auf 1 alle 2 Takte");
 });

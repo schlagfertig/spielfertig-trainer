@@ -74,3 +74,115 @@
   .sg-dock { margin-left: 0; margin-right: 0; border-radius: 18px 18px 0 0; }
   .sg-chip { flex: 0 1 auto; }
 }
+
+/* Editor-Navigation: Zurück und Gesamtansicht */
+.sg-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.sg-nav .sg-back { margin: 0; }
+.sg-toggle { min-height: 44px; padding: 0 14px; color: #5cc8b8; border-color: rgba(92, 200, 184, 0.45); font: 800 15px/1 Figtree, sans-serif; }
+.sg-toggle.on { background: var(--teal, #5cc8b8); color: #06120f; border-color: var(--teal, #5cc8b8); }
+
+/* Gesamtansicht: wie das handschriftliche Blatt — feste Spalten, gleichmäßige Zeilen, dezentes Raster */
+.sg-sheet {
+  margin: 0 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: #161a1d;
+  overflow: hidden;
+}
+.sg-sheet-head { padding: 16px 14px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+.sg-sheet-head h2 {
+  margin: 0; color: #eeeeee;
+  font: 700 26px/1.15 Oswald, sans-serif;
+  letter-spacing: 0.06em; text-transform: uppercase;
+}
+.sg-sheet-artist { margin: 6px 0 0; color: #c9d3d6; font: 600 16px/1.3 Figtree, sans-serif; }
+.sg-sheet-sum { margin: 8px 0 0; color: #5cc8b8; font: 800 14px/1.3 Figtree, sans-serif; }
+.sg-sheet-rows { list-style: none; margin: 0; padding: 0; }
+.sg-sheet-row {
+  display: grid;
+  /* Eng links (Teil), eng die Taktzahl, breit die Notizen — wie auf dem Blatt. */
+  grid-template-columns: 7.4rem 4rem minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  padding: 11px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.sg-sheet-row:last-child { border-bottom: 0; }
+.sg-sheet-part {
+  color: #eeeeee;
+  font: 800 16px/1.35 Figtree, sans-serif;
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+.sg-sheet-bars {
+  color: #c9d3d6;
+  font: 700 16px/1.35 "Space Mono", ui-monospace, monospace;
+  text-align: right;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+.sg-sheet-notes {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: #c9d3d6;
+  font: 600 15px/1.4 Figtree, sans-serif;
+}
+.sg-sheet-text { color: #eeeeee; }
+.sg-sheet-drums { color: #eeeeee; }
+.sg-sheet-drums-lbl {
+  display: inline;
+  color: #5cc8b8;
+  font: 800 11px/1.4 Figtree, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 700px) {
+  .sg-sheet-head { padding: 20px 22px 16px; }
+  .sg-sheet-head h2 { font-size: 30px; }
+  .sg-sheet-row {
+    grid-template-columns: 10.5rem 5rem minmax(0, 1fr);
+    column-gap: 20px;
+    padding: 13px 20px;
+  }
+  .sg-sheet-part { font-size: 17px; }
+  .sg-sheet-bars { font-size: 17px; }
+  .sg-sheet-notes { font-size: 16px; }
+}
+
+/* iPhone Querformat: Kopf kompakter, damit mehr Teile sichtbar sind. Nach der 700px-Regel, damit die schmalen Spalten greifen. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .page.tool.view-songs:has(.is-sheet) .top { padding: 0 0 4px; }
+  .page.tool.view-songs:has(.is-sheet) .top-title { font-size: 18px; }
+  .sg-nav { margin-bottom: 6px; }
+  .sg-sheet-head { padding: 8px 14px 8px; }
+  .sg-sheet-head h2 { font-size: 22px; }
+  .sg-sheet-artist { margin-top: 2px; }
+  .sg-sheet-sum { margin-top: 4px; }
+  .sg-sheet-row { grid-template-columns: 8.2rem 4.4rem minmax(0, 1fr); padding: 7px 14px; min-height: 36px; column-gap: 14px; }
+}
+
+/* Drucken / Teilen aus Safari: weißes Blatt, ohne Knöpfe und Kopfleiste der App */
+@media print {
+  .page.tool.view-songs .top,
+  .page.tool.view-songs .sg-nav,
+  .page.tool.view-songs .sg-dock,
+  .page.tool.view-songs .jr-bar { display: none !important; }
+  .page.tool.view-songs,
+  .page.tool.view-songs .main,
+  .page.tool.view-songs .sg-wrap { background: #fff !important; color: #111; padding-bottom: 0; }
+  .page.tool.view-songs .sg-sheet { border-color: #ccc; background: #fff; border-radius: 0; }
+  .page.tool.view-songs .sg-sheet-head { border-bottom-color: #bbb; }
+  .page.tool.view-songs .sg-sheet-head h2,
+  .page.tool.view-songs .sg-sheet-part,
+  .page.tool.view-songs .sg-sheet-bars,
+  .page.tool.view-songs .sg-sheet-text,
+  .page.tool.view-songs .sg-sheet-drums { color: #111; }
+  .page.tool.view-songs .sg-sheet-artist { color: #333; }
+  .page.tool.view-songs .sg-sheet-sum,
+  .page.tool.view-songs .sg-sheet-drums-lbl { color: #0b5f55; }
+  .page.tool.view-songs .sg-sheet-row { border-bottom-color: #ddd; }
+}

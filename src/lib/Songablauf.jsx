@@ -2,10 +2,10 @@
 // Bausteine antippen -> Teil hängt hinten an; je Teil Takte (Schnelltasten, +/−, freie Zahl) und zwei Notizfelder.
 // Alles bleibt lokal auf dem Gerät (sf.v1.songs), kein Server.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { t } from "./i18n.js";
+import { getLang, t } from "./i18n.js";
 import { loadSession, saveSession } from "./session.js";
 import {
-  PART_TYPES, QUICK_BARS, SONGS_KEY, addPart, duplicatePart, hasNotes, movePart, newSong, normalizeSongs, nudgeBars, parseBars,
+  PART_TYPES, QUICK_BARS, SONGS_KEY, addPart, barsShort, duplicatePart, hasNotes, movePart, newSong, normalizeSongs, nudgeBars, parseBars,
   partLabel, removePart, removeSong, setField, sortSongs, totalBars, updatePart, MAX_FIELD, MAX_TITLE,
 } from "./songs.js";
 import "../styles-songs.css";
@@ -15,6 +15,9 @@ const loadSongs = () => normalizeSongs(loadSession(SONGS_KEY, { songs: [] }));
 const barsText = (n) => (n === 1 ? t("1 Takt") : t("{n} Takte", { n }));
 const partsText = (n) => (n === 1 ? t("1 Teil") : t("{n} Teile", { n }));
 const nameOf = (p) => (p.type === "custom" ? p.name : t(partLabel(p.type)));
+const displayName = (p) => (p.type === "custom" ? (String(p.name).trim() || t("Eigener Teil")) : t(partLabel(p.type)));
+const wrapName = (s) => String(s).replaceAll("/", "/\u200b");
+const shortBars = (n) => barsShort(n, getLang());
 
 const Ico = ({ d }) => (
   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={d} /></svg>
@@ -113,8 +116,40 @@ function PartRow({ part, index, last, confirming, onChange, onNudge, onMove, onD
   );
 }
 
+
+function Overview({ song }) {
+  const title = song.title.trim() || t("Ohne Titel");
+  const artist = song.artist.trim();
+  return (
+    <div className="sg-sheet">
+      <header className="sg-sheet-head">
+        <h2>{title}</h2>
+        {artist ? <p className="sg-sheet-artist">{artist}</p> : null}
+        <p className="sg-sheet-sum">{barsText(totalBars(song))} · {partsText(song.parts.length)}</p>
+      </header>
+      <ol className="sg-sheet-rows">
+        {song.parts.map((p) => {
+          const text = String(p.text || "").trim();
+          const drums = String(p.drums || "").trim();
+          return (
+            <li key={p.id} className="sg-sheet-row">
+              <span className="sg-sheet-part">{wrapName(displayName(p))}</span>
+              <span className="sg-sheet-bars">{shortBars(p.bars)}</span>
+              <span className="sg-sheet-notes">
+                {text ? <span className="sg-sheet-text">{text}</span> : null}
+                {drums ? <span className="sg-sheet-drums"><span className="sg-sheet-drums-lbl">{t("Drums")}</span> {drums}</span> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 function Editor({ song, onBack, onSong, fresh }) {
   const [confirmId, setConfirmId] = useState(null);
+  const [overview, setOverview] = useState(false);
   const scrollTo = useRef(null); // Teil, das nach dem Anhängen/Duplizieren ins Bild soll
   const focusName = useRef(null);
   const count = song.parts.length;
@@ -140,8 +175,17 @@ function Editor({ song, onBack, onSong, fresh }) {
   }
 
   return (
-    <div className="sg-wrap">
-      <button type="button" className="ghost sg-back" onClick={onBack}><Ico d={ICON.back} /> {t("Meine Songs")}</button>
+    <div className={overview ? "sg-wrap is-sheet" : "sg-wrap"}>
+      <div className="sg-nav">
+        <button type="button" className="ghost sg-back" onClick={onBack}><Ico d={ICON.back} /> {t("Meine Songs")}</button>
+        {count > 0 ? (
+          <button type="button" className={overview ? "ghost sg-toggle on" : "ghost sg-toggle"} aria-pressed={overview} onClick={() => setOverview((v) => !v)}>
+            {overview ? t("Bearbeiten") : t("Gesamtansicht")}
+          </button>
+        ) : null}
+      </div>
+      {overview ? <Overview song={song} /> : (
+      <>
       <div className="dy-glass sg-head">
         <label className="sg-field">
           <span>{t("Titel")}</span>
@@ -185,6 +229,8 @@ function Editor({ song, onBack, onSong, fresh }) {
           ))}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

@@ -162,3 +162,10 @@ export function removeSong(list, id) {
 export function sortSongs(list) {
   return list.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0));
 }
+
+// Kompakt wie auf dem handschriftlichen Blatt: „4T“ (DE) bzw. „4 bars“ (EN).
+export function barsShort(n, lang = "de") {
+  const x = Math.max(0, Math.round(Number(n)) || 0);
+  if (lang === "en") return x === 1 ? "1 bar" : `${x} bars`;
+  return `${x}T`;
+}
