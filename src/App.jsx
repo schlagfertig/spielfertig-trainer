@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 // Die Übungen laden erst beim Öffnen (lib/lazyViews.js).
-import { RudimentTrainer, ClickTrainer, PyramidTrainer, StickControl, Lexicon, Archive, RhythmArchive, FirstLesson, NoStick, EtudeDice, Legal, preloadView, whenViewReady } from "./lib/lazyViews.js";
+import { RudimentTrainer, ClickTrainer, PyramidTrainer, StickControl, Lexicon, Archive, RhythmArchive, FirstLesson, NoStick, EtudeDice, Legal, Songablauf, preloadView, whenViewReady } from "./lib/lazyViews.js";
 import { PracticeClip } from "./lib/PracticeClip.jsx";
 import { lockGrooveLandscape, unlockGrooveLandscape } from "./lib/grooveLandscape.js";
 import { Help } from "./lib/Help.jsx";
@@ -29,7 +29,8 @@ import { loadStorePrice, refreshEntitlement } from "./lib/iap.js";
 import { DemoPaywall } from "./lib/Paywall.jsx";
 import { AudioOffsetControl } from "./lib/AudioOffsetControl.jsx";
 import { HOME_SPLIT_MQ } from "./lib/homeLayout.js";
-import { useExplorer, EXPLORER_ITEMS } from "./lib/explorer.js";
+import { useExplorer, EXPLORER_ITEMS, LABS_ITEMS } from "./lib/explorer.js";
+import { labsOn } from "./lib/labs.js";
 import { FullScreenIcon } from "./lib/FullScreen.jsx";
 // Lexikon-Stylesheet im Haupt-Stylesheet lassen (das Lexikon selbst lädt erst beim Öffnen) - so bleibt die Reihenfolge der Regeln gleich.
 import "./styles-lexicon.css";
@@ -67,6 +68,7 @@ const META = {
   archive: { title: "Noten", help: "archive" },
   rhythm: { title: "Eigene Grooves", help: "grooves" },
   lexicon: { title: "Lexikon", help: "home" },
+  songs: { title: "Songablauf", help: "home" },
   impressum: { title: "Impressum", help: "home" },
   datenschutz: { title: "Datenschutz", help: "home" },
   news: { title: "Neuigkeiten", help: "home" },
@@ -115,7 +117,7 @@ export default function App() {
   // Journal für alle: „Übe-Tagebuch“ ist jetzt das Journal mit Hausaufgaben und Karteikasten.
   const journal = useRef(journalOn()).current;
   useEffect(() => {
-    const practice = ["rudiments", "click", "pyramid", "stick", "rhythm", "first", "nostick", "dice"].includes(view);
+    const practice = ["rudiments", "click", "pyramid", "stick", "rhythm", "first", "nostick", "dice", "songs"].includes(view);
     if (!practice) return undefined;
     return holdWake();
   }, [view]);
@@ -534,6 +536,15 @@ export default function App() {
             <div className="card-lead">{t("Lade deine Notenblätter hoch, füge Notizen hinzu und nimm sie überall hin mit.")}</div>
             <div className="card-go">{cta("archive")}</div>
           </button>
+          {labsOn() && (
+            <button className="card has-icon" type="button" {...pre("songs")} onClick={() => go("songs")}>
+              <TileIcon name="songs" />
+              <div className="card-kicker">Labs · Song</div>
+              <div className="card-title">{t("Songablauf")}</div>
+              <div className="card-lead">{t("Tipp die Struktur eines Songs mit, während du ihn hörst: Teile, Takte und Notizen für deinen Drumpart.")}</div>
+              <div className="card-go">{cta("songs")}</div>
+            </button>
+          )}
         </div>
         <AudioOffsetControl />
         <footer className="foot">
@@ -625,6 +636,7 @@ export default function App() {
           : v === "archive" ? <Archive />
           : v === "lexicon" ? <Lexicon preset={preset} />
           : v === "rhythm" ? <RhythmArchive />
+          : v === "songs" ? <Songablauf />
           : <RudimentTrainer printOpen={printOpen} onPrintClose={() => setPrintOpen(false)} stage={stage} preset={preset} />}
         </Suspense>
       <DiaryToast />
@@ -688,7 +700,7 @@ export default function App() {
           {!unlocked && <p className="sfx-price">{t("Demo")} · {t("volle App")} {storePrice || fallbackPrice(lang)}</p>}
         </div>
         <ul className="sfx-list">
-          {EXPLORER_ITEMS.map((it) => {
+          {(labsOn() ? LABS_ITEMS(EXPLORER_ITEMS) : EXPLORER_ITEMS).map((it) => {
             const head = it.group !== lastGroup ? it.group : null;
             lastGroup = it.group;
             const title = it.id === "diary" && !journal ? "Übe-Tagebuch" : it.title;
