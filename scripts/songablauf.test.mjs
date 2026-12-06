@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PART_TYPES, QUICK_BARS, DEFAULT_BARS, MAX_BARS, parseBars, clampBars, newSong, addPart, updatePart, nudgeBars, movePart, duplicatePart, removePart, totalBars, hasNotes, normalizeSongs, removeSong, sortSongs, setField, partLabel, barsShort } from "../src/lib/songs.js";
+import { PART_TYPES, QUICK_BARS, DEFAULT_BARS, MAX_BARS, parseBars, clampBars, newSong, addPart, updatePart, nudgeBars, movePart, duplicatePart, removePart, totalBars, hasNotes, normalizeSongs, removeSong, sortSongs, setField, partLabel, barsShort, partAbbrevs, customAbbr } from "../src/lib/songs.js";
 import { EN2 } from "../src/lib/en2.js";
 import { EN } from "../src/lib/en.js";
 import { canOpen, viewOpen, freeView } from "../src/lib/demo.js";
@@ -161,4 +161,39 @@ test("Lounge Act: 12 Teile, 90 Takte, Reihenfolge wie auf dem Blatt", () => {
   assert.deepEqual(s.parts.map((p) => barsShort(p.bars, "de")), ["4T", "4T", "10T", "8T", "4T", "10T", "8T", "4T", "4T", "10T", "16T", "8T"]);
   assert.equal(s.parts[11].name, "Postchorus/Outro");
   assert.equal(s.parts[4].drums, "Crash auf 1 alle 2 Takte");
+});
+
+test("Kürzel: Strophe und Refrain immer nummeriert, andere ohne Zahl", () => {
+  assert.equal(customAbbr("Postchorus/Outro"), "POST");
+  assert.equal(customAbbr(""), "EIGN");
+  assert.equal(customAbbr("", "en"), "CUST");
+  const types = (ids) => ids.map((id) => (typeof id === "string" ? { type: id, name: "" } : id));
+  // Einziger Verse und Refrain trotzdem S1 / CH1
+  assert.deepEqual(partAbbrevs(types(["verse", "chorus"]), "de"), ["S1", "CH1"]);
+  assert.deepEqual(partAbbrevs(types(["verse", "chorus"]), "en"), ["V1", "CH1"]);
+  assert.deepEqual(partAbbrevs(types(["intro", "inst", "pre", "post", "bridge", "solo", "break", "outro"]), "de"),
+    ["IN", "INST", "PRE", "POST", "C", "SOLO", "BRK", "OUT"]);
+  assert.equal(partAbbrevs(types(["bridge"]), "en")[0], "BR");
+});
+
+test("Lounge Act: Kürzel DE und EN in der Blatt-Reihenfolge", () => {
+  let s = setField(setField(newSong(1), "title", "Lounge Act", 2), "artist", "Nirvana", 3);
+  const add = (type, name, bars, drums, now) => {
+    const r = addPart(s, type, name, now);
+    s = updatePart(r.song, r.part.id, { bars, drums }, now + 1);
+  };
+  add("intro", "", 4, "Bass, no drums", 10);
+  add("inst", "", 4, "open HH", 12);
+  add("verse", "", 10, "", 14);
+  add("chorus", "", 8, "", 16);
+  add("post", "", 4, "Crash auf 1 alle 2 Takte", 18);
+  add("verse", "", 10, "", 20);
+  add("chorus", "", 8, "", 22);
+  add("post", "", 4, "", 24);
+  add("inst", "", 4, "Ride", 26);
+  add("bridge", "", 10, "wie Verse mit Ride", 28);
+  add("chorus", "", 16, "", 30);
+  add("custom", "Postchorus/Outro", 8, "", 32);
+  assert.deepEqual(partAbbrevs(s.parts, "de"), ["IN", "INST", "S1", "CH1", "POST", "S2", "CH2", "POST", "INST", "C", "CH3", "POST"]);
+  assert.deepEqual(partAbbrevs(s.parts, "en"), ["IN", "INST", "V1", "CH1", "POST", "V2", "CH2", "POST", "INST", "BR", "CH3", "POST"]);
 });

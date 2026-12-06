@@ -169,3 +169,32 @@ export function barsShort(n, lang = "de") {
   if (lang === "en") return x === 1 ? "1 bar" : `${x} bars`;
   return `${x}T`;
 }
+
+// Kurzformen für die Gesamtansicht auf schmalen Screens (Hochformat).
+// Strophe und Refrain immer nummeriert (S1/V1, CH1), auch wenn es nur einen gibt. Andere Typen ohne Zahl.
+const STEM = { intro: "IN", pre: "PRE", post: "POST", inst: "INST", solo: "SOLO", break: "BRK", outro: "OUT" };
+
+export function customAbbr(name, lang = "de") {
+  const raw = String(name || "").trim();
+  if (!raw) return lang === "en" ? "CUST" : "EIGN";
+  const compact = raw.replace(/[^\p{L}\p{N}]+/gu, "");
+  return Array.from(compact || raw).slice(0, 4).join("").toUpperCase();
+}
+
+export function partAbbrev(part, indexAmongType, lang = "de") {
+  const type = part?.type;
+  const en = lang === "en";
+  if (type === "verse") return `${en ? "V" : "S"}${indexAmongType}`;
+  if (type === "chorus") return `CH${indexAmongType}`;
+  if (type === "bridge") return en ? "BR" : "C";
+  if (type === "custom") return customAbbr(part.name, lang);
+  return STEM[type] || customAbbr(part?.name, lang);
+}
+
+export function partAbbrevs(parts, lang = "de") {
+  const n = { verse: 0, chorus: 0 };
+  return (parts || []).map((p) => {
+    if (p.type === "verse" || p.type === "chorus") n[p.type] += 1;
+    return partAbbrev(p, n[p.type] || 0, lang);
+  });
+}

@@ -6,7 +6,7 @@ import { getLang, t } from "./i18n.js";
 import { loadSession, saveSession } from "./session.js";
 import {
   PART_TYPES, QUICK_BARS, SONGS_KEY, addPart, barsShort, duplicatePart, hasNotes, movePart, newSong, normalizeSongs, nudgeBars, parseBars,
-  partLabel, removePart, removeSong, setField, sortSongs, totalBars, updatePart, MAX_FIELD, MAX_TITLE,
+  partAbbrevs, partLabel, removePart, removeSong, setField, sortSongs, totalBars, updatePart, MAX_FIELD, MAX_TITLE,
 } from "./songs.js";
 import "../styles-songs.css";
 
@@ -120,6 +120,7 @@ function PartRow({ part, index, last, confirming, onChange, onNudge, onMove, onD
 function Overview({ song }) {
   const title = song.title.trim() || t("Ohne Titel");
   const artist = song.artist.trim();
+  const abbrevs = partAbbrevs(song.parts, getLang());
   return (
     <div className="sg-sheet">
       <header className="sg-sheet-head">
@@ -128,16 +129,29 @@ function Overview({ song }) {
         <p className="sg-sheet-sum">{barsText(totalBars(song))} · {partsText(song.parts.length)}</p>
       </header>
       <ol className="sg-sheet-rows">
-        {song.parts.map((p) => {
+        {song.parts.map((p, i) => {
           const text = String(p.text || "").trim();
           const drums = String(p.drums || "").trim();
+          const full = displayName(p);
           return (
             <li key={p.id} className="sg-sheet-row">
-              <span className="sg-sheet-part">{wrapName(displayName(p))}</span>
-              <span className="sg-sheet-bars">{shortBars(p.bars)}</span>
+              <span className="sg-sheet-part">
+                <span className="sg-sheet-abbr" title={full}>{abbrevs[i]}</span>
+                <span className="sg-sheet-full">{wrapName(full)}</span>
+              </span>
+              <span className="sg-sheet-bars">
+                <span className="sg-sheet-bars-sm">{barsShort(p.bars, "de")}</span>
+                <span className="sg-sheet-bars-lg">{shortBars(p.bars)}</span>
+              </span>
               <span className="sg-sheet-notes">
                 {text ? <span className="sg-sheet-text">{text}</span> : null}
-                {drums ? <span className="sg-sheet-drums"><span className="sg-sheet-drums-lbl">{t("Drums")}</span> {drums}</span> : null}
+                {drums ? (
+                  <span className="sg-sheet-drums">
+                    <span className="sg-sheet-drums-sm" aria-label={t("Drums")}>Dr</span>
+                    <span className="sg-sheet-drums-lg">{t("Drums")}</span>
+                    {" "}{drums}
+                  </span>
+                ) : null}
               </span>
             </li>
           );

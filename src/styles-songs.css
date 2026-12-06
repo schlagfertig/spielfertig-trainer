@@ -100,9 +100,9 @@
 .sg-sheet-rows { list-style: none; margin: 0; padding: 0; }
 .sg-sheet-row {
   display: grid;
-  /* Eng links (Teil), eng die Taktzahl, breit die Notizen — wie auf dem Blatt. */
-  grid-template-columns: 7.4rem 4rem minmax(0, 1fr);
-  column-gap: 12px;
+  /* Hochformat: schmale Kürzel-Spalte, kompakte Taktzahl, viel Platz für Notizen. */
+  grid-template-columns: 3.6rem 2.7rem minmax(0, 1fr);
+  column-gap: 10px;
   align-items: start;
   padding: 11px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
@@ -132,22 +132,29 @@
 }
 .sg-sheet-text { color: #eeeeee; }
 .sg-sheet-drums { color: #eeeeee; }
-.sg-sheet-drums-lbl {
+.sg-sheet-drums-sm, .sg-sheet-drums-lg {
   display: inline;
   color: #5cc8b8;
   font: 800 11px/1.4 Figtree, sans-serif;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.sg-sheet-drums-sm { text-transform: none; letter-spacing: 0.02em; font-size: 12px; }
+/* Schmal (Hochformat): Kürzel, „4T“, kurzes „Dr“. Breit und Druck: ausgeschrieben. */
+.sg-sheet-full, .sg-sheet-bars-lg, .sg-sheet-drums-lg { display: none; }
+.sg-sheet-abbr, .sg-sheet-bars-sm, .sg-sheet-drums-sm { display: inline; }
+.sg-sheet-abbr { white-space: nowrap; }
+
+@media (min-width: 600px) {
+  .sg-sheet-row { grid-template-columns: 10.5rem 5rem minmax(0, 1fr); column-gap: 20px; padding: 13px 16px; }
+  .sg-sheet-full, .sg-sheet-bars-lg, .sg-sheet-drums-lg { display: inline; }
+  .sg-sheet-abbr, .sg-sheet-bars-sm, .sg-sheet-drums-sm { display: none; }
+}
 
 @media (min-width: 700px) {
   .sg-sheet-head { padding: 20px 22px 16px; }
   .sg-sheet-head h2 { font-size: 30px; }
-  .sg-sheet-row {
-    grid-template-columns: 10.5rem 5rem minmax(0, 1fr);
-    column-gap: 20px;
-    padding: 13px 20px;
-  }
+  .sg-sheet-row { padding: 13px 20px; }
   .sg-sheet-part { font-size: 17px; }
   .sg-sheet-bars { font-size: 17px; }
   .sg-sheet-notes { font-size: 16px; }
@@ -183,6 +190,13 @@
   .page.tool.view-songs .sg-sheet-drums { color: #111; }
   .page.tool.view-songs .sg-sheet-artist { color: #333; }
   .page.tool.view-songs .sg-sheet-sum,
-  .page.tool.view-songs .sg-sheet-drums-lbl { color: #0b5f55; }
-  .page.tool.view-songs .sg-sheet-row { border-bottom-color: #ddd; }
+  .page.tool.view-songs .sg-sheet-drums-sm,
+  .page.tool.view-songs .sg-sheet-drums-lg { color: #0b5f55; }
+  .page.tool.view-songs .sg-sheet-row { border-bottom-color: #ddd; grid-template-columns: 10rem 4.6rem minmax(0, 1fr); }
+  .page.tool.view-songs .sg-sheet-full,
+  .page.tool.view-songs .sg-sheet-bars-lg,
+  .page.tool.view-songs .sg-sheet-drums-lg { display: inline !important; }
+  .page.tool.view-songs .sg-sheet-abbr,
+  .page.tool.view-songs .sg-sheet-bars-sm,
+  .page.tool.view-songs .sg-sheet-drums-sm { display: none !important; }
 }
