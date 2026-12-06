@@ -102,7 +102,7 @@
   display: grid;
   /* Hochformat: schmale Kürzel-Spalte, kompakte Taktzahl, viel Platz für Notizen. */
   grid-template-columns: 3.6rem 2.7rem minmax(0, 1fr);
-  column-gap: 10px;
+  column-gap: 16px;
   align-items: start;
   padding: 11px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
@@ -146,7 +146,7 @@
 .sg-sheet-abbr { white-space: nowrap; }
 
 @media (min-width: 600px) {
-  .sg-sheet-row { grid-template-columns: 10.5rem 5rem minmax(0, 1fr); column-gap: 20px; padding: 13px 16px; }
+  .sg-sheet-row { grid-template-columns: 10.5rem 5rem minmax(0, 1fr); column-gap: 32px; padding: 13px 16px; }
   .sg-sheet-full, .sg-sheet-bars-lg, .sg-sheet-drums-lg { display: inline; }
   .sg-sheet-abbr, .sg-sheet-bars-sm, .sg-sheet-drums-sm { display: none; }
 }
@@ -169,7 +169,7 @@
   .sg-sheet-head h2 { font-size: 22px; }
   .sg-sheet-artist { margin-top: 2px; }
   .sg-sheet-sum { margin-top: 4px; }
-  .sg-sheet-row { grid-template-columns: 8.2rem 4.4rem minmax(0, 1fr); padding: 7px 14px; min-height: 36px; column-gap: 14px; }
+  .sg-sheet-row { grid-template-columns: 8.2rem 4.4rem minmax(0, 1fr); padding: 7px 14px; min-height: 36px; column-gap: 24px; }
 }
 
 /* Drucken / Teilen aus Safari: weißes Blatt, ohne Knöpfe und Kopfleiste der App */
