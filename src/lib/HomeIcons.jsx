@@ -105,6 +105,17 @@ const GLYPHS = {
       <ellipse cx="19" cy="16" rx="2.6" ry="1.8" className="ti-fill" />
     </>
   ),
+  // Songablauf: Ablaufliste mit Teilen unterschiedlicher Länge
+  songs: (
+    <>
+      <path d="M6 8h20" className="ti-soft" />
+      <path d="M6 16h20" className="ti-soft" />
+      <path d="M6 24h20" className="ti-soft" />
+      <rect x="6" y="5.4" width="7" height="5.2" rx="2" className="ti-acc ti-fill" />
+      <rect x="6" y="13.4" width="14" height="5.2" rx="2" className="ti-acc" />
+      <rect x="6" y="21.4" width="10" height="5.2" rx="2" />
+    </>
+  ),
   // Noten: Notenblatt mit Achtelpaar
   archive: (
     <>

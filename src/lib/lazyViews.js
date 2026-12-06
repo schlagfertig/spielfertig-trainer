@@ -15,6 +15,7 @@ const LOADERS = {
   nostick: () => import("./NoStick.jsx"),
   dice: () => import("./EtudeDice.jsx"),
   legal: () => import("./Legal.jsx"),
+  songs: () => import("./Songablauf.jsx"),
 };
 
 // Ansicht -> Lader (Impressum und Datenschutz teilen sich eine Datei).
@@ -59,6 +60,7 @@ export const FirstLesson = lazyOf("first");
 export const NoStick = lazyOf("nostick");
 export const EtudeDice = lazyOf("dice");
 export const Legal = lazyOf("legal");
+export const Songablauf = lazyOf("songs");
 
 // Ansicht schon beim Antippen / Überfahren vorladen (Fehler hier ignorieren: beim Öffnen wird es erneut versucht).
 export function preloadView(view) {
