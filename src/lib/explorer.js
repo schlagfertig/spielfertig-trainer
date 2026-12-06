@@ -38,3 +38,10 @@ export const EXPLORER_ITEMS = [
   { id: "archive", title: "Noten", icon: "archive", group: "Mein Üben" },
   { id: "lexicon", title: "Lexikon", icon: "lexicon", group: "Mein Üben" },
 ];
+
+// Labs: zusätzliche Einträge (nur sichtbar, wenn der Labs-Schalter an ist). Songablauf steht in „Mein Üben“ hinter den Noten.
+export function LABS_ITEMS(items) {
+  const at = items.findIndex((it) => it.id === "archive");
+  const extra = { id: "songs", title: "Songablauf", icon: "songs", group: "Mein Üben" };
+  return at < 0 ? [...items, extra] : [...items.slice(0, at + 1), extra, ...items.slice(at + 1)];
+}
