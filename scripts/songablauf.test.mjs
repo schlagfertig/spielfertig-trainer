@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { PART_TYPES, QUICK_BARS, DEFAULT_BARS, MAX_BARS, parseBars, clampBars, newSong, addPart, updatePart, nudgeBars, movePart, duplicatePart, removePart, totalBars, hasNotes, normalizeSongs, removeSong, sortSongs, setField, partLabel, barsShort, partAbbrevs, customAbbr } from "../src/lib/songs.js";
 import { EN2 } from "../src/lib/en2.js";
 import { EN } from "../src/lib/en.js";
@@ -196,4 +197,16 @@ test("Lounge Act: Kürzel DE und EN in der Blatt-Reihenfolge", () => {
   add("custom", "Postchorus/Outro", 8, "", 32);
   assert.deepEqual(partAbbrevs(s.parts, "de"), ["IN", "INST", "S1", "CH1", "POST", "S2", "CH2", "POST", "INST", "C", "CH3", "POST"]);
   assert.deepEqual(partAbbrevs(s.parts, "en"), ["IN", "INST", "V1", "CH1", "POST", "V2", "CH2", "POST", "INST", "BR", "CH3", "POST"]);
+});
+
+test("iOS/Store: Songablauf-Kachel immer sichtbar (ohne Labs), Web nur mit Labs; Paywall bleibt", () => {
+  const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  // Startseite und Explorer: sichtbar bei Labs ODER Store/Native (demoOnNow).
+  assert.match(app, /\(labsOn\(\) \|\| demoOnNow\(\)\) && \(/);
+  assert.match(app, /labsOn\(\) \|\| demoOnNow\(\) \? LABS_ITEMS\(EXPLORER_ITEMS\) : EXPLORER_ITEMS/);
+  // In der App kein Labs-Kicker, im Web bleibt „Labs · Song“.
+  assert.match(app, /demoOnNow\(\) \? "Song" : "Labs · Song"/);
+  // Öffnen bleibt über canOpen/cta gesperrt (Gratis sieht „Volle App“ und die Paywall).
+  assert.match(app, /onClick=\{\(\) => go\("songs"\)\}/);
+  assert.match(app, /\{cta\("songs"\)\}/);
 });

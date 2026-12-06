@@ -549,10 +549,10 @@ export default function App() {
             <div className="card-lead">{t("Lade deine Notenblätter hoch, füge Notizen hinzu und nimm sie überall hin mit.")}</div>
             <div className="card-go">{cta("archive")}</div>
           </button>
-          {labsOn() && (
+          {(labsOn() || demoOnNow()) && (
             <button className="card has-icon" type="button" {...pre("songs")} onClick={() => go("songs")}>
               <TileIcon name="songs" />
-              <div className="card-kicker">Labs · Song</div>
+              <div className="card-kicker">{demoOnNow() ? "Song" : "Labs · Song"}</div>
               <div className="card-title">{t("Songablauf")}</div>
               <div className="card-lead">{t("Tipp die Struktur eines Songs mit, während du ihn hörst: Teile, Takte und Notizen für deinen Drumpart.")}</div>
               <div className="card-go">{cta("songs")}</div>
@@ -729,7 +729,7 @@ export default function App() {
           {!unlocked && <p className="sfx-price">{t("Demo")} · {t("volle App")} {storePrice || fallbackPrice(lang)}</p>}
         </div>
         <ul className="sfx-list">
-          {(labsOn() ? LABS_ITEMS(EXPLORER_ITEMS) : EXPLORER_ITEMS).map((it) => {
+          {(labsOn() || demoOnNow() ? LABS_ITEMS(EXPLORER_ITEMS) : EXPLORER_ITEMS).map((it) => {
             const head = it.group !== lastGroup ? it.group : null;
             lastGroup = it.group;
             const title = it.id === "diary" && !journal ? "Übe-Tagebuch" : it.title;
