@@ -1,0 +1,202 @@
+/* Songablauf (Labs): Liquid Glass wie das Journal, Teal als Akzent, Gold nur sparsam (nicht genutzt). */
+.sg-wrap { padding-bottom: 8px; }
+.sg-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 4px 0 10px; padding: 0 14px 0 8px; color: #5cc8b8; border-color: rgba(92, 200, 184, 0.45); }
+.sg-new { display: block; width: 100%; min-height: 56px; margin: 6px 0 16px; border-radius: 20px; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(92, 200, 184, 0.85); color: #06120f; font: 800 18px/1 Figtree, sans-serif; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+.sg-empty { margin: 18px 4px; color: #c9d3d6; font: 500 16px/1.45 Figtree, sans-serif; text-align: center; text-wrap: balance; }
+.sg-note { margin: 16px 4px 0; color: #8a969c; font: 600 13px/1.4 Figtree, sans-serif; text-align: center; }
+
+/* Songliste */
+.sg-songs, .sg-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.sg-song { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 0; flex-wrap: wrap; }
+.sg-song-main { flex: 1 1 0; min-width: 0; display: grid; gap: 3px; padding: 14px 8px 14px 16px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.sg-song-main b { color: #eeeeee; font: 800 18px/1.25 Figtree, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-song-main span { color: #c9d3d6; font: 600 15px/1.25 Figtree, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-song-main small { color: #5cc8b8; font: 700 13px Figtree, sans-serif; }
+
+/* Kopf (Titel, Interpret) und Felder */
+.sg-head { display: grid; gap: 10px; padding: 14px 16px; margin: 0 0 14px; }
+.sg-field { display: grid; gap: 4px; min-width: 0; margin: 0; }
+.sg-field > span { color: #5cc8b8; font: 800 12px Figtree, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.sg-field input, .sg-field textarea, .sg-name-in {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(22, 26, 29, 0.7); color: #eeeeee; font: 600 16px/1.35 Figtree, sans-serif;
+}
+.sg-field textarea { resize: none; min-height: 64px; }
+.sg-field input:focus, .sg-field textarea:focus, .sg-name-in:focus, .sg-bars-in:focus { outline: none; border-color: rgba(92, 200, 184, 0.8); box-shadow: 0 0 0 2px rgba(92, 200, 184, 0.25); }
+.sg-field ::placeholder, .sg-name-in::placeholder { color: #6f7b81; }
+
+/* Teil */
+.sg-part { display: grid; gap: 10px; padding: 12px 12px 14px; scroll-margin-bottom: 230px; }
+.sg-part::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: #5cc8b8; box-shadow: 0 0 10px rgba(92, 200, 184, 0.5); }
+.sg-part-head { display: flex; align-items: center; gap: 8px; min-width: 0; padding-left: 4px; }
+.sg-no { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; font: 800 13px/1 Figtree, sans-serif; color: #5cc8b8;
+  border: 1px solid rgba(92, 200, 184, 0.45); background: rgba(92, 200, 184, 0.1); }
+.sg-name { flex: 1 1 auto; min-width: 0; color: #eeeeee; font: 800 18px/1.2 Figtree, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-name-in { flex: 1 1 auto; min-width: 0; width: auto; font-weight: 800; font-size: 17px; }
+.sg-acts { flex: none; display: flex; gap: 2px; margin-left: auto; }
+.sg-ic { flex: none; width: 40px; height: 44px; display: grid; place-items: center; border-radius: 12px; border: 1px solid transparent; background: transparent; color: #c9d3d6; cursor: pointer; padding: 0; }
+.sg-ic:hover, .sg-ic:focus-visible { color: #eeeeee; border-color: rgba(255, 255, 255, 0.2); }
+.sg-ic:disabled { opacity: .3; cursor: default; }
+.sg-ic-del { color: #868686; }
+.sg-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 8px 6px 12px; flex: 1 1 100%; color: #eeeeee; font: 700 15px Figtree, sans-serif; }
+.sg-confirm span { flex: 1 1 auto; }
+.sg-btn { min-height: 40px; padding: 0 14px; border-radius: 20px; cursor: pointer; font: 700 14px/1 Figtree, sans-serif; color: #eeeeee; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18); }
+.sg-btn-main { background: rgba(92, 200, 184, 0.85); color: #06120f; border-color: rgba(255, 255, 255, 0.3); font-weight: 800; }
+
+/* Takte */
+.sg-bars { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.sg-bars-lbl { color: #5cc8b8; font: 800 12px Figtree, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.sg-step { display: inline-flex; align-items: center; gap: 4px; }
+.sg-pm { width: 48px; height: 48px; padding: 0; border-radius: 14px; cursor: pointer; border: 1.5px solid #5cc8b8; background: #13211f; color: #5cc8b8; font: 800 22px/1 Figtree, sans-serif; }
+.sg-pm:active { background: rgba(92, 200, 184, 0.3); }
+.sg-bars-in { width: 64px; height: 48px; box-sizing: border-box; padding: 0 4px; text-align: center; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(22, 26, 29, 0.7); color: #eeeeee; font: 700 22px "Space Mono", ui-monospace, monospace; }
+.sg-quick { display: inline-flex; gap: 6px; }
+.sg-q { min-width: 46px; height: 44px; padding: 0 10px; border-radius: 12px; cursor: pointer; color: #eeeeee; font: 800 16px/1 Figtree, sans-serif;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18); }
+.sg-q.on { background: rgba(92, 200, 184, 0.85); color: #06120f; border-color: rgba(255, 255, 255, 0.3); }
+
+/* Bausteinleiste: bleibt unten stehen, damit man beim Hören schnell weitertippen kann */
+.sg-dock { position: sticky; bottom: 0; z-index: 5; margin: 14px -14px 0; padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(22, 26, 29, 0.86), rgba(22, 26, 29, 0.97) 40%); border-top: 1px solid rgba(92, 200, 184, 0.35);
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); }
+.sg-total { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 6px; font: 700 14px Figtree, sans-serif; color: #8a969c; }
+.sg-total b { color: #5cc8b8; font-weight: 800; font-size: 15px; }
+.sg-chips { display: flex; flex-wrap: wrap; gap: 6px 5px; }
+.sg-chip { flex: 1 1 auto; min-height: 42px; padding: 0 10px; border-radius: 21px; cursor: pointer; font: 800 14px/1 Figtree, sans-serif; color: #5cc8b8; white-space: nowrap;
+  background: rgba(92, 200, 184, 0.1); border: 1px solid rgba(92, 200, 184, 0.5); touch-action: manipulation; }
+.sg-chip:active { background: rgba(92, 200, 184, 0.85); color: #06120f; }
+.sg-chip.is-custom { color: #c9d3d6; border-color: rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.05); }
+
+@media (min-width: 700px) {
+  .sg-wrap { max-width: 760px; margin: 0 auto; }
+  .sg-dock { margin-left: 0; margin-right: 0; border-radius: 18px 18px 0 0; }
+  .sg-chip { flex: 0 1 auto; }
+}
+
+/* Editor-Navigation: Zurück und Gesamtansicht */
+.sg-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.sg-nav .sg-back { margin: 0; }
+.sg-toggle { min-height: 44px; padding: 0 14px; color: #5cc8b8; border-color: rgba(92, 200, 184, 0.45); font: 800 15px/1 Figtree, sans-serif; }
+.sg-toggle.on { background: var(--teal, #5cc8b8); color: #06120f; border-color: var(--teal, #5cc8b8); }
+
+/* Gesamtansicht: wie das handschriftliche Blatt — feste Spalten, gleichmäßige Zeilen, dezentes Raster */
+.sg-sheet {
+  margin: 0 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: #161a1d;
+  overflow: hidden;
+}
+.sg-sheet-head { padding: 16px 14px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+.sg-sheet-head h2 {
+  margin: 0; color: #eeeeee;
+  font: 700 26px/1.15 Oswald, sans-serif;
+  letter-spacing: 0.06em; text-transform: uppercase;
+}
+.sg-sheet-artist { margin: 6px 0 0; color: #c9d3d6; font: 600 16px/1.3 Figtree, sans-serif; }
+.sg-sheet-sum { margin: 8px 0 0; color: #5cc8b8; font: 800 14px/1.3 Figtree, sans-serif; }
+.sg-sheet-rows { list-style: none; margin: 0; padding: 0; }
+.sg-sheet-row {
+  display: grid;
+  /* Hochformat: schmale Kürzel-Spalte, kompakte Taktzahl, viel Platz für Notizen. */
+  grid-template-columns: 3.6rem 2.7rem minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: start;
+  padding: 11px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.sg-sheet-row:last-child { border-bottom: 0; }
+.sg-sheet-part {
+  color: #eeeeee;
+  font: 800 16px/1.35 Figtree, sans-serif;
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+.sg-sheet-bars {
+  color: #c9d3d6;
+  font: 700 16px/1.35 "Space Mono", ui-monospace, monospace;
+  text-align: right;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+.sg-sheet-notes {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: #c9d3d6;
+  font: 600 15px/1.4 Figtree, sans-serif;
+}
+.sg-sheet-text { color: #eeeeee; }
+.sg-sheet-drums { color: #eeeeee; }
+.sg-sheet-drums-sm, .sg-sheet-drums-lg {
+  display: inline;
+  color: #5cc8b8;
+  font: 800 11px/1.4 Figtree, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sg-sheet-drums-sm { text-transform: none; letter-spacing: 0.02em; font-size: 12px; }
+/* Schmal (Hochformat): Kürzel, „4T“, kurzes „Dr“. Breit und Druck: ausgeschrieben. */
+.sg-sheet-full, .sg-sheet-bars-lg, .sg-sheet-drums-lg { display: none; }
+.sg-sheet-abbr, .sg-sheet-bars-sm, .sg-sheet-drums-sm { display: inline; }
+.sg-sheet-abbr { white-space: nowrap; }
+
+@media (min-width: 600px) {
+  .sg-sheet-row { grid-template-columns: 10.5rem 5rem minmax(0, 1fr); column-gap: 32px; padding: 13px 16px; }
+  .sg-sheet-full, .sg-sheet-bars-lg, .sg-sheet-drums-lg { display: inline; }
+  .sg-sheet-abbr, .sg-sheet-bars-sm, .sg-sheet-drums-sm { display: none; }
+}
+
+@media (min-width: 700px) {
+  .sg-sheet-head { padding: 20px 22px 16px; }
+  .sg-sheet-head h2 { font-size: 30px; }
+  .sg-sheet-row { padding: 13px 20px; }
+  .sg-sheet-part { font-size: 17px; }
+  .sg-sheet-bars { font-size: 17px; }
+  .sg-sheet-notes { font-size: 16px; }
+}
+
+/* iPhone Querformat: Kopf kompakter, damit mehr Teile sichtbar sind. Nach der 700px-Regel, damit die schmalen Spalten greifen. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .page.tool.view-songs:has(.is-sheet) .top { padding: 0 0 4px; }
+  .page.tool.view-songs:has(.is-sheet) .top-title { font-size: 18px; }
+  .sg-nav { margin-bottom: 6px; }
+  .sg-sheet-head { padding: 8px 14px 8px; }
+  .sg-sheet-head h2 { font-size: 22px; }
+  .sg-sheet-artist { margin-top: 2px; }
+  .sg-sheet-sum { margin-top: 4px; }
+  .sg-sheet-row { grid-template-columns: 8.2rem 4.4rem minmax(0, 1fr); padding: 7px 14px; min-height: 36px; column-gap: 24px; }
+}
+
+/* Drucken / Teilen aus Safari: weißes Blatt, ohne Knöpfe und Kopfleiste der App */
+@media print {
+  .page.tool.view-songs .top,
+  .page.tool.view-songs .sg-nav,
+  .page.tool.view-songs .sg-dock,
+  .page.tool.view-songs .jr-bar { display: none !important; }
+  .page.tool.view-songs,
+  .page.tool.view-songs .main,
+  .page.tool.view-songs .sg-wrap { background: #fff !important; color: #111; padding-bottom: 0; }
+  .page.tool.view-songs .sg-sheet { border-color: #ccc; background: #fff; border-radius: 0; }
+  .page.tool.view-songs .sg-sheet-head { border-bottom-color: #bbb; }
+  .page.tool.view-songs .sg-sheet-head h2,
+  .page.tool.view-songs .sg-sheet-part,
+  .page.tool.view-songs .sg-sheet-bars,
+  .page.tool.view-songs .sg-sheet-text,
+  .page.tool.view-songs .sg-sheet-drums { color: #111; }
+  .page.tool.view-songs .sg-sheet-artist { color: #333; }
+  .page.tool.view-songs .sg-sheet-sum,
+  .page.tool.view-songs .sg-sheet-drums-sm,
+  .page.tool.view-songs .sg-sheet-drums-lg { color: #0b5f55; }
+  .page.tool.view-songs .sg-sheet-row { border-bottom-color: #ddd; grid-template-columns: 10rem 4.6rem minmax(0, 1fr); }
+  .page.tool.view-songs .sg-sheet-full,
+  .page.tool.view-songs .sg-sheet-bars-lg,
+  .page.tool.view-songs .sg-sheet-drums-lg { display: inline !important; }
+  .page.tool.view-songs .sg-sheet-abbr,
+  .page.tool.view-songs .sg-sheet-bars-sm,
+  .page.tool.view-songs .sg-sheet-drums-sm { display: none !important; }
+}
