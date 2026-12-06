@@ -158,7 +158,14 @@ test("1.6 Neu-Popup nur mit nativer Hülle, nach Update von 1.5", async () => {
 
   const nat = { ...base };
   const r = await pick(nat, "", { native: true });
-  assert.equal(r.first, "whatsnew");
-  assert.equal(r.m.currentHighlights()?.de.title, "Neu in Schlagfertig 1.6 🥁");
-  assert.equal(JSON.parse(nat["sf.v1.lastVersion"] || "null")?.v, "1.5.0"); // erst merken, wenn das Popup gezeigt wurde
+  const cur = HIGHLIGHTS[minorKey(APP_VERSION)];
+  if (cur) {
+    assert.equal(r.first, "whatsnew");
+    assert.equal(r.m.currentHighlights()?.de.title, `Neu in Schlagfertig ${minorKey(APP_VERSION)} 🥁`);
+    assert.equal(JSON.parse(nat["sf.v1.lastVersion"] || "null")?.v, "1.5.0"); // erst merken, wenn das Popup gezeigt wurde
+  } else {
+    // Minor ohne eigenen „Neu“-Eintrag (z. B. 1.7): kein Popup, Version wird still gemerkt
+    assert.equal(r.first, null);
+    assert.equal(r.m.currentHighlights(), null);
+  }
 });
