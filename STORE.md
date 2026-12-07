@@ -49,7 +49,7 @@ Apple lehnt oft „nur eine Website“ ab. Dagegen: Offline (gebündeltes `dist`
 
 - Google-Play-Konto (~25 $ einmalig)
 - Application ID: `de.schlagfertig.app`
-- Cloud-Build: GitHub → Actions → „Android App Bundle (.aab)“ → Run workflow (`.github/workflows/android-aab.yml`). Ergebnis: Artefakt `schlagfertig-control-aab` (`app-release.aab`), versionCode = Run-Nummer, versionName `1.0.<Run>`.
+- Cloud-Build: GitHub → Actions → „Android App Bundle (.aab)“ → Run workflow (`.github/workflows/android-aab.yml`). Ergebnis: Artefakt `schlagfertig-control-aab` (`app-release.aab`), versionCode = Run-Nummer (immer > 6), versionName aus `package.json` (z. B. `1.7.0`).
 - Target SDK 36 (Play-Pflicht seit 31.08.2026): der Workflow setzt compile/targetSdk 36 und AGP 8.9.1 (Capacitor 7 bringt nur 35 mit).
 - Signatur: Upload-Key (Play App Signing), Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Keystore sicher aufbewahren (Verlust → Upload-Key-Reset bei Google nötig).
 - Adaptive Icons: `assets/icon-foreground.png` (App-Icon V2, Ring = 60 % der Fläche, in der Safe Zone) + `assets/icon-background.png` (`#161a1d`).
@@ -86,7 +86,7 @@ Konfiguration liegt in `capacitor.config.json` (JSON statt TS, damit die Capacit
 - `@capacitor/app` — App-Lifecycle
 - `@capgo/native-purchases` `7.19.x` — Einmal-Kauf und Jahresabo (iOS). Die 8.x-Linie des Plugins verlangt Capacitor 8; diese App bleibt bei Capacitor 7. Kein extra Konto (StoreKit 2 und Play Billing direkt).
 
-Nach `npx cap add ios`: `node scripts/storeNative.mjs ios` (Podfile und Xcode-Ziel auf iOS 15, StoreKit 2). Nach `npx cap add android`: `node scripts/storeNative.mjs android` (Recht `com.android.vending.BILLING`). Der Android-Workflow macht den Android-Schritt selbst.
+Nach `npx cap add ios`: `node scripts/storeNative.mjs ios` (Podfile und Xcode-Ziel auf iOS 15, StoreKit 2). Nach `npx cap add android`: `node scripts/storeNative.mjs android` (Recht `com.android.vending.BILLING`, Kamera/Mikrofon für Clip, und im Plugin: beim Abo wird das Gratis-Test-Angebot bevorzugt). Der Android-Workflow macht den Android-Schritt selbst.
 
 ## Icons und Splash im Cloud-Build
 
@@ -105,14 +105,26 @@ Kein Eintrag in `package.json` nötig (läuft per `npx`). Das schreibt `AppIcon.
 
 Wichtig: Die Datei muss `icon-only.png` heißen. Ein `assets/icon.png` oder `assets/logo.png` behandelt das Tool als Logo („Easy Mode“) und baut daraus eigene Splashes auf weißem Grund. Für Android liegen `icon-foreground.png` + `icon-background.png` (adaptive Icons) bereit; der Android-Workflow ruft `--android` auf.
 
-### Jahresabo (nur iOS)
+### Jahresabo (iOS und Android)
 
-Zweiter Weg neben der Vollversion, in App Store Connect als automatisch erneuerndes Abo. Produkt-ID `de.schlagfertig.control.yearly` (nur in `SUB_PRODUCT_ID`, `src/lib/demo.js`), Abo-Gruppe „Schlagfertig Vollzugang“, 1 Jahr, 14 Tage Gratis-Test als Einführungsangebot. Vollversion ODER aktives Abo schaltet dasselbe frei (`entitlementFromPurchases`, `src/lib/iap.js`); bisherige Käufer und eingelöste Offer-Codes bleiben frei. Auf Android und im Browser gibt es das Abo nicht (die Kaufseite zeigt dort nur die Vollversion).
+Zweiter Weg neben der Vollversion, in App Store Connect als automatisch erneuerndes Abo. Produkt-ID `de.schlagfertig.control.yearly` (nur in `SUB_PRODUCT_ID`, `src/lib/demo.js`), Abo-Gruppe „Schlagfertig Vollzugang“, 1 Jahr, 14 Tage Gratis-Test als Einführungsangebot. Vollversion ODER aktives Abo schaltet dasselbe frei (`entitlementFromPurchases`, `src/lib/iap.js`); bisherige Käufer und eingelöste Offer-Codes bleiben frei. Im Browser gibt es das Abo nicht (die Kaufseite zeigt dort nur die Vollversion).
 
 - Kaufseite (iOS-App): „Für immer“ und „Jahresabo“, dazu Verlängerung, Kündigungshinweis (jederzeit in den Apple-ID-Einstellungen, mindestens 24 Stunden vor Ablauf), Nutzungsbedingungen (Apple-Standard-EULA), Datenschutz, Kauf wiederherstellen (App Review 3.1.2).
 - Preis, Dauer und Gratis-Testphase kommen aus dem Store-Produkt (`src/lib/subscriptionText.js`), nie aus dem Code. Fehlt eine Angabe, steht ein Ersatztext („Preis zeigt Apple beim Abonnieren“, „Gilt für dich eine Gratis-Testphase, zeigt Apple sie vor der Bestätigung.“).
 - `@capgo/native-purchases` 7.19.3 liefert auf iOS für ein Produkt nur Preis, Titel und Beschreibung. Der iOS-Workflow ergänzt deshalb vor dem Xcode-Build `subscriptionPeriod` und `introductoryPrice` im Swift-Code des Plugins (`applyNativePurchasesSubscriptionInfo`, `scripts/storeNative.mjs`; Felder wie im Plugin 8.x). Scheitert das (Plugin-Quelle geändert), bricht der Lauf ab.
 - Sofort freischalten: Plugin-Event `transactionUpdated` (StoreKit `Transaction.updates`), Capacitor `resume` und `visibilitychange` lösen eine neue Prüfung aus (`watchEntitlement`). Beim Zurückkehren sperrt nur ein abgelaufenes Abo wieder zu; Vollversion und Codes bleiben offen.
+
+### Google Play: Produkte (Play Console › Monetarisieren)
+
+Die IDs stehen im Code nur in `src/lib/demo.js` und müssen in der Play Console genau so angelegt werden:
+
+- **In-App-Produkt (einmalig):** `de.schlagfertig.control.full` – „Vollversion“, 12,99 € (wie iOS), aktiv.
+- **Abo:** Produkt-ID `de.schlagfertig.control.yearly` – „Jahresabo“.
+  - **Basis-Abo (Base Plan):** `yearly` (`SUB_BASE_PLAN_ID`), automatische Verlängerung, Abrechnungszeitraum 1 Jahr, 4,99 € (wie iOS), aktiv.
+  - **Angebot (Offer):** `trial-14d` (`SUB_TRIAL_OFFER_ID`) am Basis-Abo `yearly`, Berechtigung „Neukunden – hatte dieses Abo noch nie“, eine Phase „Kostenloser Testzeitraum“ 14 Tage, aktiv.
+- Die App zeigt den Abo-Preis vom Basis-Abo. „Gratis testen“ erscheint nur, wenn Google dem Nutzer ein Gratis-Angebot liefert (Tageszahl nennt Google dem Plugin nicht, deshalb steht dort „Gratis-Testphase“ ohne Zahl).
+- Auf Android liefert Play Billing kein Ablaufdatum: Ein Abo gilt, solange Google es in den Käufen meldet (auch gekündigt bis zum Laufzeitende). „Abo verwalten“ öffnet Google Play › Abos.
+- Lizenztester (Play Console › Einstellungen › Lizenztests) kaufen ohne Abbuchung; Test-Abos verlängern sich dort in Minuten statt Jahren.
 
 ## iOS-Cloud-Build → TestFlight
 
