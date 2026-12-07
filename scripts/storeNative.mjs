@@ -13,6 +13,73 @@ export function ensureBillingPermission(xml) {
   return text.replace(/<manifest\b[^>]*>/, (tag) => `${tag}\n${line}`);
 }
 
+// Clip nimmt Video mit Ton auf: Android-WebView braucht dafür Kamera- und Mikrofon-Rechte (aus PR #46).
+const MEDIA_PERMISSIONS = [
+  "android.permission.CAMERA",
+  "android.permission.RECORD_AUDIO",
+  "android.permission.MODIFY_AUDIO_SETTINGS",
+];
+
+export function ensureMediaPermissions(xml) {
+  let text = String(xml || "");
+  if (!/<manifest\b[^>]*>/.test(text)) return text;
+  const missing = MEDIA_PERMISSIONS.filter((name) => !text.includes(`"${name}"`));
+  if (!missing.length) return text;
+  const lines = missing.map((name) => `    <uses-permission android:name="${name}" />`).join("\n");
+  const feature = text.includes("android.hardware.camera")
+    ? ""
+    : '\n    <uses-feature android:name="android.hardware.camera" android:required="false" />';
+  return text.replace(/<manifest\b[^>]*>/, (tag) => `${tag}\n${lines}${feature}`);
+}
+
+// Play Billing: Das Plugin (7.19.3) nimmt beim Abo das ERSTE Angebot des Basis-Abos, egal ob das
+// Gratis-Test-Angebot dabei ist. Google liefert nur Angebote, für die der Nutzer berechtigt ist.
+// Wir nehmen deshalb bevorzugt ein Angebot mit Offer-ID (Gratis-Test), sonst das Basis-Abo.
+const OFFER_MARKER = "// SF: Gratis-Test-Angebot bevorzugen";
+const OFFER_OLD = `                                    if (offerDetails.getBasePlanId().equals(planIdentifier)) {
+                                        selectedOfferDetails = offerDetails;
+                                        Log.d(TAG, "Found matching plan: " + planIdentifier);
+                                        break;
+                                    }`;
+const OFFER_NEW = `                                    if (offerDetails.getBasePlanId().equals(planIdentifier)) {
+                                        ${OFFER_MARKER}
+                                        if (offerDetails.getOfferId() != null) {
+                                            selectedOfferDetails = offerDetails;
+                                            Log.d(TAG, "Found offer for plan: " + planIdentifier + " / " + offerDetails.getOfferId());
+                                            break;
+                                        }
+                                        if (selectedOfferDetails == null) {
+                                            selectedOfferDetails = offerDetails;
+                                            Log.d(TAG, "Found matching plan: " + planIdentifier);
+                                        }
+                                    }`;
+
+/** null = Anker nicht gefunden (Plugin-Quelle geändert). */
+export function ensurePreferTrialOffer(java) {
+  const text = String(java || "");
+  if (text.includes(OFFER_MARKER)) return text;
+  if (!text.includes(OFFER_OLD)) return null;
+  return text.replace(OFFER_OLD, OFFER_NEW);
+}
+
+export function applyNativePurchasesTrialOffer(
+  javaPath = "node_modules/@capgo/native-purchases/android/src/main/java/ee/forgr/nativepurchases/NativePurchasesPlugin.java",
+) {
+  if (!existsSync(javaPath)) {
+    console.error(`Datei fehlt: ${javaPath}`);
+    return 1;
+  }
+  const prev = readFileSync(javaPath, "utf8");
+  const next = ensurePreferTrialOffer(prev);
+  if (next == null) {
+    console.error("Plugin-Quelle hat sich geändert: Anker für die Angebotswahl nicht gefunden");
+    return 1;
+  }
+  if (next !== prev) writeFileSync(javaPath, next);
+  console.log("Plugin: Gratis-Test-Angebot wird beim Abo bevorzugt");
+  return 0;
+}
+
 export function deploymentTargetFromPodspec(text) {
   const found = [...String(text || "").matchAll(/\.ios\.deployment_target\s*=\s*['"](\d+(?:\.\d+)?)['"]/g)]
     .map((m) => Number.parseFloat(m[1]))
@@ -460,6 +527,8 @@ function cliCommand() {
 const cmd = cliCommand();
 if (cmd === "android") {
   if (patchFile("android/app/src/main/AndroidManifest.xml", ensureBillingPermission) == null) process.exitCode = 1;
+  if (patchFile("android/app/src/main/AndroidManifest.xml", ensureMediaPermissions) == null) process.exitCode = 1;
+  if (applyNativePurchasesTrialOffer() !== 0) process.exitCode = 1;
 } else if (cmd === "ios") {
   process.exitCode = applyIosDeploymentTarget();
 }

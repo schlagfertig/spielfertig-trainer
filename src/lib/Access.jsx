@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getLang, t } from "./i18n.js";
-import { accessInfo, iosApp, isUnlocked, nativeApp, purchaseFullVersion, unlockSource } from "./demo.js";
+import { accessInfo, isUnlocked, nativeApp, purchaseFullVersion, storeKind, subsApp, unlockSource } from "./demo.js";
 import { buyYearly, openManageSubscriptions, refreshEntitlement, restoreFullVersion, watchEntitlement } from "./iap.js";
 import { refreshSandboxStore, setTestIgnoreFullPref, showTestIgnoreSwitch, testIgnoreFullPref } from "./storeEnv.js";
 import { accessStatus } from "./accessText.js";
@@ -16,7 +16,9 @@ export function Access({ onChange, price, sub = null, subPrice = null, onOpenLeg
   const [note, setNote] = useState("");
   const lang = getLang();
   const native = nativeApp();
-  const ios = iosApp();
+  // Zwei Wege (Vollversion + Jahresabo) in iOS und Android; store wählt Apple- oder Google-Texte.
+  const ios = subsApp();
+  const store = storeKind();
 
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
@@ -104,6 +106,7 @@ export function Access({ onChange, price, sub = null, subPrice = null, onOpenLeg
           subPrice={subPrice}
           busy={busy}
           ios={ios}
+          store={store}
           showLegal={ios}
           idPrefix="access-opt"
           onBuy={buy}
@@ -121,7 +124,9 @@ export function Access({ onChange, price, sub = null, subPrice = null, onOpenLeg
       {manage ? (
         <p className="access-hint">{st.kind === "trial"
           ? t("Kündigen kannst du sofort über „Abo verwalten“. Die Testphase läuft trotzdem bis zum Ende, und es wird nichts abgebucht.")
-          : t("Kündigen und ändern kannst du jederzeit in den Einstellungen deiner Apple-ID (Abonnements).")}</p>
+          : store === "android"
+            ? t("Kündigen und ändern kannst du jederzeit bei Google Play (Zahlungen und Abos › Abos).")
+            : t("Kündigen und ändern kannst du jederzeit in den Einstellungen deiner Apple-ID (Abonnements).")}</p>
       ) : null}
       {showTestIgnoreSwitch() ? (
         <div className="access-testmode">

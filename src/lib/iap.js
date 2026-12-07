@@ -1,10 +1,12 @@
-// Einmal-Kauf der Vollversion und Jahresabo (nur iOS) über @capgo/native-purchases (Capacitor 7).
-// iOS: StoreKit 2. Android: Play Billing, Vollversion mit derselben Produkt-ID, nicht verbrauchbar.
+// Einmal-Kauf der Vollversion und Jahresabo über @capgo/native-purchases (Capacitor 7).
+// iOS: StoreKit 2. Android: Play Billing, Vollversion und Abo mit denselben Produkt-IDs,
+// Abo dort zusätzlich mit Basis-Abo (SUB_BASE_PLAN_ID) und Gratis-Test-Angebot.
 // Vollversion ODER aktives Abo = dieselbe Freischaltung (entitlementFromPurchases).
 // Das Plugin wird nur in der nativen Hülle geladen. Web und Tests rufen es nicht auf.
 
 import {
-  FULL_PRODUCT_ID, SUB_PRODUCT_ID, TESTER_UNLOCK, iosApp, nativeApp, setAccessInfo, setUnlockSource, setUnlocked, unlockSource,
+  FULL_PRODUCT_ID, SUB_BASE_PLAN_ID, SUB_PRODUCT_ID, TESTER_UNLOCK, androidApp, iosApp, nativeApp, setAccessInfo, setUnlockSource, setUnlocked,
+  subsApp, unlockSource,
 } from "./demo.js";
 import { isTestIgnoreFullActive } from "./storeEnv.js";
 
@@ -63,7 +65,11 @@ export function subscriptionActive(p, now = Date.now()) {
   if (p.isActive === true) return true;
   if (p.isActive === false) return false;
   const until = Date.parse(p.expirationDate);
-  return Number.isFinite(until) && until > now;
+  if (Number.isFinite(until)) return until > now;
+  // Android (Play Billing): getPurchases liefert nur Abos, die gerade gelten (auch gekündigt bis zum
+  // Laufzeitende), ohne Ablaufdatum. purchaseState "1" = gekauft; "2" (offen) zählt nicht.
+  if (androidApp() && p.purchaseState != null) return String(p.purchaseState) === "1" || String(p.purchaseState) === "PURCHASED";
+  return false;
 }
 
 export function ownsActiveSubscription(purchases, now = Date.now()) {
@@ -162,12 +168,57 @@ export function priceFromProducts(products, storefront, id = FULL_PRODUCT_ID) {
 }
 
 async function fetchPurchases() {
-  const { NativePurchases, PURCHASE_TYPE } = await loadPlugin();
-  // iOS liefert Käufe und Abos in einer Liste (productType gilt nur für Android).
-  const { purchases } = await NativePurchases.getPurchases(iosApp() ? {} : {
-    productType: PURCHASE_TYPE.INAPP,
-  });
+  const { NativePurchases } = await loadPlugin();
+  // Ohne productType: iOS liefert Käufe und Abos in einer Liste, Android fragt beides ab (inapp + subs).
+  const { purchases } = await NativePurchases.getPurchases({});
   return Array.isArray(purchases) ? purchases : [];
+}
+
+// Android: getProducts liefert für ein Abo je Angebot einen Eintrag (identifier = Basis-Abo,
+// planIdentifier = Abo-Produkt, offerId = null beim Basis-Abo, sonst das Angebot). Daraus wird ein
+// Produkt wie bei iOS: Preis vom Basis-Abo, Gratis-Test nur, wenn Google ein Gratis-Angebot für
+// genau diesen Nutzer liefert (Dauer sagt das Plugin nicht, deshalb ohne Tageszahl).
+export function androidSubProduct(entries) {
+  const list = (Array.isArray(entries) ? entries : []).filter((p) => p && (
+    p.planIdentifier === SUB_PRODUCT_ID || (!p.planIdentifier && p.identifier === SUB_BASE_PLAN_ID)
+  ));
+  const ours = list.filter((p) => !p.identifier || p.identifier === SUB_BASE_PLAN_ID);
+  const pool = ours.length ? ours : list;
+  if (!pool.length) return null;
+  const base = pool.find((p) => p.offerId == null) || null;
+  const freeOffer = pool.some((p) => p.offerId != null && Number(p.price) === 0);
+  const priced = base || pool.find((p) => Number(p.price) > 0) || null;
+  if (!priced) return null;
+  return {
+    identifier: SUB_PRODUCT_ID,
+    title: priced.title || "",
+    priceString: priced.priceString || "",
+    price: priced.price,
+    currencyCode: priced.currencyCode || "",
+    // Das Basis-Abo ist jährlich (Play Console, SUB_BASE_PLAN_ID).
+    subscriptionPeriod: { numberOfUnits: 1, unit: 3 },
+    introductoryPrice: freeOffer ? { price: 0, androidFreeOffer: true } : null,
+  };
+}
+
+async function readAndroidStoreInfo(NativePurchases, PURCHASE_TYPE, storefront) {
+  // Getrennt abfragen: fehlt ein Produkt in der Play Console, lehnt das Plugin die ganze Abfrage ab.
+  let full = [];
+  let subEntries = [];
+  try {
+    const r = await NativePurchases.getProducts({ productIdentifiers: [FULL_PRODUCT_ID], productType: PURCHASE_TYPE.INAPP });
+    full = Array.isArray(r?.products) ? r.products : [];
+  } catch { full = []; }
+  try {
+    const r = await NativePurchases.getProducts({ productIdentifiers: [SUB_PRODUCT_ID], productType: PURCHASE_TYPE.SUBS });
+    subEntries = Array.isArray(r?.products) ? r.products : [];
+  } catch { subEntries = []; }
+  const sub = androidSubProduct(subEntries);
+  return {
+    price: priceFromProducts(full, storefront),
+    sub,
+    subPrice: sub ? priceFromProducts([sub], storefront, SUB_PRODUCT_ID) : null,
+  };
 }
 
 async function readStoreInfo() {
@@ -178,6 +229,7 @@ async function readStoreInfo() {
   if (typeof NativePurchases.getStorefront === "function") {
     try { storefront = await NativePurchases.getStorefront(); } catch { storefront = null; }
   }
+  if (androidApp()) return readAndroidStoreInfo(NativePurchases, PURCHASE_TYPE, storefront);
   const withSub = iosApp();
   const { products } = await NativePurchases.getProducts({
     productIdentifiers: withSub ? [FULL_PRODUCT_ID, SUB_PRODUCT_ID] : [FULL_PRODUCT_ID],
@@ -323,9 +375,21 @@ export async function buyFullVersion() {
   }
 }
 
-// Jahresabo kaufen (nur iOS). Das Kaufblatt von Apple zeigt Preis, Testphase und Verlängerung.
+// Android: Play Billing braucht beim Abo das Basis-Abo (planIdentifier). iOS: nicht gesetzt.
+export function yearlyPurchaseOptions(PURCHASE_TYPE, android = androidApp()) {
+  const opts = {
+    productIdentifier: SUB_PRODUCT_ID,
+    productType: PURCHASE_TYPE.SUBS,
+    quantity: 1,
+    isConsumable: false,
+  };
+  if (android) opts.planIdentifier = SUB_BASE_PLAN_ID;
+  return opts;
+}
+
+// Jahresabo kaufen (iOS und Android). Das Kaufblatt von Apple bzw. Google zeigt Preis, Testphase und Verlängerung.
 export async function buyYearly() {
-  if (!iosApp()) {
+  if (!subsApp()) {
     return { ok: false, reason: "not-native", productId: SUB_PRODUCT_ID };
   }
   try {
@@ -334,12 +398,7 @@ export async function buyYearly() {
     if (!support?.isBillingSupported) {
       return { ok: false, reason: "unavailable", productId: SUB_PRODUCT_ID };
     }
-    const tx = await NativePurchases.purchaseProduct({
-      productIdentifier: SUB_PRODUCT_ID,
-      productType: PURCHASE_TYPE.SUBS,
-      quantity: 1,
-      isConsumable: false,
-    });
+    const tx = await NativePurchases.purchaseProduct(yearlyPurchaseOptions(PURCHASE_TYPE));
     if (!transactionGrantsSub(tx)) {
       // Die Antwort ist nicht eindeutig: im Store nachsehen, bevor wir „nicht geklappt“ sagen.
       try {
@@ -361,9 +420,9 @@ export async function buyYearly() {
   }
 }
 
-// Apple-ID-Einstellungen für Abos (kündigen, ändern). Nur iOS.
+// Abos verwalten (kündigen, ändern): iOS Apple-ID-Einstellungen, Android Google Play › Abos.
 export async function openManageSubscriptions() {
-  if (!iosApp()) return false;
+  if (!subsApp()) return false;
   try {
     const { NativePurchases } = await loadPlugin();
     await NativePurchases.manageSubscriptions();

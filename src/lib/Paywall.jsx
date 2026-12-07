@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { getLang, t } from "./i18n.js";
-import { DEMO_ON, EULA_URL, TESTER_UNLOCK, accessInfo, fallbackPrice, iosApp, isUnlocked, purchaseFullVersion, unlockCodeOk, unlockSource } from "./demo.js";
+import { DEMO_ON, EULA_URL, TESTER_UNLOCK, accessInfo, fallbackPrice, isUnlocked, purchaseFullVersion, storeKind, subsApp, unlockCodeOk, unlockSource } from "./demo.js";
 import { buyYearly, openManageSubscriptions, restoreFullVersion } from "./iap.js";
 import { subscriptionOffer } from "./subscriptionText.js";
 import { accessStatus } from "./accessText.js";
 
 // Kauf-Blatt. Kaufen ruft purchaseFullVersion (in der nativen Hülle das Apple- bzw. Play-Kaufblatt).
 // Preis ist der Store-String, sonst fallbackPrice.
-// In der iOS-App gibt es zwei Wege: „Für immer“ (Vollversion) und „Jahresabo“. Abo-Preis, Dauer und
+// In der iOS- und der Android-App gibt es zwei Wege: „Für immer“ (Vollversion) und „Jahresabo“. Abo-Preis, Dauer und
 // Testphase kommen aus dem Store-Produkt (sub, subPrice), siehe subscriptionText.js.
 // onOpenLegal("datenschutz") öffnet die In-App-Datenschutzseite.
 export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = null, onOpenLegal }) {
@@ -20,7 +20,9 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
   closeRef.current = onClose;
   // Schon freigeschaltet (Kauf oder Wiederherstellen): Status statt Kaufen, damit niemand doppelt zahlt.
   const owned = isUnlocked();
-  const ios = iosApp();
+  // „ios“ heißt hier: zwei Wege (Vollversion + Jahresabo). Gilt für iOS und Android; store wählt die Texte.
+  const ios = subsApp();
+  const store = storeKind();
   const viaSub = owned && unlockSource() === "sub";
   const trialStatus = viaSub ? accessStatus({ unlocked: owned, source: unlockSource(), info: accessInfo(), lang: getLang() }) : null;
   const viaTrial = trialStatus && trialStatus.kind === "trial";
@@ -121,6 +123,7 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
             subPrice={subPrice}
             busy={busy}
             ios={ios}
+            store={store}
             onBuy={buy}
             onSubscribe={subscribe}
           />
@@ -137,18 +140,7 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
         {note ? <p className="paywall-note" role="status">{t(note)}</p> : null}
         <p className="paywall-copy">{t("Danach ist alles offen: Takte ohne Click, alle Rudiments, Hand Control, die schwereren Pyramiden-Stufen, Noten, Drucken der übrigen Übungen, unbegrenzte Hausaufgaben und Karteikarten — eigene Grooves mit mehr als einem Takt, und du speicherst sie.")}</p>
         <p className="paywall-copy">{t("Kostenlos bleiben Erste Übung, No-Stick-Challenge, Tempo halten und Tempo steigern, Lexikon und das Tagebuch. Dazu sechs Rudiments (Single Stroke Roll, Double Stroke Open Roll, Single Paradiddle, Flam, Flam Tap, Drag), die du auch drucken kannst, der Würfel aus diesen sechs, Hand Control 1 und 2, die Rhythmuspyramide in Vierteln, Achteln und 16teln, die ersten zwei Hausaufgaben, die ersten zwei Karteikarten und eigene Grooves mit genau einem Takt zum Ausprobieren.")}</p>
-        {ios ? (
-          <div className="paywall-legal">
-            <p>{t("Jahresabo: Die Zahlung läuft über deine Apple-ID. Das Abo verlängert sich automatisch um ein weiteres Jahr, wenn du nicht mindestens 24 Stunden vor Ablauf des laufenden Zeitraums kündigst. Die Verlängerung wird dir innerhalb von 24 Stunden vor Ablauf berechnet.")}</p>
-            <p>{t("Du verwaltest und kündigst das Abo jederzeit in den Einstellungen deiner Apple-ID (Einstellungen › Apple-ID › Abonnements). Eine Gratis-Testphase gibt es nur, wenn du sie noch nicht genutzt hast.")}</p>
-            <p>{t("Kündigst du während der Gratis-Testphase, behältst du sie bis zum Ende und es wird nichts abgebucht.")}</p>
-            <p className="paywall-legal-links">
-              <a className="paywall-link" href={EULA_URL} target="_blank" rel="noopener noreferrer">{t("Nutzungsbedingungen (EULA)")}</a>
-              <span aria-hidden="true"> · </span>
-              <button type="button" className="paywall-link" onClick={() => onOpenLegal?.("datenschutz")}>{t("Datenschutz")}</button>
-            </p>
-          </div>
-        ) : null}
+        {ios ? <SubscriptionLegal store={store} onOpenLegal={onOpenLegal} /> : null}
         {TESTER_UNLOCK ? (
           <div className="paywall-tester">
             <div className="paywall-tester-kicker">{t("Für Tester")}</div>
@@ -177,10 +169,10 @@ export function DemoPaywall({ onClose, onUnlock, price, sub = null, subPrice = n
 }
 
 // Kauf-Optionen (Einmalkauf + Jahresabo), gemeinsam für das Kauf-Blatt und „Mein Zugang“.
-export function PurchaseOptions({ price, sub = null, subPrice = null, busy = false, ios = false, showLegal = false, idPrefix = "paywall-opt", onBuy, onSubscribe, onOpenLegal }) {
+export function PurchaseOptions({ price, sub = null, subPrice = null, busy = false, ios = false, store = "ios", showLegal = false, idPrefix = "paywall-opt", onBuy, onSubscribe, onOpenLegal }) {
   const shownPrice = price || fallbackPrice(getLang());
   const lang = getLang();
-  const offer = subscriptionOffer(sub, lang, subPrice);
+  const offer = subscriptionOffer(sub, lang, subPrice, store);
   return (
     <>
       {ios ? (
@@ -211,22 +203,39 @@ export function PurchaseOptions({ price, sub = null, subPrice = null, busy = fal
           <p className="paywall-sub">{t("Einmalig, kein Abo.")}</p>
         </>
       )}
-      {ios && showLegal ? (
-        <div className="paywall-legal">
-          <p>{t("Jahresabo: Die Zahlung läuft über deine Apple-ID. Das Abo verlängert sich automatisch um ein weiteres Jahr, wenn du nicht mindestens 24 Stunden vor Ablauf des laufenden Zeitraums kündigst. Die Verlängerung wird dir innerhalb von 24 Stunden vor Ablauf berechnet.")}</p>
-          <p>{t("Du verwaltest und kündigst das Abo jederzeit in den Einstellungen deiner Apple-ID (Einstellungen › Apple-ID › Abonnements). Eine Gratis-Testphase gibt es nur, wenn du sie noch nicht genutzt hast.")}</p>
-          <p>{t("Kündigst du während der Gratis-Testphase, behältst du sie bis zum Ende und es wird nichts abgebucht.")}</p>
-          <p className="paywall-legal-links">
-            <a className="paywall-link" href={EULA_URL} target="_blank" rel="noopener noreferrer">{t("Nutzungsbedingungen (EULA)")}</a>
-            <span aria-hidden="true"> · </span>
-            <button type="button" className="paywall-link" onClick={() => onOpenLegal?.("datenschutz")}>{t("Datenschutz")}</button>
-          </p>
-        </div>
-      ) : null}
+      {ios && showLegal ? <SubscriptionLegal store={store} onOpenLegal={onOpenLegal} /> : null}
     </>
   );
 }
 
+// Pflichttexte zum Jahresabo. iOS: Apple-ID und Apples EULA (App Review 3.1.2), unverändert.
+// Android: Google Play, verwalten über Google Play › Abos, ohne Apple-EULA.
+export function SubscriptionLegal({ store = "ios", onOpenLegal }) {
+  if (store === "android") {
+    return (
+      <div className="paywall-legal">
+        <p>{t("Jahresabo: Die Zahlung läuft über dein Google-Konto bei Google Play. Das Abo verlängert sich automatisch um ein weiteres Jahr, bis du es kündigst.")}</p>
+        <p>{t("Du verwaltest und kündigst das Abo jederzeit bei Google Play (Play Store › Profil › Zahlungen und Abos › Abos). Eine Gratis-Testphase gibt es nur, wenn du sie noch nicht genutzt hast.")}</p>
+        <p>{t("Kündigst du während der Gratis-Testphase, behältst du sie bis zum Ende und es wird nichts abgebucht.")}</p>
+        <p className="paywall-legal-links">
+          <button type="button" className="paywall-link" onClick={() => onOpenLegal?.("datenschutz")}>{t("Datenschutz")}</button>
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="paywall-legal">
+      <p>{t("Jahresabo: Die Zahlung läuft über deine Apple-ID. Das Abo verlängert sich automatisch um ein weiteres Jahr, wenn du nicht mindestens 24 Stunden vor Ablauf des laufenden Zeitraums kündigst. Die Verlängerung wird dir innerhalb von 24 Stunden vor Ablauf berechnet.")}</p>
+      <p>{t("Du verwaltest und kündigst das Abo jederzeit in den Einstellungen deiner Apple-ID (Einstellungen › Apple-ID › Abonnements). Eine Gratis-Testphase gibt es nur, wenn du sie noch nicht genutzt hast.")}</p>
+      <p>{t("Kündigst du während der Gratis-Testphase, behältst du sie bis zum Ende und es wird nichts abgebucht.")}</p>
+      <p className="paywall-legal-links">
+        <a className="paywall-link" href={EULA_URL} target="_blank" rel="noopener noreferrer">{t("Nutzungsbedingungen (EULA)")}</a>
+        <span aria-hidden="true"> · </span>
+        <button type="button" className="paywall-link" onClick={() => onOpenLegal?.("datenschutz")}>{t("Datenschutz")}</button>
+      </p>
+    </div>
+  );
+}
 
 function buyNote(res) {
   if (res?.reason === "cancel") return "Kauf abgebrochen.";

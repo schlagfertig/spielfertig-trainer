@@ -158,6 +158,9 @@ export const EN2 = {
   "Vollversion oder Jahresabo ansehen": "See full version or annual subscription",
   "Dein Kauf ist wiederhergestellt.": "Your purchase has been restored.",
   "Kündigen und ändern kannst du jederzeit in den Einstellungen deiner Apple-ID (Abonnements).": "You can cancel or change it any time in your Apple ID settings (Subscriptions).",
+  "Kündigen und ändern kannst du jederzeit bei Google Play (Zahlungen und Abos › Abos).": "You can cancel or change it any time in Google Play (Payments & subscriptions › Subscriptions).",
+  "Jahresabo: Die Zahlung läuft über dein Google-Konto bei Google Play. Das Abo verlängert sich automatisch um ein weiteres Jahr, bis du es kündigst.": "Yearly subscription: payment is charged to your Google account via Google Play. The subscription renews automatically for another year until you cancel it.",
+  "Du verwaltest und kündigst das Abo jederzeit bei Google Play (Play Store › Profil › Zahlungen und Abos › Abos). Eine Gratis-Testphase gibt es nur, wenn du sie noch nicht genutzt hast.": "You can manage and cancel the subscription at any time in Google Play (Play Store › Profile › Payments & subscriptions › Subscriptions). A free trial is only available if you haven't used it before.",
   "Testmodus: Vollversion ignorieren": "Test mode: ignore full version",
   "Nur ein TestFlight-Testmodus. An Apple wird nichts gelöscht.": "This is a TestFlight test mode and deletes nothing at Apple.",
 
