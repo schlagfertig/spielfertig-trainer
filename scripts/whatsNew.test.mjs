@@ -8,10 +8,10 @@ import { APP_VERSION } from "../src/lib/version.js";
 
 const H = { "1.1": {}, "2.0": {} };
 
-test("Version: package.json = APP_VERSION, Highlights für die aktuelle Minor-Version auf DE und EN", () => {
+test("Version: package.json = APP_VERSION, Highlights 1.4 bleiben auf DE und EN", () => {
   assert.equal(JSON.parse(readFileSync(new URL("../package.json", import.meta.url))).version, APP_VERSION);
-  const h = HIGHLIGHTS[minorKey(APP_VERSION)];
-  assert.ok(h, "HIGHLIGHTS fehlt");
+  const h = HIGHLIGHTS["1.4"];
+  assert.ok(h, "HIGHLIGHTS 1.4 fehlt");
   for (const l of ["de", "en"]) {
     assert.ok(h[l].title && h[l].lines.length && h[l].go && h[l].later, l);
   }
@@ -23,6 +23,13 @@ test("Version: package.json = APP_VERSION, Highlights für die aktuelle Minor-Ve
   assert.equal(h.en.go, "Go to Journal");
   assert.equal(h.action, "diary");
   assert.equal(h.preset, undefined);
+  // Aktuelle Minor ohne eigenen „Neu“-Eintrag (z. B. 1.7): still merken, kein leeres Popup
+  const cur = HIGHLIGHTS[minorKey(APP_VERSION)];
+  if (cur) {
+    for (const l of ["de", "en"]) {
+      assert.ok(cur[l].title && cur[l].lines.length && cur[l].go && cur[l].later, l);
+    }
+  }
 });
 
 test("minorKey", () => {
@@ -54,6 +61,8 @@ async function pick(store, search = "", opts) {
   return { first: m.startModal(opts), again: m.startModal(opts), m };
 }
 const J = JSON.stringify;
+// Ohne „Neu“-Eintrag für die aktuelle Minor-Version (z. B. 1.7) bleibt das Popup still.
+const WN = HIGHLIGHTS[minorKey(APP_VERSION)] ? "whatsnew" : null;
 
 test("Start-Popup: Erfolg > Einwilligung > Neu; höchstens eins pro Start", async () => {
   // Update von 1.0 (Begrüßung schon gesehen), Einwilligung noch offen → erst Einwilligung, Neu beim nächsten Start
@@ -63,7 +72,7 @@ test("Start-Popup: Erfolg > Einwilligung > Neu; höchstens eins pro Start", asyn
   assert.equal(r.again, "consent"); // gleiche Entscheidung, kein zweites Popup
   s["sf.v1.feedback"] = J({ consent: false });
   r = await pick(s);
-  assert.equal(r.first, "whatsnew");
+  assert.equal(r.first, WN);
   r.m.markWhatsNewSeen();
   assert.equal((await pick(s)).first, null);
   // nicht gezeigter Erfolg geht vor
@@ -88,4 +97,19 @@ test("Erfolg mitten in der Sitzung: danach kein Start-Popup", async () => {
   const m = await import(`../src/lib/startModal.js?case=${n++}`);
   m.takeForAchievement();
   assert.equal(m.startModal(), null);
+});
+
+test("Minor ohne eigenen Neu-Eintrag: kein Popup, Version wird still gemerkt", async () => {
+  const cur = HIGHLIGHTS[minorKey(APP_VERSION)];
+  if (cur) return; // z. B. sobald 1.7 eigene Highlights hat
+  const s = {
+    "sf.v1.welcomeSeen": J({ seen: true }),
+    "sf.v1.feedback": J({ consent: false }),
+    "sf.v1.lastVersion": J({ v: "1.4.0" }),
+  };
+  const r = await pick(s);
+  assert.equal(r.first, null);
+  assert.equal(r.m.currentHighlights(), null);
+  assert.equal(JSON.parse(s["sf.v1.lastVersion"]).v, APP_VERSION);
+  assert.deepEqual(decideWhatsNew({ lastSeen: "1.4.0", current: APP_VERSION, highlights: HIGHLIGHTS }), { show: false, record: APP_VERSION });
 });
