@@ -13,10 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      # versionCode = Laufnummer dieses Workflows (steigt immer; letzter Play-Testbuild war 6).
       VERSION_CODE: ${{ github.run_number }}
-      VERSION_NAME: 1.4.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Versionsname aus package.json
+        run: |
+          VERSION_NAME=$(node -p "require('./package.json').version")
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "versionName $VERSION_NAME, versionCode $VERSION_CODE"
+          test "$VERSION_CODE" -gt 6
 
       - uses: actions/setup-node@v4
         with:
@@ -42,7 +49,7 @@ jobs:
       - name: Android-Projekt erzeugen
         run: npx cap add android
 
-      - name: Play Billing
+      - name: Play Billing, Kamera/Mikrofon für Clip, Gratis-Test-Angebot beim Abo
         run: node scripts/storeNative.mjs android
 
       - name: Icons und Splash (assets/)
