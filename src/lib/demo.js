@@ -27,13 +27,30 @@ function nativeShell() {
 export function nativeApp() {
   return nativeShell();
 }
-// Jahresabo gibt es nur in der iOS-App (Android folgt später, dort gibt es das Produkt noch nicht).
 export function iosApp() {
   try {
     return nativeShell() && window.Capacitor?.getPlatform?.() === "ios";
   } catch {
     return false;
   }
+}
+// Android-App (Google Play Billing).
+export function androidApp() {
+  try {
+    return nativeShell() && window.Capacitor?.getPlatform?.() === "android";
+  } catch {
+    return false;
+  }
+}
+// Jahresabo gibt es in der iOS- und in der Android-App (Web: nur Einmalkauf-Anzeige, kein Kauf).
+export function subsApp() {
+  return iosApp() || androidApp();
+}
+// Welcher Store: "ios" (App Store), "android" (Google Play) oder "" (Web/Test).
+export function storeKind() {
+  if (iosApp()) return "ios";
+  if (androidApp()) return "android";
+  return "";
 }
 
 // Live-Check, nicht nur der einmalig gesetzte DEMO_ON-Wert (Tests, Neu-Popup).
@@ -53,6 +70,10 @@ export const FULL_PRODUCT_ID = "de.schlagfertig.control.full";
 // Jahresabo (auto-renewable, Gruppe „Schlagfertig Vollzugang“, 14 Tage Gratis-Test als Einführungsangebot).
 // Vollversion ODER aktives Abo schaltet dasselbe frei. Preis, Dauer und Testphase kommen aus dem Store, nie von hier.
 export const SUB_PRODUCT_ID = "de.schlagfertig.control.yearly";
+// Google Play: Abo-Produkt-ID wie oben, dazu ein Basis-Abo (Base Plan, jährlich, automatische Verlängerung)
+// und ein Gratis-Test-Angebot (Offer, 14 Tage, nur für Neukunden). Play Console muss genau diese IDs haben.
+export const SUB_BASE_PLAN_ID = "yearly";
+export const SUB_TRIAL_OFFER_ID = "trial-14d";
 // Apples Standard-Nutzungsbedingungen (EULA) für das Abo (App Review 3.1.2).
 export const EULA_URL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 // Literal, damit der Store-Build das Code-Feld wegoptimiert (Guideline 3.1.1).

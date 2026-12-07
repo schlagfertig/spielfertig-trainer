@@ -56,6 +56,8 @@ export function readFreeTrial(product, lang) {
   const intro = product && typeof product === "object" ? product.introductoryPrice : null;
   if (!intro || typeof intro !== "object") return null;
   if (Number(intro.price) !== 0) return null;
+  // Android: Google liefert ein Gratis-Angebot, aber das Plugin nennt die Dauer nicht → ohne Zahl.
+  if (intro.androidFreeOffer === true && !intro.subscriptionPeriod) return { period: null, label: "" };
   const sp = readPeriod(intro.subscriptionPeriod);
   if (!sp) return null;
   const count = Number.isFinite(Number(intro.numberOfPeriods)) && Number(intro.numberOfPeriods) > 1 ? Number(intro.numberOfPeriods) : 1;
@@ -86,8 +88,14 @@ function priceText(product) {
  *   cancelHint  Hinweis: sofort kündigen, volle Testphase behalten, keine Zahlung
  *   buyLabel    Text auf dem Knopf
  */
-export function trialCancelHint(lang = "de", lengthLabel = "") {
+export function trialCancelHint(lang = "de", lengthLabel = "", store = "ios") {
   const en = lang === "en";
+  if (store === "android") {
+    const keep = lengthLabel ? (en ? `the full ${lengthLabel}` : `die vollen ${lengthLabel}`) : (en ? "the full trial" : "die volle Testphase");
+    return en
+      ? `You can cancel immediately in Google Play (Subscriptions) and still keep ${keep}. If you cancel before it ends, you will not be charged.`
+      : `Du kannst sofort bei Google Play (Abos) kündigen und behältst trotzdem ${keep}. Wenn du vor dem Ende kündigst, wird nichts abgebucht.`;
+  }
   if (lengthLabel) {
     return en
       ? `You can cancel immediately in your Apple ID settings and still keep the full ${lengthLabel}. If you cancel before it ends, you will not be charged.`
@@ -98,8 +106,10 @@ export function trialCancelHint(lang = "de", lengthLabel = "") {
     : "Du kannst sofort in den Einstellungen deiner Apple-ID kündigen und behältst trotzdem die volle Testphase. Wenn du vor dem Ende kündigst, wird nichts abgebucht.";
 }
 
-export function subscriptionOffer(product, lang = "de", price = null) {
+export function subscriptionOffer(product, lang = "de", price = null, store = "ios") {
   const en = lang === "en";
+  const android = store === "android";
+  const shop = android ? "Google Play" : "Apple";
   const shown = (typeof price === "string" && price.trim()) || priceText(product);
   const period = readPeriod(product && product.subscriptionPeriod);
   const per = period ? perPeriod(period, lang) : (en ? "per year" : "pro Jahr");
@@ -109,12 +119,12 @@ export function subscriptionOffer(product, lang = "de", price = null) {
       loaded: false,
       price: "",
       per: "",
-      priceLine: en ? "Price shown by Apple when you subscribe" : "Preis zeigt Apple beim Abonnieren",
+      priceLine: en ? `Price shown by ${shop} when you subscribe` : `Preis zeigt ${shop} beim Abonnieren`,
       trialLine: en
-        ? "New subscribers may get a free trial. Apple shows whether it applies to you, and the exact price, before you confirm."
-        : "Neue Abonnenten bekommen womöglich eine Gratis-Testphase. Ob sie für dich gilt und was es kostet, zeigt Apple vor der Bestätigung.",
+        ? `New subscribers may get a free trial. ${shop} shows whether it applies to you, and the exact price, before you confirm.`
+        : `Neue Abonnenten bekommen womöglich eine Gratis-Testphase. Ob sie für dich gilt und was es kostet, zeigt ${shop} vor der Bestätigung.`,
       trial: false,
-      cancelHint: trialCancelHint(lang),
+      cancelHint: trialCancelHint(lang, "", store),
       buyLabel: en ? "Subscribe" : "Abonnieren",
     };
   }
@@ -125,11 +135,11 @@ export function subscriptionOffer(product, lang = "de", price = null) {
       price: shown,
       per,
       priceLine,
-      trialLine: en
-        ? `${trial.label} free, then ${priceLine}`
-        : `${trial.label} gratis, danach ${priceLine}`,
+      trialLine: trial.label
+        ? (en ? `${trial.label} free, then ${priceLine}` : `${trial.label} gratis, danach ${priceLine}`)
+        : (en ? `Free trial, then ${priceLine}` : `Gratis-Testphase, danach ${priceLine}`),
       trial: true,
-      cancelHint: trialCancelHint(lang, trial.label),
+      cancelHint: trialCancelHint(lang, trial.label, store),
       buyLabel: en ? "Try free" : "Gratis testen",
     };
   }
@@ -140,8 +150,8 @@ export function subscriptionOffer(product, lang = "de", price = null) {
     priceLine,
     // Das Plugin liefert die Testphase nicht (oder das Produkt hat keine). Nichts behaupten, was wir nicht wissen.
     trialLine: en
-      ? "If a free trial applies to you, Apple shows it before you confirm."
-      : "Gilt für dich eine Gratis-Testphase, zeigt Apple sie vor der Bestätigung.",
+      ? `If a free trial applies to you, ${shop} shows it before you confirm.`
+      : `Gilt für dich eine Gratis-Testphase, zeigt ${shop} sie vor der Bestätigung.`,
     trial: false,
     cancelHint: "",
     buyLabel: en ? "Subscribe" : "Abonnieren",
