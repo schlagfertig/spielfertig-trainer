@@ -6,7 +6,7 @@ import { getLang, t } from "./i18n.js";
 import { loadSession, saveSession } from "./session.js";
 import {
   PART_TYPES, QUICK_BARS, SONGS_KEY, addPart, barsShort, duplicatePart, hasNotes, movePart, newSong, normalizeSongs, nudgeBars, parseBars,
-  partAbbrevs, partLabel, removePart, removeSong, setField, sortSongs, totalBars, updatePart, MAX_FIELD, MAX_TITLE,
+  parseBpm, partAbbrevs, partLabel, removePart, removeSong, setField, sortSongs, totalBars, updatePart, MAX_FIELD, MAX_TITLE,
 } from "./songs.js";
 import { MAX_LINK, ShareError, buildShareLink, decodePayload, encodeSong, extractPayload, hasPendingShare, importSong, packSong, shareMessage, takePendingShare, uniqueTitle } from "./songShare.js";
 import { shareLink } from "./shareLink.js";
@@ -88,6 +88,41 @@ function BarsField({ value, onChange }) {
   );
 }
 
+// Tempo (BPM) frei eintippen, optional. Beim Tippen darf das Feld leer oder unvollständig sein („1“ von „120“).
+// Übernommen wird nur eine gültige Zahl 20–400. Beim Verlassen des Feldes: leeres Feld löscht das Tempo,
+// eine ungültige Zahl („5“, „999“) springt auf den zuletzt gültigen Wert zurück.
+function BpmField({ value, onChange }) {
+  const saved = value == null ? "" : String(value);
+  const [draft, setDraft] = useState(null);
+  const shown = draft && draft.v === saved ? draft.raw : saved;
+  return (
+    <div className="sg-bpm">
+      <input
+        className="sg-bpm-in"
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        enterKeyHint="done"
+        maxLength={3}
+        autoComplete="off"
+        value={shown}
+        placeholder={t("z. B. 120")}
+        aria-label={t("Tempo (BPM)")}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => {
+          const raw = e.target.value.replace(/\D/g, "").slice(0, 3);
+          const n = parseBpm(raw);
+          if (n !== null) { setDraft(null); onChange(n); return; }
+          setDraft({ raw, v: raw === "" ? "" : saved });
+          if (raw === "") onChange(null);
+        }}
+        onBlur={() => setDraft(null)}
+        onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+      />
+    </div>
+  );
+}
+
 function PartRow({ part, index, last, confirming, onChange, onNudge, onMove, onDup, onAskDelete, onDelete, onCancelDelete }) {
   const label = nameOf(part);
   return (
@@ -155,7 +190,7 @@ function Overview({ song }) {
       <header className="sg-sheet-head">
         <h2>{title}</h2>
         {artist ? <p className="sg-sheet-artist">{artist}</p> : null}
-        <p className="sg-sheet-sum">{barsText(totalBars(song))} · {partsText(song.parts.length)}</p>
+        <p className="sg-sheet-sum">{barsText(totalBars(song))} · {partsText(song.parts.length)}{song.bpm ? ` · ${song.bpm} BPM` : ""}</p>
       </header>
       <ol className="sg-sheet-rows">
         {song.parts.map((p, i) => {
@@ -256,6 +291,10 @@ function Editor({ song, onBack, onSong, fresh }) {
         <label className="sg-field">
           <span>{t("Interpret")}</span>
           <input type="text" maxLength={MAX_TITLE} autoComplete="off" value={song.artist} onChange={(e) => onSong(setField(song, "artist", e.target.value))} />
+        </label>
+        <label className="sg-field sg-field-bpm">
+          <span>{t("Tempo (BPM)")}</span>
+          <BpmField value={song.bpm} onChange={(n) => onSong(setField(song, "bpm", n))} />
         </label>
       </div>
       {count === 0 ? <p className="sg-empty">{t("Tippe unten auf einen Baustein, um den Ablauf aufzubauen.")}</p> : (
@@ -365,7 +404,7 @@ function SongList({ songs, onOpen, onNew, onDelete, onPayload }) {
               <button type="button" className="sg-song-main" onClick={() => onOpen(s.id)}>
                 <b>{s.title.trim() || t("Ohne Titel")}</b>
                 {s.artist.trim() ? <span>{s.artist}</span> : null}
-                <small>{partsText(s.parts.length)} · {barsText(totalBars(s))}</small>
+                <small>{partsText(s.parts.length)} · {barsText(totalBars(s))}{s.bpm ? ` · ${s.bpm} BPM` : ""}</small>
               </button>
               {confirmId === s.id ? (
                 <div className="sg-confirm" role="alert">
@@ -435,7 +474,7 @@ export default function Songablauf() {
   if (song) {
     return <Editor key={song.id} song={song} fresh={fresh} onSong={replace} onBack={() => {
       // Ein neuer Song ohne Titel, Interpret und Teile wird beim Zurückgehen nicht aufgehoben.
-      if (!song.title.trim() && !song.artist.trim() && song.parts.length === 0) setSongs((l) => removeSong(l, song.id));
+      if (!song.title.trim() && !song.artist.trim() && !song.bpm && song.parts.length === 0) setSongs((l) => removeSong(l, song.id));
       setFresh(false); setOpenId(null);
     }} />;
   }
