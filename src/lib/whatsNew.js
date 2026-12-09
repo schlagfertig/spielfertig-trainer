@@ -22,7 +22,8 @@ export function pickHighlights(highlights, native = false) {
   const out = {};
   for (const [k, v] of Object.entries(highlights || {})) {
     if (v && v.native && !native) continue;
-    out[k] = v;
+    // Store-Fassung (z. B. Hinweis „Teil der Vollversion“) nur im Store-Build/native.
+    out[k] = native && v?.store ? { ...v, ...v.store } : v;
   }
   return out;
 }
