@@ -22,6 +22,7 @@ import { holdWake } from "./lib/wake.js";
 import TesterFeedback, { FeedbackLink } from "./lib/TesterFeedback.jsx";
 import GeneralFeedback, { GeneralFeedbackLink } from "./lib/GeneralFeedback.jsx";
 import WhatsNew from "./lib/WhatsNew.jsx";
+import ShareLinkEntry from "./lib/ShareLinkEntry.jsx";
 import { startModal } from "./lib/startModal.js";
 import { APP_VERSION } from "./lib/version.js";
 import { canOpen, isUnlocked, setUnlocked, fallbackPrice, PAYWALL_EVENT, DEMO_ON } from "./lib/demo.js";
@@ -565,6 +566,7 @@ export default function App() {
         <Welcome onClose={() => setWelcomeOpen(false)} />
         <DiaryToast />
         <TesterFeedback pick={startPick} />
+        <ShareLinkEntry open={open} available={songsVisible(labsOn(), DEMO_ON)} />
         <GeneralFeedback />
         {startPick === "whatsnew" ? <WhatsNew onOpen={open} onClose={() => setStartPick(null)} onNews={() => { setStartPick(null); open("news"); }} /> : null}
       </div>
@@ -641,6 +643,7 @@ export default function App() {
         </Suspense>
       <DiaryToast />
       <TesterFeedback />
+      <ShareLinkEntry open={open} available={songsVisible(labsOn(), DEMO_ON)} />
       <GeneralFeedback />
       {/* Eigene Grooves: Clip-Knopf sitzt dort im Layout unter dem Notenbild (RhythmArchive). */}
       {["rudiments", "pyramid", "stick"].includes(v) && !printOpen ? <PracticeClip title={t(meta.title)} view={v} /> : null}
@@ -679,6 +682,7 @@ export default function App() {
       </footer>
       <DiaryToast />
       <TesterFeedback pick={startPick} />
+      <ShareLinkEntry open={open} available={songsVisible(labsOn(), DEMO_ON)} />
       <GeneralFeedback />
     </div>
   );
