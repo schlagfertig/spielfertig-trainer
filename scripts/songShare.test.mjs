@@ -187,7 +187,7 @@ test("Texte: jeder deutsche Text im neuen Teilen/Import-Code hat eine englische 
   const all = { ...EN, ...EN2 };
   const files = ["../src/lib/Songablauf.jsx", "../src/lib/ShareLinkEntry.jsx"];
   const missing = [];
-  const same = new Set(["Drums"]); // in beiden Sprachen gleich
+  const same = new Set(["Drums", "Tempo (BPM)"]); // in beiden Sprachen gleich
   for (const f of files) {
     const src = readFileSync(new URL(f, import.meta.url), "utf8");
     for (const m of src.matchAll(/\bt\("((?:[^"\\]|\\.)*)"/g)) if (!all[m[1]] && !same.has(m[1])) missing.push(m[1]);

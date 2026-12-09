@@ -163,6 +163,7 @@ export const EN2 = {
   "Meine Songs": "My songs",
   "Titel des Songs": "Song title",
   "Interpret": "Artist",
+  "z. B. 120": "e.g. 120",
   "Text / Lyrics": "Text / lyrics",
   "Gesamt": "Total",
   "1 Takt": "1 bar",
