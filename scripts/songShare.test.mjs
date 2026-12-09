@@ -195,3 +195,10 @@ test("Texte: jeder deutsche Text im neuen Teilen/Import-Code hat eine englische 
   }
   assert.deepEqual(missing, []);
 });
+
+test("App: geteilter Link folgt derselben Sichtbarkeit wie die Songablauf-Kachel (Web ohne Labs offen)", () => {
+  const src = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const uses = [...src.matchAll(/<ShareLinkEntry [^>]*available=\{([^}]*\)?)\}/g)].map((m) => m[1]);
+  assert.equal(uses.length, 3);
+  for (const u of uses) assert.equal(u, "songsVisible(labsOn(), DEMO_ON)");
+});

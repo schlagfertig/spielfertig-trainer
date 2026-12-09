@@ -566,7 +566,7 @@ export default function App() {
         <Welcome onClose={() => setWelcomeOpen(false)} />
         <DiaryToast />
         <TesterFeedback pick={startPick} />
-        <ShareLinkEntry open={open} available={labsOn()} />
+        <ShareLinkEntry open={open} available={songsVisible(labsOn(), DEMO_ON)} />
         <GeneralFeedback />
         {startPick === "whatsnew" ? <WhatsNew onOpen={open} onClose={() => setStartPick(null)} onNews={() => { setStartPick(null); open("news"); }} /> : null}
       </div>
@@ -643,7 +643,7 @@ export default function App() {
         </Suspense>
       <DiaryToast />
       <TesterFeedback />
-      <ShareLinkEntry open={open} available={labsOn()} />
+      <ShareLinkEntry open={open} available={songsVisible(labsOn(), DEMO_ON)} />
       <GeneralFeedback />
       {/* Eigene Grooves: Clip-Knopf sitzt dort im Layout unter dem Notenbild (RhythmArchive). */}
       {["rudiments", "pyramid", "stick"].includes(v) && !printOpen ? <PracticeClip title={t(meta.title)} view={v} /> : null}
@@ -682,7 +682,7 @@ export default function App() {
       </footer>
       <DiaryToast />
       <TesterFeedback pick={startPick} />
-      <ShareLinkEntry open={open} available={labsOn()} />
+      <ShareLinkEntry open={open} available={songsVisible(labsOn(), DEMO_ON)} />
       <GeneralFeedback />
     </div>
   );
