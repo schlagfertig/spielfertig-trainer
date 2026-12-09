@@ -2,7 +2,8 @@
 // Der Rest wartet auf einen späteren Start. Der Erfolg kann auch mitten in der Sitzung kommen (nach Stop) -
 // dann gibt es in dieser Sitzung kein weiteres Start-Popup.
 import { loadSession, saveSession } from "./session.js";
-import { HIGHLIGHTS } from "./changelog.js";
+import { HIGHLIGHTS, pickNewsVariant } from "./changelog.js";
+import { DEMO_ON } from "./demo.js";
 import { APP_VERSION } from "./version.js";
 import { decideWhatsNew, minorKey } from "./whatsNew.js";
 import { FEEDBACK_ENABLED, loadFb, needsConsentPrompt } from "./feedbackClient.js";
@@ -21,7 +22,7 @@ function forcedWhatsNew() {
 export function startModal({ onHome = true } = {}) {
   if (choice !== undefined) return choice;
   const lastSeen = loadSession(VKEY, { v: "" }).v || PRIOR;
-  const wn = decideWhatsNew({ lastSeen, current: APP_VERSION, highlights: HIGHLIGHTS });
+  const wn = decideWhatsNew({ lastSeen, current: APP_VERSION, highlights: pickNewsVariant(HIGHLIGHTS, DEMO_ON) });
   if (wn.record) saveSession(VKEY, { v: wn.record });
   const fb = FEEDBACK_ENABLED ? loadFb() : null;
   if (taken) choice = null;
@@ -42,7 +43,7 @@ export function takeForAchievement() {
 }
 
 export function currentHighlights() {
-  return HIGHLIGHTS[minorKey(APP_VERSION)] || null;
+  return pickNewsVariant(HIGHLIGHTS, DEMO_ON)[minorKey(APP_VERSION)] || null;
 }
 
 export function markWhatsNewSeen() {
