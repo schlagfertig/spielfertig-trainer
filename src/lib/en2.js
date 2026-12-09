@@ -220,4 +220,7 @@ export const EN2 = {
   "Dieser Songablauf wartet auf dich. Zum Öffnen brauchst du die Vollversion. Danach tippst du den Link einfach noch einmal an.": "This song structure is waiting for you. You need the full version to open it. Afterwards, just tap the link again.",
   "Jemand hat dir einen Songablauf geschickt. Diese Funktion ist hier noch nicht freigeschaltet. Sobald sie da ist, tippst du den Link einfach noch einmal an.": "Someone has sent you a song structure. This feature isn't available here yet. Once it is, just tap the link again.",
   "Volle App ansehen": "See the full app",
+  // Metronom aus dem Songablauf
+  "Metronom geht bis {max} BPM – auf {max} gestellt": "The metronome goes up to {max} BPM – set to {max}",
+  "Metronom geht ab {min} BPM – auf {min} gestellt": "The metronome starts at {min} BPM – set to {min}",
 };
