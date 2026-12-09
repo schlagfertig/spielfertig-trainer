@@ -246,4 +246,15 @@ export const EN2 = {
   // Metronom aus dem Songablauf
   "Metronom geht bis {max} BPM – auf {max} gestellt": "The metronome goes up to {max} BPM – set to {max}",
   "Metronom geht ab {min} BPM – auf {min} gestellt": "The metronome starts at {min} BPM – set to {min}",
+  // Startseite anpassen
+  "Anpassen": "Customise",
+  "Startseite anpassen": "Customise home screen",
+  "Mit den Pfeilen schiebst du eine Kachel an eine andere Stelle.": "Use the arrows to move a tile to a different place.",
+  "Kurzansicht": "Compact view",
+  "Nur Symbol und Titel, zwei Kacheln nebeneinander.": "Icon and title only, two tiles side by side.",
+  "Zurücksetzen": "Reset to default",
+  "{name} nach oben": "Move {name} up",
+  "{name} nach unten": "Move {name} down",
+  "{name} nach vorn": "Move {name} earlier",
+  "{name} nach hinten": "Move {name} later",
 };

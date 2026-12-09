@@ -202,11 +202,11 @@ test("Lounge Act: Kürzel DE und EN in der Blatt-Reihenfolge", () => {
 test("iOS/Store: Songablauf-Kachel immer sichtbar (ohne Labs), Web nur mit Labs; Paywall bleibt", () => {
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   // Startseite und Explorer: sichtbar bei Labs ODER Store/Native (demoOnNow).
-  assert.match(app, /\(labsOn\(\) \|\| demoOnNow\(\)\) && \(/);
+  assert.match(app, /\.\.\.\(labsOn\(\) \|\| demoOnNow\(\) \? \[/);
   assert.match(app, /labsOn\(\) \|\| demoOnNow\(\) \? LABS_ITEMS\(EXPLORER_ITEMS\) : EXPLORER_ITEMS/);
   // In der App kein Labs-Kicker, im Web bleibt „Labs · Song“.
   assert.match(app, /demoOnNow\(\) \? "Song" : "Labs · Song"/);
   // Öffnen bleibt über canOpen/cta gesperrt (Gratis sieht „Volle App“ und die Paywall).
-  assert.match(app, /onClick=\{\(\) => go\("songs"\)\}/);
-  assert.match(app, /\{cta\("songs"\)\}/);
+  assert.match(app, /onClick: \(\) => go\("songs"\)/);
+  assert.match(app, /go: cta\("songs"\)/);
 });
