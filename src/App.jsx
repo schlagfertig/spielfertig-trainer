@@ -22,6 +22,7 @@ import { holdWake } from "./lib/wake.js";
 import TesterFeedback, { FeedbackLink } from "./lib/TesterFeedback.jsx";
 import GeneralFeedback, { GeneralFeedbackLink } from "./lib/GeneralFeedback.jsx";
 import WhatsNew from "./lib/WhatsNew.jsx";
+import ShareLinkEntry from "./lib/ShareLinkEntry.jsx";
 import { startModal } from "./lib/startModal.js";
 import { APP_VERSION } from "./lib/version.js";
 import { canOpen, isUnlocked, setUnlocked, fallbackPrice, PAYWALL_EVENT } from "./lib/demo.js";
@@ -31,7 +32,6 @@ import { AudioOffsetControl } from "./lib/AudioOffsetControl.jsx";
 import { HOME_SPLIT_MQ } from "./lib/homeLayout.js";
 import { useExplorer, EXPLORER_ITEMS, LABS_ITEMS } from "./lib/explorer.js";
 import { labsOn } from "./lib/labs.js";
-import ShareLinkEntry from "./lib/ShareLinkEntry.jsx";
 import { FullScreenIcon } from "./lib/FullScreen.jsx";
 // Lexikon-Stylesheet im Haupt-Stylesheet lassen (das Lexikon selbst lädt erst beim Öffnen) - so bleibt die Reihenfolge der Regeln gleich.
 import "./styles-lexicon.css";
