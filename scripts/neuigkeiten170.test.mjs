@@ -8,12 +8,12 @@ const day = CHANGELOG.find((d) => d.date === "2026-12-09");
 test("Neuigkeiten 1.7.0: Eintrag vom 09.12.2026 steht oben, drei Punkte, DE und EN", () => {
   assert.equal(CHANGELOG[0].date, "2026-12-09");
   assert.equal(CHANGELOG_LATEST, "2026-12-09");
-  assert.equal(day.items.length, 3);
+  assert.equal(day.items.length, 4);
   for (const it of day.items) for (const k of ["de", "en"]) assert.ok(it[k].trim().length > 20, k);
   const de = day.items.map((i) => i.de).join("\n");
   const en = day.items.map((i) => i.en).join("\n");
-  assert.match(de, /Songablauf/); assert.match(de, /Gesamtansicht/); assert.match(de, /Songablauf-Link einfügen/); assert.match(de, /Schlagfertig Live/); assert.match(de, /BPM/);
-  assert.match(en, /Song structure/); assert.match(en, /overview/); assert.match(en, /Paste a song structure link/); assert.match(en, /Schlagfertig Live/); assert.match(en, /BPM/);
+  assert.match(de, /Songablauf/); assert.match(de, /Gesamtansicht/); assert.match(de, /Songablauf-Link einfügen/); assert.match(de, /Schlagfertig Live/); assert.match(de, /BPM/); assert.match(de, /Metronom/);
+  assert.match(en, /Song structure/); assert.match(en, /overview/); assert.match(en, /Paste a song structure link/); assert.match(en, /Schlagfertig Live/); assert.match(en, /BPM/); assert.match(en, /Metronome/);
 });
 
 test("Neuigkeiten: Store-Fassung nennt die Vollversion, Web-Fassung nicht", () => {
@@ -35,8 +35,8 @@ test("„Neu in Schlagfertig 1.7“: Popup-Inhalt DE/EN, Web öffnet Songablauf,
   const store = pickNewsVariant(HIGHLIGHTS, true)["1.7"];
   assert.equal(web.de.title, "Neu in Schlagfertig 1.7 🥁");
   assert.equal(web.en.title, "New in Schlagfertig 1.7 🥁");
-  assert.equal(web.de.lines.length, 3);
-  assert.equal(web.en.lines.length, 3);
+  assert.equal(web.de.lines.length, 4);
+  assert.equal(web.en.lines.length, 4);
   assert.equal(web.action, "songs");
   assert.equal(web.de.go, "Zum Songablauf");
   assert.equal(web.en.go, "Go to Song structure");
@@ -48,6 +48,10 @@ test("„Neu in Schlagfertig 1.7“: Popup-Inhalt DE/EN, Web öffnet Songablauf,
   assert.match(store.en.lines[0], /part of the full version/);
   assert.equal(store.de.lines[1], web.de.lines[1]);
   assert.equal(store.de.lines[2], web.de.lines[2]);
+  assert.equal(store.de.lines[3], "🥁 Metronom: Ein Tipp im Song startet das Metronom gleich im Song-Tempo.");
+  assert.equal(web.de.lines[3], store.de.lines[3]);
+  assert.match(web.en.lines[3], /Metronome/);
+  assert.equal(store.en.lines[3], web.en.lines[3]);
 });
 
 test("„Neu“-Popup 1.7 erscheint nach einem Update von 1.6, nicht beim ersten Start", () => {

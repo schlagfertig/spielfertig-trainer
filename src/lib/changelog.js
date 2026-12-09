@@ -16,6 +16,8 @@ export const CHANGELOG = [
         en: "Share a song structure: send a song structure to others as a link. Use “Share” to send it, and “Paste a song structure link” to bring in a link you received – you see a preview first, then it is saved as a new song. Schlagfertig Live can read the link too." },
       { de: "Songablauf: Zu jedem Song kannst du jetzt das Tempo in BPM eintragen. Es steht klein in der Songliste und in der Gesamtansicht und wird beim Teilen mitgeschickt.",
         en: "Song structure: you can now add the tempo in BPM to each song. It appears in small print in the song list and in the overview, and it is sent along when you share." },
+      { de: "Songablauf: Hat ein Song ein Tempo, startet der Knopf „Metronom“ das Metronom direkt im richtigen Tempo – der Song bleibt dabei sichtbar.",
+        en: "Song structure: if a song has a tempo, the “Metronome” button starts the metronome right at that tempo – the song stays in view." },
     ],
   },
   {
@@ -543,11 +545,13 @@ export const HIGHLIGHTS = {
       "🎵 Songablauf: Tipp den Aufbau eines Songs mit – Teile, Takte und Notizen. Die Gesamtansicht zeigt dir alles auf einen Blick.",
       "🔗 Teilen: Schick einen Songablauf per Link weiter. In der App holst du einen Link mit „Songablauf-Link einfügen“ herein. Schlagfertig Live kann ihn auch lesen.",
       "⏱️ Tempo: Trag zu jedem Song das Tempo in BPM ein.",
+      "🥁 Metronom: Ein Tipp im Song startet das Metronom gleich im Song-Tempo.",
     ], go: "Zum Songablauf", later: "Später" },
     en: { title: "New in Schlagfertig 1.7 🥁", lines: [
       "🎵 Song structure: note down how a song is built – parts, bars and notes. The overview shows you everything at a glance.",
       "🔗 Share: send a song structure to others as a link. In the app, bring in a link with “Paste a song structure link”. Schlagfertig Live can read it too.",
       "⏱️ Tempo: add the tempo in BPM to each song.",
+      "🥁 Metronome: one tap in a song starts the metronome right at the song's tempo.",
     ], go: "Go to Song structure", later: "Later" },
     // Store-Build und native App: Songablauf gehört dort zur Vollversion; „Alles klar“ schließt nur,
     // damit Gratis-Nutzer nicht ungefragt auf der Kaufseite landen.
@@ -557,11 +561,13 @@ export const HIGHLIGHTS = {
         "🎵 Songablauf: Tipp den Aufbau eines Songs mit – Teile, Takte und Notizen. Die Gesamtansicht zeigt dir alles auf einen Blick. In der App gehört der Songablauf zur Vollversion.",
         "🔗 Teilen: Schick einen Songablauf per Link weiter. In der App holst du einen Link mit „Songablauf-Link einfügen“ herein. Schlagfertig Live kann ihn auch lesen.",
         "⏱️ Tempo: Trag zu jedem Song das Tempo in BPM ein.",
+      "🥁 Metronom: Ein Tipp im Song startet das Metronom gleich im Song-Tempo.",
       ], go: "Alles klar", later: "Später" },
       en: { title: "New in Schlagfertig 1.7 🥁", lines: [
         "🎵 Song structure: note down how a song is built – parts, bars and notes. The overview shows you everything at a glance. In the app, Song structure is part of the full version.",
         "🔗 Share: send a song structure to others as a link. In the app, bring in a link with “Paste a song structure link”. Schlagfertig Live can read it too.",
         "⏱️ Tempo: add the tempo in BPM to each song.",
+      "🥁 Metronome: one tap in a song starts the metronome right at the song's tempo.",
       ], go: "Got it", later: "Later" },
     },
   },
