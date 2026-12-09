@@ -10,6 +10,7 @@ import {
 } from "./songs.js";
 import { MAX_LINK, ShareError, buildShareLink, decodePayload, encodeSong, extractPayload, hasPendingShare, importSong, packSong, shareMessage, takePendingShare, uniqueTitle } from "./songShare.js";
 import { shareLink } from "./shareLink.js";
+import { SongMetroButton, SongMetronome } from "./SongMetronome.jsx";
 import "../styles-songs.css";
 
 const loadSongs = () => normalizeSongs(loadSession(SONGS_KEY, { songs: [] }));
@@ -107,6 +108,7 @@ function BpmField({ value, onChange }) {
         autoComplete="off"
         value={shown}
         placeholder={t("z. B. 120")}
+        id="sg-bpm-input"
         aria-label={t("Tempo (BPM)")}
         onFocus={(e) => e.target.select()}
         onChange={(e) => {
@@ -181,7 +183,7 @@ function PartRow({ part, index, last, confirming, onChange, onNudge, onMove, onD
 }
 
 
-function Overview({ song }) {
+function Overview({ song, onMetro }) {
   const title = song.title.trim() || t("Ohne Titel");
   const artist = song.artist.trim();
   const abbrevs = partAbbrevs(song.parts, getLang());
@@ -190,7 +192,10 @@ function Overview({ song }) {
       <header className="sg-sheet-head">
         <h2>{title}</h2>
         {artist ? <p className="sg-sheet-artist">{artist}</p> : null}
-        <p className="sg-sheet-sum">{barsText(totalBars(song))} · {partsText(song.parts.length)}{song.bpm ? ` · ${song.bpm} BPM` : ""}</p>
+        <div className="sg-sheet-sumrow">
+          <p className="sg-sheet-sum">{barsText(totalBars(song))} · {partsText(song.parts.length)}{song.bpm ? ` · ${song.bpm} BPM` : ""}</p>
+          {onMetro ? <SongMetroButton bpm={song.bpm} onOpen={onMetro} /> : null}
+        </div>
       </header>
       <ol className="sg-sheet-rows">
         {song.parts.map((p, i) => {
@@ -234,6 +239,8 @@ function Editor({ song, onBack, onSong, fresh }) {
   const share = useShareUrl(song);
   const [shareMsg, setShareMsg] = useState("");
   const [shareShown, setShareShown] = useState("");
+  // Metronom im Song-Tempo (kleines Fenster über dem Song)
+  const [metro, setMetro] = useState(false);
 
   async function doShare() {
     setShareMsg(""); setShareShown("");
@@ -281,7 +288,7 @@ function Editor({ song, onBack, onSong, fresh }) {
       </div>
       {shareMsg ? <p className="sg-flash" role="status">{shareMsg}</p> : null}
       {shareShown ? <input className="sg-link-show" readOnly value={shareShown} aria-label={t("Link zum Teilen")} onFocus={(e) => e.target.select()} /> : null}
-      {overview ? <Overview song={song} /> : (
+      {overview ? <Overview song={song} onMetro={() => setMetro(true)} /> : (
       <>
       <div className="dy-glass sg-head">
         <label className="sg-field">
@@ -292,10 +299,13 @@ function Editor({ song, onBack, onSong, fresh }) {
           <span>{t("Interpret")}</span>
           <input type="text" maxLength={MAX_TITLE} autoComplete="off" value={song.artist} onChange={(e) => onSong(setField(song, "artist", e.target.value))} />
         </label>
-        <label className="sg-field sg-field-bpm">
-          <span>{t("Tempo (BPM)")}</span>
-          <BpmField value={song.bpm} onChange={(n) => onSong(setField(song, "bpm", n))} />
-        </label>
+        <div className="sg-field sg-field-bpm">
+          <label className="sg-bpm-label" htmlFor="sg-bpm-input">{t("Tempo (BPM)")}</label>
+          <div className="sg-bpm-row">
+            <BpmField value={song.bpm} onChange={(n) => onSong(setField(song, "bpm", n))} />
+            <SongMetroButton bpm={song.bpm} onOpen={() => setMetro(true)} />
+          </div>
+        </div>
       </div>
       {count === 0 ? <p className="sg-empty">{t("Tippe unten auf einen Baustein, um den Ablauf aufzubauen.")}</p> : (
         <ol className="sg-list">
@@ -332,6 +342,7 @@ function Editor({ song, onBack, onSong, fresh }) {
       </div>
       </>
       )}
+      {metro && song.bpm ? <SongMetronome songBpm={song.bpm} onClose={() => setMetro(false)} /> : null}
     </div>
   );
 }
