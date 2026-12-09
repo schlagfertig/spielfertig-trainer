@@ -50,6 +50,6 @@ test("Metronom-Fenster nutzt das Rad des Logo-Metronoms und ändert den Click-Tr
 
 test("Hinweis-Texte auf Englisch vorhanden", () => {
   const en2 = read("../src/lib/en2.js");
-  assert.match(en2, /"Metronom geht bis \{max\} BPM – auf \{max\} gestellt": "The metronome goes up to \{max\} BPM – set to \{max\}"/);
-  assert.match(en2, /"Metronom geht ab \{min\} BPM – auf \{min\} gestellt": "The metronome starts at \{min\} BPM – set to \{min\}"/);
+  assert.match(en2, /"Metronom geht bis \{max\} BPM – auf \{max\} gestellt": "The metronome goes up to[ \u00a0]\{max\}[ \u00a0]BPM – set to[ \u00a0]\{max\}"/);
+  assert.match(en2, /"Metronom geht ab \{min\} BPM – auf \{min\} gestellt": "The metronome starts at[ \u00a0]\{min\}[ \u00a0]BPM – set to[ \u00a0]\{min\}"/);
 });

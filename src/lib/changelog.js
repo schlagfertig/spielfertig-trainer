@@ -5,6 +5,22 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-09",
+    items: [
+      { de: "Neu: Songablauf. Tipp den Aufbau eines Songs mit, während du ihn hörst – Intro, Strophe, Refrain und mehr, mit Takten und Notizen zu Text und Drums. In der Gesamtansicht siehst du den ganzen Song auf einen Blick.",
+        en: "New: Song structure. Note down how a song is built while you listen – intro, verse, chorus and more, with bars and notes on lyrics and drums. The overview shows you the whole song at a glance.",
+        store: {
+          de: "Neu: Songablauf (Teil der Vollversion). Tipp den Aufbau eines Songs mit, während du ihn hörst – Intro, Strophe, Refrain und mehr, mit Takten und Notizen zu Text und Drums. In der Gesamtansicht siehst du den ganzen Song auf einen Blick.",
+          en: "New: Song structure (part of the full version). Note down how a song is built while you listen – intro, verse, chorus and more, with bars and notes on lyrics and drums. The overview shows you the whole song at a glance." } },
+      { de: "Songablauf teilen: Schick einen Songablauf per Link an andere. Mit „Teilen“ verschickst du ihn, mit „Songablauf-Link einfügen“ holst du einen bekommenen Link herein – erst siehst du eine Vorschau, dann wird er als neuer Song gespeichert. Schlagfertig Live kann den Link auch lesen.",
+        en: "Share a song structure: send a song structure to others as a link. Use “Share” to send it, and “Paste a song structure link” to bring in a link you received – you see a preview first, then it is saved as a new song. Schlagfertig Live can read the link too." },
+      { de: "Songablauf: Zu jedem Song kannst du jetzt das Tempo in BPM eintragen. Es steht klein in der Songliste und in der Gesamtansicht und wird beim Teilen mitgeschickt.",
+        en: "Song structure: you can now add the tempo in BPM to each song. It appears in small print in the song list and in the overview, and it is sent along when you share." },
+      { de: "Songablauf: Hat ein Song ein Tempo, startet der Knopf „Metronom“ das Metronom direkt im richtigen Tempo – der Song bleibt dabei sichtbar.",
+        en: "Song structure: if a song has a tempo, the “Metronome” button starts the metronome right at that tempo – the song stays in view." },
+    ],
+  },
+  {
     date: "2026-12-03",
     items: [
       { de: "iPad: Titel und Inhalt sitzen unter der Statusleiste, mit etwas Luft – im Hoch- und Querformat, in der App und in Safari. Am iPhone ändert sich nichts.",
@@ -523,6 +539,38 @@ export const CHANGELOG_LATEST = CHANGELOG[0]?.date || "";
 // (nicht bei Patch, nicht beim allerersten Start). Für die nächste Version einfach einen Eintrag ergänzen.
 // action: Ansicht, die „Jetzt ausprobieren“ öffnet (wie in App.jsx open()).
 export const HIGHLIGHTS = {
+  "1.7": {
+    action: "songs",
+    de: { title: "Neu in Schlagfertig 1.7 🥁", lines: [
+      "🎵 Songablauf: Tipp den Aufbau eines Songs mit – Teile, Takte und Notizen. Die Gesamtansicht zeigt dir alles auf einen Blick.",
+      "🔗 Teilen: Schick einen Songablauf per Link weiter. In der App holst du einen Link mit „Songablauf-Link einfügen“ herein. Schlagfertig Live kann ihn auch lesen.",
+      "⏱️ Tempo: Trag zu jedem Song das Tempo in BPM ein.",
+      "🥁 Metronom: Ein Tipp im Song startet das Metronom gleich im Song-Tempo.",
+    ], go: "Zum Songablauf", later: "Später" },
+    en: { title: "New in Schlagfertig 1.7 🥁", lines: [
+      "🎵 Song structure: note down how a song is built – parts, bars and notes. The overview shows you everything at a glance.",
+      "🔗 Share: send a song structure to others as a link. In the app, bring in a link with “Paste a song structure link”. Schlagfertig Live can read it too.",
+      "⏱️ Tempo: add the tempo in BPM to each song.",
+      "🥁 Metronome: one tap in a song starts the metronome right at the song's tempo.",
+    ], go: "Go to Song structure", later: "Later" },
+    // Store-Build und native App: Songablauf gehört dort zur Vollversion; „Alles klar“ schließt nur,
+    // damit Gratis-Nutzer nicht ungefragt auf der Kaufseite landen.
+    store: {
+      action: null,
+      de: { title: "Neu in Schlagfertig 1.7 🥁", lines: [
+        "🎵 Songablauf: Tipp den Aufbau eines Songs mit – Teile, Takte und Notizen. Die Gesamtansicht zeigt dir alles auf einen Blick. In der App gehört der Songablauf zur Vollversion.",
+        "🔗 Teilen: Schick einen Songablauf per Link weiter. In der App holst du einen Link mit „Songablauf-Link einfügen“ herein. Schlagfertig Live kann ihn auch lesen.",
+        "⏱️ Tempo: Trag zu jedem Song das Tempo in BPM ein.",
+      "🥁 Metronom: Ein Tipp im Song startet das Metronom gleich im Song-Tempo.",
+      ], go: "Alles klar", later: "Später" },
+      en: { title: "New in Schlagfertig 1.7 🥁", lines: [
+        "🎵 Song structure: note down how a song is built – parts, bars and notes. The overview shows you everything at a glance. In the app, Song structure is part of the full version.",
+        "🔗 Share: send a song structure to others as a link. In the app, bring in a link with “Paste a song structure link”. Schlagfertig Live can read it too.",
+        "⏱️ Tempo: add the tempo in BPM to each song.",
+      "🥁 Metronome: one tap in a song starts the metronome right at the song's tempo.",
+      ], go: "Got it", later: "Later" },
+    },
+  },
   "1.4": {
     action: "diary",
     de: { title: "Neu in Schlagfertig 1.4 🥁", lines: ["📓 Journal: Tagebuch, Hausaufgaben und Karteikasten - alles für dein Üben an einem Ort.", "📌 Zu Hausaufgaben: Merk dir jede Übung mit deinen Einstellungen und leg später mit einem Tipp los.", "📲 Journal mitnehmen: Neues Handy? Exportier dein Journal und hol es dort wieder rein."], go: "Zum Journal", later: "Später" },
@@ -546,3 +594,19 @@ export const HIGHLIGHTS = {
     en: { title: "New in Schlagfertig 🥁", lines: ["🎲 Rudiment Dice: A fresh exercise every time, bar by bar.", "📓 Practice Diary: See how you're getting better."], go: "Try it now", later: "Later" },
   },
 };
+
+// Store-Build und native App (Vollversion/Abo): Einträge mit „store“ zeigen dort ihren eigenen Text,
+// z. B. mit dem Hinweis „Teil der Vollversion“. Im Web gilt immer der normale Text.
+export function newsText(item, lang = "de", store = false) {
+  const src = store && item?.store ? item.store : item;
+  return (lang === "en" ? src?.en : src?.de) || "";
+}
+
+// Wählt für Store-Build/native App die Store-Fassung eines „Neu“-Eintrags (falls vorhanden).
+export function pickNewsVariant(highlights, store = false) {
+  const out = {};
+  for (const [k, v] of Object.entries(highlights || {})) {
+    out[k] = store && v?.store ? { ...v, ...v.store } : v;
+  }
+  return out;
+}
