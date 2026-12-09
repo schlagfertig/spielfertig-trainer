@@ -8,6 +8,8 @@ export const MAX_BARS = 999;
 export const QUICK_BARS = [4, 8, 10, 16];
 export const MAX_FIELD = 500;
 export const MAX_TITLE = 80;
+export const BPM_MIN = 20;
+export const BPM_MAX = 400;
 
 // Bausteine in der Reihenfolge der Leiste. label ist der deutsche Text (Schlüssel für t()).
 export const PART_TYPES = [
@@ -40,6 +42,17 @@ export function parseBars(raw) {
   if (!/^\d{1,4}$/.test(s)) return null;
   const n = Number(s);
   return n >= 1 && n <= MAX_BARS ? n : null;
+}
+
+// Tempo (BPM) eines Songs, optional. Nur ganze Zahlen von 20 bis 400; alles andere gilt als „nicht eingetragen“ (null).
+// Zahlen als Zahl oder als Text aus dem Eingabefeld sind erlaubt („120“).
+export function parseBpm(raw) {
+  if (typeof raw === "number") return Number.isInteger(raw) && raw >= BPM_MIN && raw <= BPM_MAX ? raw : null;
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (!/^\d{1,3}$/.test(s)) return null;
+  const n = Number(s);
+  return n >= BPM_MIN && n <= BPM_MAX ? n : null;
 }
 
 export function clampBars(n) {
@@ -80,14 +93,18 @@ export function normalizeSongs(raw, now = Date.now()) {
     if (seen.has(id)) id = newId(now);
     seen.add(id);
     const parts = (Array.isArray(s.parts) ? s.parts : []).map((p) => normPart(p, now)).filter(Boolean);
-    out.push({
+    const entry = {
       id,
       title: text(s.title, MAX_TITLE),
       artist: text(s.artist, MAX_TITLE),
       parts,
       created: Number(s.created) || now,
       updated: Number(s.updated) || now,
-    });
+    };
+    // Tempo nur, wenn gültig eingetragen – alte gespeicherte Songs ohne Tempo bleiben unverändert.
+    const bpm = parseBpm(s.bpm);
+    if (bpm !== null) entry.bpm = bpm;
+    out.push(entry);
   }
   return out;
 }
@@ -97,6 +114,13 @@ const touch = (song, patch, now) => ({ ...song, ...patch, updated: now });
 export function setField(song, field, value, now = Date.now()) {
   if (field === "title") return touch(song, { title: text(value, MAX_TITLE) }, now);
   if (field === "artist") return touch(song, { artist: text(value, MAX_TITLE) }, now);
+  if (field === "bpm") {
+    const next = touch(song, {}, now);
+    const bpm = parseBpm(value);
+    if (bpm === null) delete next.bpm;
+    else next.bpm = bpm;
+    return next;
+  }
   return song;
 }
 
