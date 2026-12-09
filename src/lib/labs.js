@@ -24,3 +24,10 @@ export function initLabs() {
 export function labsOn() {
   try { return localStorage.getItem(KEY) === "1"; } catch { return false; }
 }
+
+// Songablauf sichtbar? (Tom, 08.12.2026: im Web für alle mit Zugang frei, ohne Labs.)
+// Web: immer. Store-Build / native App: weiterhin nur mit Labs, damit sich für Store-Builds nichts ändert.
+// Die Vollversions-Sperre (canOpen) bleibt davon unberührt.
+export function songsVisible(labs, demoOn) {
+  return !!labs || !demoOn;
+}

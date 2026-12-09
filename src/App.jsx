@@ -25,13 +25,13 @@ import WhatsNew from "./lib/WhatsNew.jsx";
 import ShareLinkEntry from "./lib/ShareLinkEntry.jsx";
 import { startModal } from "./lib/startModal.js";
 import { APP_VERSION } from "./lib/version.js";
-import { canOpen, isUnlocked, setUnlocked, fallbackPrice, PAYWALL_EVENT } from "./lib/demo.js";
+import { canOpen, isUnlocked, setUnlocked, fallbackPrice, PAYWALL_EVENT, DEMO_ON } from "./lib/demo.js";
 import { loadStorePrice, refreshEntitlement } from "./lib/iap.js";
 import { DemoPaywall } from "./lib/Paywall.jsx";
 import { AudioOffsetControl } from "./lib/AudioOffsetControl.jsx";
 import { HOME_SPLIT_MQ } from "./lib/homeLayout.js";
 import { useExplorer, EXPLORER_ITEMS, LABS_ITEMS } from "./lib/explorer.js";
-import { labsOn } from "./lib/labs.js";
+import { labsOn, songsVisible } from "./lib/labs.js";
 import { FullScreenIcon } from "./lib/FullScreen.jsx";
 // Lexikon-Stylesheet im Haupt-Stylesheet lassen (das Lexikon selbst lädt erst beim Öffnen) - so bleibt die Reihenfolge der Regeln gleich.
 import "./styles-lexicon.css";
@@ -537,10 +537,10 @@ export default function App() {
             <div className="card-lead">{t("Lade deine Notenblätter hoch, füge Notizen hinzu und nimm sie überall hin mit.")}</div>
             <div className="card-go">{cta("archive")}</div>
           </button>
-          {labsOn() && (
+          {songsVisible(labsOn(), DEMO_ON) && (
             <button className="card has-icon" type="button" {...pre("songs")} onClick={() => go("songs")}>
               <TileIcon name="songs" />
-              <div className="card-kicker">Labs · Song</div>
+              <div className="card-kicker">{DEMO_ON ? "Labs · Song" : "Song"}</div>
               <div className="card-title">{t("Songablauf")}</div>
               <div className="card-lead">{t("Tipp die Struktur eines Songs mit, während du ihn hörst: Teile, Takte und Notizen für deinen Drumpart.")}</div>
               <div className="card-go">{cta("songs")}</div>
@@ -704,7 +704,7 @@ export default function App() {
           {!unlocked && <p className="sfx-price">{t("Demo")} · {t("volle App")} {storePrice || fallbackPrice(lang)}</p>}
         </div>
         <ul className="sfx-list">
-          {(labsOn() ? LABS_ITEMS(EXPLORER_ITEMS) : EXPLORER_ITEMS).map((it) => {
+          {(songsVisible(labsOn(), DEMO_ON) ? LABS_ITEMS(EXPLORER_ITEMS) : EXPLORER_ITEMS).map((it) => {
             const head = it.group !== lastGroup ? it.group : null;
             lastGroup = it.group;
             const title = it.id === "diary" && !journal ? "Übe-Tagebuch" : it.title;
