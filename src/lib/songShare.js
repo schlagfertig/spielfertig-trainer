@@ -2,7 +2,7 @@
 // Der Link hat die Form <App-Adresse>#sf-song=<Nutzlast>. Alles nach dem # bleibt im Browser und geht nie an einen Server.
 // Nutzlast = "z" + base64url(deflate-raw(JSON)) oder, wenn das Gerät nicht komprimieren kann, "r" + base64url(JSON).
 // Beim Empfang wird alles geprüft und bereinigt (Größe, Typen, Längen), bevor ein neuer Song daraus wird.
-import { MAX_TITLE, newId, normalizeSongs, PART_TYPES } from "./songs.js";
+import { MAX_TITLE, newId, normalizeSongs, parseBpm, PART_TYPES } from "./songs.js";
 
 export const SHARE_PARAM = "sf-song";
 export const SHARE_VERSION = 1;
@@ -57,7 +57,9 @@ const zip = (bytes) => readAll(new Blob([bytes]).stream().pipeThrough(new Compre
 const unzip = (bytes) => readAll(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")), MAX_JSON_BYTES);
 
 // ---- Song <-> kompaktes Array ----
-// [Version, Titel, Interpret, [[Typ, Takte, Text, Drums, Name(nur „Eigener Teil“)], ...]]
+// [Version, Titel, Interpret, [[Typ, Takte, Text, Drums, Name(nur „Eigener Teil“)], ...], BPM?]
+// Das optionale 5. Element ist das Tempo (ganze Zahl 20–400) und fehlt, wenn keins eingetragen ist. Die Version bleibt 1:
+// ältere Apps lesen nur die ersten vier Elemente und übersehen das Tempo einfach.
 export function packSong(song) {
   const parts = (song?.parts || []).map((p) => {
     const row = [p.type, p.bars, p.text || "", p.drums || ""];
@@ -65,7 +67,15 @@ export function packSong(song) {
     while (row.length > 2 && row[row.length - 1] === "") row.pop();
     return row;
   });
-  return [SHARE_VERSION, song?.title || "", song?.artist || "", parts];
+  const out = [SHARE_VERSION, song?.title || "", song?.artist || "", parts];
+  const bpm = parseBpm(song?.bpm);
+  if (bpm !== null) out.push(bpm);
+  return out;
+}
+
+// Tempo aus dem Link: nur echte ganze Zahlen (kein Text, keine Kommazahl) von 20 bis 400, sonst ignorieren.
+export function shareBpm(raw) {
+  return typeof raw === "number" ? parseBpm(raw) : null;
 }
 
 // Steuer- und Richtungszeichen raus (Zeilenumbruch bleibt erlaubt), Länge begrenzt später normalizeSongs.
@@ -86,7 +96,8 @@ export function unpackSong(data, now = Date.now()) {
     const known = TYPE_IDS.includes(type);
     parts.push({ type: known ? type : "custom", bars, text: clean(text), drums: clean(drums), name: known && type !== "custom" ? "" : clean(name) });
   }
-  const [song] = normalizeSongs({ songs: [{ title: clean(title), artist: clean(artist), parts }] }, now);
+  const bpm = data.length > 4 ? shareBpm(data[4]) : null;
+  const [song] = normalizeSongs({ songs: [{ title: clean(title), artist: clean(artist), bpm, parts }] }, now);
   if (!song || song.parts.length === 0) throw new ShareError("bad");
   // Frische IDs: nichts aus dem Link darf eine vorhandene ID treffen.
   return { ...song, id: newId(now), parts: song.parts.map((p) => ({ ...p, id: newId(now) })), created: now, updated: now };

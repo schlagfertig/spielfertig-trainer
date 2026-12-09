@@ -26,6 +26,10 @@
 .sg-field input:focus, .sg-field textarea:focus, .sg-name-in:focus, .sg-bars-in:focus { outline: none; border-color: rgba(92, 200, 184, 0.8); box-shadow: 0 0 0 2px rgba(92, 200, 184, 0.25); }
 .sg-field ::placeholder, .sg-name-in::placeholder { color: #6f7b81; }
 
+/* Tempo (BPM), optional: schmales Zahlenfeld */
+.sg-field .sg-bpm-in { width: 7.5em; flex: none; text-align: center; font-variant-numeric: tabular-nums; }
+.sg-field .sg-bpm-in:focus { outline: none; border-color: rgba(92, 200, 184, 0.8); box-shadow: 0 0 0 2px rgba(92, 200, 184, 0.25); }
+
 /* Teil */
 .sg-part { display: grid; gap: 10px; padding: 12px 12px 14px; scroll-margin-bottom: 230px; }
 .sg-part::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: #5cc8b8; box-shadow: 0 0 10px rgba(92, 200, 184, 0.5); }
