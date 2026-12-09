@@ -33,6 +33,7 @@ import { HOME_SPLIT_MQ } from "./lib/homeLayout.js";
 import { useExplorer, EXPLORER_ITEMS, LABS_ITEMS } from "./lib/explorer.js";
 import { labsOn, songsVisible } from "./lib/labs.js";
 import { FullScreenIcon } from "./lib/FullScreen.jsx";
+import HomeTiles from "./lib/HomeTiles.jsx";
 // Lexikon-Stylesheet im Haupt-Stylesheet lassen (das Lexikon selbst lädt erst beim Öffnen) - so bleibt die Reihenfolge der Regeln gleich.
 import "./styles-lexicon.css";
 
@@ -128,6 +129,8 @@ export default function App() {
   const [hcFull, setHcFull] = useState(false);
   const [unlocked, setUnlockedState] = useState(isUnlocked);
   const [paywall, setPaywall] = useState(false);
+  // Anpassen-Modus der Startseite (Einstieg und Tagesquest sind dann ausgeblendet).
+  const [homeEdit, setHomeEdit] = useState(false);
   const [storePrice, setStorePrice] = useState(null);
   useEffect(() => {
     const onPay = () => setPaywall(true);
@@ -438,9 +441,52 @@ export default function App() {
           </div>
         );
 
+  // Kacheln der Startseite (Standard-Reihenfolge). Sortierung, Kurzansicht und Anpassen-Modus: lib/HomeTiles.jsx.
+  // „locked“: Zugang nur mit Vollversion - dann zeigt auch die Kurzansicht das Schloss.
+  const homeTiles = [
+    { id: "rudiments", pre: pre("rudiments"), onClick: () => open("rudiments"), kicker: t("Üben"), title: "Rudiments",
+      lead: unlocked
+        ? t("Hier die 40 berühmten International Drum Rudiments, die von der Percussive Arts Society seit 42 Jahren kuratiert werden.")
+        : t("6 gratis · 40 in der Vollversion"),
+      go: t("Öffnen"), locked: !canOpen("rudiments") },
+    { id: "dice", pre: pre("dice"), onClick: () => go("dice"), kicker: `${t("Neu")} · Rudiment`, title: t("Rudiment-Würfel"),
+      lead: unlocked
+        ? t("Würfel dir aus den 40 Rudiments deine eigene Übung - jedes Mal neu, Takt für Takt.")
+        : t("6 gratis · 40 in der Vollversion"),
+      go: cta("dice"), locked: !canOpen("dice") },
+    { id: "click", pre: pre("click"), onClick: () => open("click"), kicker: "Tempo", title: t("Click-Trainer"),
+      lead: unlocked
+        ? (getLang() === "en" ? "Hold your tempo, get rock-solid … now even without a click." : "Halte dein Tempo, werde „clickfest“ … jetzt auch ohne Click.")
+        : t("Takte ohne Click: Vollversion"),
+      go: t("Öffnen"), locked: !canOpen("click") },
+    { id: "pyramid", pre: pre("pyramid"), onClick: () => go("pyramid"), kicker: "Subdivision", title: t("Rhythmuspyramide"),
+      lead: t("Von 4teln bis 32teln: Übe deine Pulskontrolle und wechsle sauber zwischen den Unterteilungen."),
+      go: cta("pyramid"), locked: !canOpen("pyramid") },
+    { id: "stick", pre: pre("stick"), onClick: () => go("stick"), kicker: t("Technik"), title: t("Hand Control"),
+      lead: t("Stärke deine schwache Hand, übe saubere Wechsel und halte das Tempo."),
+      go: cta("stick"), locked: !canOpen("stick") },
+    { id: "diary", cls: "dy-card", onClick: () => open("diary"), kicker: `${t("Neu")} · ${t("Fortschritt")}`, title: journal ? t("Journal") : t("Übe-Tagebuch"),
+      lead: journal ? t("Tagebuch, Hausaufgaben und Karteikasten - alles für dein Üben an einem Ort.") : t("Deine Übezeit zählt automatisch mit - ab 30 Sekunden am Stück. Mit Monatsauswertung und deinen Top 3."),
+      go: t("Öffnen"), locked: !canOpen("diary") },
+    { id: "lexicon", pre: pre("lexicon"), onClick: () => open("lexicon"), kicker: t("Nachschlagen"), title: t("Lexikon"),
+      lead: t("Manche Begriffe verwirren dich? Schlag nach!"),
+      go: t("Öffnen"), locked: !canOpen("lexicon") },
+    { id: "rhythm", pre: pre("rhythm"), onClick: () => go("rhythm"), kicker: t("Groove"), title: t("Eigene Grooves"),
+      lead: t("Entwirf deinen eigenen Groove und übe ihn, bis er sitzt."),
+      go: cta("rhythm"), locked: !canOpen("rhythm") },
+    { id: "archive", pre: pre("archive"), onClick: () => go("archive"), kicker: t("Eigene Blätter"), title: t("Noten"),
+      lead: t("Lade deine Notenblätter hoch, füge Notizen hinzu und nimm sie überall hin mit."),
+      go: cta("archive"), locked: !canOpen("archive") },
+    ...(songsVisible(labsOn(), DEMO_ON) ? [
+      { id: "songs", pre: pre("songs"), onClick: () => go("songs"), kicker: DEMO_ON ? "Labs · Song" : "Song", title: t("Songablauf"),
+        lead: t("Tipp die Struktur eines Songs mit, während du ihn hörst: Teile, Takte und Notizen für deinen Drumpart."),
+        go: cta("songs"), locked: !canOpen("songs") },
+    ] : []),
+  ];
+
   if (view === "home" && !explorer) {
     return (
-      <div className={scrolled ? "page home is-scrolled" : "page home"}>
+      <div className={`page home${scrolled ? " is-scrolled" : ""}${homeEdit ? " is-editing" : ""}`}>
       {paywall && (
         <DemoPaywall
           price={storePrice}
@@ -467,86 +513,7 @@ export default function App() {
         <div className="home-menu" ref={menuRef}>
         {firstBlock}
         <Today onOpen={open} />
-        <div className="cards">
-          <button className="card has-icon" {...pre("rudiments")} onClick={() => open("rudiments")}>
-            <TileIcon name="rudiments" />
-            <div className="card-kicker">{t("Üben")}</div>
-            <div className="card-title">Rudiments</div>
-            <div className="card-lead">{unlocked
-              ? t("Hier die 40 berühmten International Drum Rudiments, die von der Percussive Arts Society seit 42 Jahren kuratiert werden.")
-              : t("6 gratis · 40 in der Vollversion")}</div>
-            <div className="card-go">{t("Öffnen")}</div>
-          </button>
-          <button className="card has-icon" {...pre("dice")} onClick={() => go("dice")}>
-            <TileIcon name="dice" />
-            <div className="card-kicker">{`${t("Neu")} · Rudiment`}</div>
-            <div className="card-title">{t("Rudiment-Würfel")}</div>
-            <div className="card-lead">{unlocked
-              ? t("Würfel dir aus den 40 Rudiments deine eigene Übung - jedes Mal neu, Takt für Takt.")
-              : t("6 gratis · 40 in der Vollversion")}</div>
-            <div className="card-go">{cta("dice")}</div>
-          </button>
-          <button className="card has-icon" {...pre("click")} onClick={() => open("click")}>
-            <TileIcon name="click" />
-            <div className="card-kicker">Tempo</div>
-            <div className="card-title">{t("Click-Trainer")}</div>
-            <div className="card-lead">{unlocked
-              ? (getLang() === "en" ? "Hold your tempo, get rock-solid … now even without a click." : "Halte dein Tempo, werde „clickfest“ … jetzt auch ohne Click.")
-              : t("Takte ohne Click: Vollversion")}</div>
-            <div className="card-go">{t("Öffnen")}</div>
-          </button>
-          <button className="card has-icon" {...pre("pyramid")} onClick={() => go("pyramid")}>
-            <TileIcon name="pyramid" />
-            <div className="card-kicker">Subdivision</div>
-            <div className="card-title">{t("Rhythmuspyramide")}</div>
-            <div className="card-lead">{t("Von 4teln bis 32teln: Übe deine Pulskontrolle und wechsle sauber zwischen den Unterteilungen.")}</div>
-            <div className="card-go">{cta("pyramid")}</div>
-          </button>
-          <button className="card has-icon" {...pre("stick")} onClick={() => go("stick")}>
-            <TileIcon name="stick" />
-            <div className="card-kicker">{t("Technik")}</div>
-            <div className="card-title">{t("Hand Control")}</div>
-            <div className="card-lead">{t("Stärke deine schwache Hand, übe saubere Wechsel und halte das Tempo.")}</div>
-            <div className="card-go">{cta("stick")}</div>
-          </button>
-          <button className="card has-icon dy-card" onClick={() => open("diary")}>
-            <TileIcon name="diary" />
-            <div className="card-kicker">{`${t("Neu")} · ${t("Fortschritt")}`}</div>
-            <div className="card-title">{journal ? t("Journal") : t("Übe-Tagebuch")}</div>
-            <div className="card-lead">{journal ? t("Tagebuch, Hausaufgaben und Karteikasten - alles für dein Üben an einem Ort.") : t("Deine Übezeit zählt automatisch mit - ab 30 Sekunden am Stück. Mit Monatsauswertung und deinen Top 3.")}</div>
-            <div className="card-go">{t("Öffnen")}</div>
-          </button>
-          <button className="card has-icon" {...pre("lexicon")} onClick={() => open("lexicon")}>
-            <TileIcon name="lexicon" />
-            <div className="card-kicker">{t("Nachschlagen")}</div>
-            <div className="card-title">{t("Lexikon")}</div>
-            <div className="card-lead">{t("Manche Begriffe verwirren dich? Schlag nach!")}</div>
-            <div className="card-go">{t("Öffnen")}</div>
-          </button>
-          <button className="card has-icon" type="button" {...pre("rhythm")} onClick={() => go("rhythm")}>
-            <TileIcon name="rhythm" />
-            <div className="card-kicker">{t("Groove")}</div>
-            <div className="card-title">{t("Eigene Grooves")}</div>
-            <div className="card-lead">{t("Entwirf deinen eigenen Groove und übe ihn, bis er sitzt.")}</div>
-            <div className="card-go">{cta("rhythm")}</div>
-          </button>
-          <button className="card has-icon" {...pre("archive")} onClick={() => go("archive")}>
-            <TileIcon name="archive" />
-            <div className="card-kicker">{t("Eigene Blätter")}</div>
-            <div className="card-title">{t("Noten")}</div>
-            <div className="card-lead">{t("Lade deine Notenblätter hoch, füge Notizen hinzu und nimm sie überall hin mit.")}</div>
-            <div className="card-go">{cta("archive")}</div>
-          </button>
-          {songsVisible(labsOn(), DEMO_ON) && (
-            <button className="card has-icon" type="button" {...pre("songs")} onClick={() => go("songs")}>
-              <TileIcon name="songs" />
-              <div className="card-kicker">{DEMO_ON ? "Labs · Song" : "Song"}</div>
-              <div className="card-title">{t("Songablauf")}</div>
-              <div className="card-lead">{t("Tipp die Struktur eines Songs mit, während du ihn hörst: Teile, Takte und Notizen für deinen Drumpart.")}</div>
-              <div className="card-go">{cta("songs")}</div>
-            </button>
-          )}
-        </div>
+        <HomeTiles onEditChange={setHomeEdit} tiles={homeTiles} />
         <AudioOffsetControl />
         <footer className="foot">
           <div className="foot-copy">Copyright by Thomas Schuster</div>
