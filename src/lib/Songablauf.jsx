@@ -8,6 +8,8 @@ import {
   PART_TYPES, QUICK_BARS, SONGS_KEY, addPart, barsShort, duplicatePart, hasNotes, movePart, newSong, normalizeSongs, nudgeBars, parseBars,
   partAbbrevs, partLabel, removePart, removeSong, setField, sortSongs, totalBars, updatePart, MAX_FIELD, MAX_TITLE,
 } from "./songs.js";
+import { MAX_LINK, ShareError, buildShareLink, decodePayload, encodeSong, extractPayload, hasPendingShare, importSong, packSong, shareMessage, takePendingShare, uniqueTitle } from "./songShare.js";
+import { shareLink } from "./shareLink.js";
 import "../styles-songs.css";
 
 const loadSongs = () => normalizeSongs(loadSession(SONGS_KEY, { songs: [] }));
@@ -28,7 +30,34 @@ const ICON = {
   copy: "M9 9h10v11H9zM5 15V4h10",
   trash: "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3",
   back: "M15 6l-6 6 6 6",
+  share: "M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7",
 };
+
+const SHARE_ERRORS = {
+  bad: "Dieser Link ist ungültig oder beschädigt. Lass ihn dir bitte noch einmal schicken.",
+  big: "Dieser Songablauf ist zu groß zum Importieren.",
+  newer: "Dieser Link stammt aus einer neueren Version von Schlagfertig. Bitte aktualisiere die App.",
+  support: "Dieses Gerät kann den Link nicht entpacken. Bitte aktualisiere iOS bzw. deinen Browser.",
+};
+
+// Link zum aktuellen Song vorab bauen (kurz verzögert), damit der Tipp auf „Teilen“ ohne Wartezeit das Blatt öffnet.
+function useShareUrl(song) {
+  const [res, setRes] = useState({ sig: "", status: "idle", url: "" });
+  const sig = JSON.stringify(packSong(song));
+  useEffect(() => {
+    if (song.parts.length === 0) return undefined;
+    let stop = false;
+    const id = window.setTimeout(() => {
+      encodeSong(song).then((payload) => {
+        const url = buildShareLink(payload);
+        if (!stop) setRes({ sig, status: url.length > MAX_LINK ? "big" : "ready", url });
+      }).catch((e) => { if (!stop) setRes({ sig, status: e instanceof ShareError && e.code === "big" ? "big" : "error", url: "" }); });
+    }, 250);
+    return () => { stop = true; window.clearTimeout(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig]);
+  return song.parts.length === 0 || res.sig !== sig ? { status: "idle", url: "" } : res;
+}
 
 // Taktzahl frei eintippen: Feld darf beim Tippen leer sein, gilt ab einer gültigen Zahl (>= 1) sofort; beim Verlassen springt es auf den letzten gültigen Wert.
 function BarsField({ value, onChange }) {
@@ -167,6 +196,18 @@ function Editor({ song, onBack, onSong, fresh }) {
   const scrollTo = useRef(null); // Teil, das nach dem Anhängen/Duplizieren ins Bild soll
   const focusName = useRef(null);
   const count = song.parts.length;
+  const share = useShareUrl(song);
+  const [shareMsg, setShareMsg] = useState("");
+  const [shareShown, setShareShown] = useState("");
+
+  async function doShare() {
+    setShareMsg(""); setShareShown("");
+    if (share.status === "big") { setShareMsg(t("Dieser Ablauf ist zu lang, um ihn als Link zu teilen.")); return; }
+    if (share.status !== "ready") { setShareMsg(t("Der Link ist noch nicht fertig. Versuch es gleich noch einmal.")); return; }
+    const r = await shareLink({ url: share.url, title: song.title.trim() || t("Ohne Titel"), text: shareMessage(song, getLang()) });
+    if (r === "copied") setShareMsg(t("Link kopiert. Du kannst ihn jetzt einfügen und verschicken."));
+    else if (r === "failed") { setShareMsg(t("Kopieren hat nicht geklappt. Halte den Link gedrückt und kopiere ihn.")); setShareShown(share.url); }
+  }
 
   useLayoutEffect(() => {
     if (scrollTo.current) {
@@ -193,11 +234,18 @@ function Editor({ song, onBack, onSong, fresh }) {
       <div className="sg-nav">
         <button type="button" className="ghost sg-back" onClick={onBack}><Ico d={ICON.back} /> {t("Meine Songs")}</button>
         {count > 0 ? (
-          <button type="button" className={overview ? "ghost sg-toggle on" : "ghost sg-toggle"} aria-pressed={overview} onClick={() => setOverview((v) => !v)}>
-            {overview ? t("Bearbeiten") : t("Gesamtansicht")}
-          </button>
+          <div className="sg-nav-r">
+            <button type="button" className="ghost sg-toggle sg-share" onClick={doShare} disabled={share.status === "idle" || share.status === "error"}>
+              <Ico d={ICON.share} /> {t("Teilen")}
+            </button>
+            <button type="button" className={overview ? "ghost sg-toggle on" : "ghost sg-toggle"} aria-pressed={overview} onClick={() => setOverview((v) => !v)}>
+              {overview ? t("Bearbeiten") : t("Gesamtansicht")}
+            </button>
+          </div>
         ) : null}
       </div>
+      {shareMsg ? <p className="sg-flash" role="status">{shareMsg}</p> : null}
+      {shareShown ? <input className="sg-link-show" readOnly value={shareShown} aria-label={t("Link zum Teilen")} onFocus={(e) => e.target.select()} /> : null}
       {overview ? <Overview song={song} /> : (
       <>
       <div className="dy-glass sg-head">
@@ -249,12 +297,67 @@ function Editor({ song, onBack, onSong, fresh }) {
   );
 }
 
-function SongList({ songs, onOpen, onNew, onDelete }) {
+function PasteImport({ onPayload }) {
+  const [open, setOpen] = useState(false);
+  const [val, setVal] = useState("");
+  const [err, setErr] = useState("");
+  if (!open) return <button type="button" className="sg-paste-toggle" onClick={() => setOpen(true)}>{t("Songablauf-Link einfügen")}</button>;
+  function check() {
+    const payload = extractPayload(val);
+    if (!payload) { setErr(t("Das sieht nicht nach einem Songablauf-Link aus.")); return; }
+    setErr(""); onPayload(payload);
+  }
+  return (
+    <div className="dy-glass sg-paste">
+      <label className="sg-field">
+        <span>{t("Link einfügen")}</span>
+        <textarea rows={2} value={val} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={t("Link, den dir jemand geschickt hat")} onChange={(e) => { setVal(e.target.value); setErr(""); }} />
+      </label>
+      {err ? <p className="sg-flash" role="alert">{err}</p> : null}
+      <div className="sg-paste-btns">
+        <button type="button" className="sg-btn sg-btn-main" onClick={check} disabled={!val.trim()}>{t("Prüfen")}</button>
+        <button type="button" className="sg-btn" onClick={() => { setOpen(false); setVal(""); setErr(""); }}>{t("Abbrechen")}</button>
+      </div>
+    </div>
+  );
+}
+
+function ImportPreview({ incoming, songs, onImport, onCancel }) {
+  const song = incoming.song;
+  const clash = song && uniqueTitle(song.title, songs) !== song.title.trim();
+  return (
+    <div className="sg-wrap sg-import">
+      <h2 className="sg-import-h">{t("Songablauf importieren?")}</h2>
+      {incoming.status === "loading" ? <p className="sg-empty">{t("Link wird geprüft …")}</p> : null}
+      {incoming.status === "error" ? (
+        <>
+          <p className="sg-flash" role="alert">{t(SHARE_ERRORS[incoming.code] || SHARE_ERRORS.bad)}</p>
+          <button type="button" className="sg-new" onClick={onCancel}>{t("Zu meinen Songs")}</button>
+        </>
+      ) : null}
+      {song ? (
+        <>
+          <Overview song={song} />
+          <p className="sg-note sg-import-note">
+            {clash ? t("Du hast schon einen Song mit diesem Namen. Er wird als „{name}“ neu hinzugefügt, nichts wird überschrieben.", { name: uniqueTitle(song.title, songs) }) : t("Er wird als neuer Song hinzugefügt. Nichts wird überschrieben.")}
+          </p>
+          <div className="sg-import-btns">
+            <button type="button" className="sg-new sg-import-go" onClick={onImport}>{t("Importieren")}</button>
+            <button type="button" className="sg-btn sg-import-no" onClick={onCancel}>{t("Verwerfen")}</button>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function SongList({ songs, onOpen, onNew, onDelete, onPayload }) {
   const [confirmId, setConfirmId] = useState(null);
   const list = sortSongs(songs);
   return (
     <div className="sg-wrap">
       <button type="button" className="sg-new" onClick={onNew}>+ {t("Neuer Song")}</button>
+      <PasteImport onPayload={onPayload} />
       {list.length === 0 ? <p className="sg-empty">{t("Noch keine Songs. Tippe auf „Neuer Song“ und tipp den Ablauf mit, während du den Song hörst.")}</p> : (
         <ul className="sg-songs">
           {list.map((s) => (
@@ -286,7 +389,25 @@ export default function Songablauf() {
   const [songs, setSongs] = useState(loadSongs);
   const [openId, setOpenId] = useState(null);
   const [fresh, setFresh] = useState(false);
+  const [incoming, setIncoming] = useState(null); // { status: loading | ok | error, song?, code? }
   const first = useRef(true);
+  const seq = useRef(0);
+
+  // Nutzlast prüfen (entpacken, bereinigen) und als Vorschau zeigen. Neueste Anfrage gewinnt.
+  function startImport(payload) {
+    const n = ++seq.current;
+    setIncoming({ status: "loading" });
+    decodePayload(payload).then(
+      (song) => { if (n === seq.current) setIncoming({ status: "ok", song }); },
+      (e) => { if (n === seq.current) setIncoming({ status: "error", code: e instanceof ShareError ? e.code : "bad" }); },
+    );
+  }
+  useEffect(() => {
+    const check = () => { if (hasPendingShare()) startImport(takePendingShare()); };
+    check();
+    window.addEventListener("sf-share-link", check);
+    return () => window.removeEventListener("sf-share-link", check);
+  }, []);
 
   useEffect(() => {
     if (first.current) { first.current = false; return; }
@@ -296,6 +417,21 @@ export default function Songablauf() {
   const song = songs.find((s) => s.id === openId) || null;
   const replace = (next) => setSongs((list) => list.map((s) => (s.id === next.id ? next : s)));
 
+  if (incoming) {
+    return (
+      <ImportPreview
+        incoming={incoming}
+        songs={songs}
+        onCancel={() => { seq.current += 1; setIncoming(null); }}
+        onImport={() => {
+          const r = importSong(songs, incoming.song);
+          seq.current += 1;
+          setSongs(r.songs); setIncoming(null); setFresh(false); setOpenId(r.song.id);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  }
   if (song) {
     return <Editor key={song.id} song={song} fresh={fresh} onSong={replace} onBack={() => {
       // Ein neuer Song ohne Titel, Interpret und Teile wird beim Zurückgehen nicht aufgehoben.
@@ -309,6 +445,7 @@ export default function Songablauf() {
       onOpen={(id) => { setFresh(false); setOpenId(id); }}
       onNew={() => { const s = newSong(); setSongs((l) => [...l, s]); setFresh(true); setOpenId(s.id); window.scrollTo(0, 0); }}
       onDelete={(id) => setSongs((l) => removeSong(l, id))}
+      onPayload={startImport}
     />
   );
 }

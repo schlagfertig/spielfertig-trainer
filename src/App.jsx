@@ -33,6 +33,7 @@ import { AudioOffsetControl } from "./lib/AudioOffsetControl.jsx";
 import { HOME_SPLIT_MQ } from "./lib/homeLayout.js";
 import { useExplorer, EXPLORER_ITEMS, LABS_ITEMS } from "./lib/explorer.js";
 import { labsOn } from "./lib/labs.js";
+import ShareLinkEntry from "./lib/ShareLinkEntry.jsx";
 import { FullScreenIcon } from "./lib/FullScreen.jsx";
 // Lexikon-Stylesheet im Haupt-Stylesheet lassen (das Lexikon selbst lädt erst beim Öffnen) - so bleibt die Reihenfolge der Regeln gleich.
 import "./styles-lexicon.css";
@@ -582,6 +583,7 @@ export default function App() {
         <Welcome onClose={() => setWelcomeOpen(false)} />
         <DiaryToast />
         <TesterFeedback pick={startPick} />
+        <ShareLinkEntry open={open} available={labsOn() || demoOnNow()} />
         <GeneralFeedback />
         {startPick === "whatsnew" ? <WhatsNew onOpen={open} onClose={() => setStartPick(null)} onNews={() => { setStartPick(null); open("news"); }} /> : null}
       </div>
@@ -662,6 +664,7 @@ export default function App() {
         </Suspense>
       <DiaryToast />
       <TesterFeedback />
+      <ShareLinkEntry open={open} available={labsOn() || demoOnNow()} />
       <GeneralFeedback />
       {/* Eigene Grooves: Clip-Knopf sitzt dort im Layout unter dem Notenbild (RhythmArchive). */}
       {["rudiments", "pyramid", "stick"].includes(v) && !printOpen ? <PracticeClip title={t(meta.title)} view={v} /> : null}
@@ -705,6 +708,7 @@ export default function App() {
       </footer>
       <DiaryToast />
       <TesterFeedback pick={startPick} />
+      <ShareLinkEntry open={open} available={labsOn() || demoOnNow()} />
       <GeneralFeedback />
     </div>
   );
