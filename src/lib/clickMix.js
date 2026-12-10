@@ -1,5 +1,6 @@
 import { playClickLayer } from "./audio.js";
 import { loadSession, saveSession } from "./session.js";
+import { MID_BOOST } from "./timeSig.js";
 
 export const DEFAULT_MIX = {
   advanced: false,
@@ -66,6 +67,8 @@ export function createMixClock() {
     fill(ctx, horizon, bpm, mix, onQuarter, opts = {}) {
       const beat = 60 / Math.max(30, bpm);
       const barSteps = Math.max(1, Math.round(opts.barSteps || 16));
+      // mittlere Betonung (6/8: auf der Vier): Viertel-Ebene dezent lauter
+      const midStep = Number.isFinite(opts.midStep) ? opts.midStep : -1;
       const g = (id) => layerGain(mix, id);
       const earliest = ctx.currentTime - 0.02;
       while (t16 < earliest) {
@@ -81,7 +84,7 @@ export function createMixClock() {
         const bar = n16 % barSteps;
         if (t16 >= earliest) {
           if (g("beat") > 0.008 && bar === 0) playClickLayer(ctx, t16, "beat", g("beat"));
-          if (g("quarter") > 0.008 && slot === 0) playClickLayer(ctx, t16, "quarter", g("quarter"));
+          if (g("quarter") > 0.008 && slot === 0) playClickLayer(ctx, t16, "quarter", g("quarter") * (bar === midStep ? MID_BOOST : 1));
           if (g("off") > 0.008 && slot === 2) playClickLayer(ctx, t16, "off", g("off"));
           if (g("sixteenth") > 0.008 && (slot === 1 || slot === 3)) playClickLayer(ctx, t16, "sixteenth", g("sixteenth"));
           if (slot === 0) onQuarter?.(t16);
