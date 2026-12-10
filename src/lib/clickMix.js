@@ -1,6 +1,6 @@
 import { playClickLayer } from "./audio.js";
 import { loadSession, saveSession } from "./session.js";
-import { MID_BOOST } from "./timeSig.js";
+import { MID_BOOST, SOFT } from "./timeSig.js";
 
 export const DEFAULT_MIX = {
   advanced: false,
@@ -92,9 +92,13 @@ export function createMixClock() {
         n16 += 1;
         t16 += beat / 4;
       }
+      // 6/8 „Achtel dazu“: die Achtel 2, 3, 5, 6 = Triolen des Schlags (punktiertes Viertel).
+      // Sind die Triolen schon an, spielt diese Ebene sie – dann nicht doppelt.
+      const eighths = !!opts.eighths && g("triplet") <= 0.008;
       while (t3 < horizon) {
-        if (t3 >= earliest && g("triplet") > 0.008 && n3 % 3 !== 0) {
-          playClickLayer(ctx, t3, "triplet", g("triplet"));
+        if (t3 >= earliest && n3 % 3 !== 0) {
+          if (g("triplet") > 0.008) playClickLayer(ctx, t3, "triplet", g("triplet"));
+          else if (eighths && g("quarter") > 0.008) playClickLayer(ctx, t3, "quarter", g("quarter") * SOFT);
         }
         n3 += 1;
         t3 += beat / 3;
