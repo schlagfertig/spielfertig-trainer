@@ -234,4 +234,7 @@ export const EN2 = {
   "{name} nach unten": "Move {name} down",
   "{name} nach vorn": "Move {name} earlier",
   "{name} nach hinten": "Move {name} later",
+  // Click-Trainer: Taktart
+  "sig|Takt": "Time signature",
+  "6/8: Das Tempo zählt Achtel.": "6/8: the tempo counts eighth notes.",
 };

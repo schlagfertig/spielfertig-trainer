@@ -20,6 +20,8 @@ export const CHANGELOG = [
         en: "Song structure: if a song has a tempo, the “Metronome” button starts the metronome right at that tempo – the song stays in view." },
       { de: "Startseite anpassen: Mit „Anpassen“ schiebst du die Kacheln in deine Reihenfolge. Die „Kurzansicht“ zeigt nur Symbol und Titel, zwei Kacheln nebeneinander. Dein Gerät merkt sich beides.",
         en: "Customise your home screen: use “Customise” to move the tiles into your own order. “Compact view” shows just the icon and title, two tiles side by side. Your device remembers both." },
+      { de: "Click-Trainer: Du kannst jetzt die Taktart wählen – 2/4, 3/4, 4/4 oder 6/8. Die Eins ist betont. Bei 6/8 zählt das Tempo Achtel, die Vier ist etwas leiser betont.",
+        en: "Click Trainer: you can now choose the time signature – 2/4, 3/4, 4/4 or 6/8. The 1 is accented. In 6/8 the tempo counts eighth notes, with a lighter accent on the 4." },
     ],
   },
   {
@@ -549,6 +551,7 @@ export const HIGHLIGHTS = {
       "⏱️ Tempo: Trag zu jedem Song das Tempo in BPM ein.",
       "🥁 Metronom: Ein Tipp im Song startet das Metronom gleich im Song-Tempo.",
       "🏠 Startseite anpassen: Schieb die Kacheln in deine Reihenfolge oder nimm die Kurzansicht mit zwei Kacheln nebeneinander.",
+      "🎼 Click-Trainer: Wähl den Takt – 2/4, 3/4, 4/4 oder 6/8. Bei 6/8 zählt das Tempo Achtel.",
     ], go: "Zum Songablauf", later: "Später" },
     en: { title: "New in Schlagfertig 1.7 🥁", lines: [
       "🎵 Song structure: note down how a song is built – parts, bars and notes. The overview shows you everything at a glance.",
@@ -556,6 +559,7 @@ export const HIGHLIGHTS = {
       "⏱️ Tempo: add the tempo in BPM to each song.",
       "🥁 Metronome: one tap in a song starts the metronome right at the song's tempo.",
       "🏠 Customise your home screen: move the tiles into your own order, or switch to the compact view with two tiles side by side.",
+      "🎼 Click Trainer: choose the time signature – 2/4, 3/4, 4/4 or 6/8. In 6/8 the tempo counts eighth notes.",
     ], go: "Go to Song structure", later: "Later" },
     // Store-Build und native App: Songablauf gehört dort zur Vollversion; „Alles klar“ schließt nur,
     // damit Gratis-Nutzer nicht ungefragt auf der Kaufseite landen.
@@ -567,6 +571,7 @@ export const HIGHLIGHTS = {
         "⏱️ Tempo: Trag zu jedem Song das Tempo in BPM ein.",
       "🥁 Metronom: Ein Tipp im Song startet das Metronom gleich im Song-Tempo.",
       "🏠 Startseite anpassen: Schieb die Kacheln in deine Reihenfolge oder nimm die Kurzansicht mit zwei Kacheln nebeneinander.",
+      "🎼 Click-Trainer: Wähl den Takt – 2/4, 3/4, 4/4 oder 6/8. Bei 6/8 zählt das Tempo Achtel.",
       ], go: "Alles klar", later: "Später" },
       en: { title: "New in Schlagfertig 1.7 🥁", lines: [
         "🎵 Song structure: note down how a song is built – parts, bars and notes. The overview shows you everything at a glance. In the app, Song structure is part of the full version.",
@@ -574,6 +579,7 @@ export const HIGHLIGHTS = {
         "⏱️ Tempo: add the tempo in BPM to each song.",
       "🥁 Metronome: one tap in a song starts the metronome right at the song's tempo.",
       "🏠 Customise your home screen: move the tiles into your own order, or switch to the compact view with two tiles side by side.",
+      "🎼 Click Trainer: choose the time signature – 2/4, 3/4, 4/4 or 6/8. In 6/8 the tempo counts eighth notes.",
       ], go: "Got it", later: "Later" },
     },
   },
