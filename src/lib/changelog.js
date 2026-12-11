@@ -19,7 +19,7 @@ export const CHANGELOG = [
       { de: "Songablauf: Hat ein Song ein Tempo, startet der Knopf „Metronom“ das Metronom direkt im richtigen Tempo – der Song bleibt dabei sichtbar.",
         en: "Song structure: if a song has a tempo, the “Metronome” button starts the metronome right at that tempo – the song stays in view." },
       { de: "Startseite anpassen: Mit „Anpassen“ schiebst du die Kacheln in deine Reihenfolge. Die „Kurzansicht“ zeigt nur Symbol und Titel, zwei Kacheln nebeneinander. Dein Gerät merkt sich beides.",
-        en: "Customise your home screen: use “Customise” to move the tiles into your own order. “Compact view” shows just the icon and title, two tiles side by side. Your device remembers both." },
+        en: "Customise your home screen: use “Customise” to move the tiles into your own order. “Compact view” shows just the icon and title, two tiles side by side. Your device remembers both.", media: "home" },
       { de: "Click-Trainer: Du kannst jetzt die Taktart wählen – 2/4, 3/4, 4/4 oder 6/8. Die Eins ist betont. Bei 6/8 zählt das Tempo punktierte Viertel (1 und 4). Mit „Achtel dazu“ kommen die Achtel dazwischen.",
         en: "Click Trainer: you can now choose the time signature – 2/4, 3/4, 4/4 or 6/8. The 1 is accented. In 6/8 the tempo counts dotted crotchets (1 and 4). “Add quavers” adds the quavers in between." },
     ],
@@ -545,6 +545,8 @@ export const CHANGELOG_LATEST = CHANGELOG[0]?.date || "";
 export const HIGHLIGHTS = {
   "1.7": {
     action: "songs",
+    // Kurzer Film unter der Zeile mit dieser Nummer (0 = erste Zeile): 4 = „Startseite anpassen“.
+    media: { 4: "home" },
     de: { title: "Neu in Schlagfertig 1.7 🥁", lines: [
       "🎵 Songablauf: Tipp den Aufbau eines Songs mit – Teile, Takte und Notizen. Die Gesamtansicht zeigt dir alles auf einen Blick.",
       "🔗 Teilen: Schick einen Songablauf per Link weiter. In der App holst du einen Link mit „Songablauf-Link einfügen“ herein. Schlagfertig Live kann ihn auch lesen.",
