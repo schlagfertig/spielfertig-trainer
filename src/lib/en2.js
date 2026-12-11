@@ -236,5 +236,7 @@ export const EN2 = {
   "{name} nach hinten": "Move {name} later",
   // Click-Trainer: Taktart
   "sig|Takt": "Time signature",
-  "6/8: Das Tempo zählt Achtel.": "6/8: the tempo counts eighth notes.",
+  "6/8: Das Tempo zählt punktierte Viertel (1 und 4).": "6/8: the tempo counts dotted crotchets (1 and 4).",
+  "Achtel dazu": "Add quavers",
+  "Die Achtel 2, 3, 5 und 6 leiser dazwischen.": "Adds the softer quavers 2, 3, 5 and 6 in between.",
 };
