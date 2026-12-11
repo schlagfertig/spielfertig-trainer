@@ -63,4 +63,7 @@ export function mixBar(id, eighths = false) {
 // Mittlere Betonung (die Vier im 6/8): dezent lauter als ein normaler Klick
 export const MID_BOOST = 1.25;
 // Achtel 2, 3, 5, 6: leiser als 1 und 4 (Faktor auf die normale Klick-Lautstärke)
-export const SOFT = 0.55;
+export const SOFT = 0.4;
+// 6/8 mit „Achtel dazu“: die Vier bekommt den betonten Klang der Eins, etwas leiser als die Eins,
+// damit drei Stufen klar hörbar sind: 1 am stärksten > 4 deutlich > Achtel leise.
+export const MID_ACCENT = 0.85;
