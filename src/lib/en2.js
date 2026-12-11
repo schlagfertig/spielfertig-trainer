@@ -249,6 +249,7 @@ export const EN2 = {
   // Startseite anpassen
   "Anpassen": "Customise",
   "Startseite anpassen": "Customise home screen",
+  "Kurzer Film: Du tippst auf „Anpassen“, schiebst eine Kachel mit dem Pfeil nach oben, schaltest die Kurzansicht ein und tippst auf „Fertig“.": "Short clip: you tap “Customise”, move a tile up with the arrow, switch on the compact view and tap “Done”.",
   "Mit den Pfeilen schiebst du eine Kachel an eine andere Stelle.": "Use the arrows to move a tile to a different place.",
   "Kurzansicht": "Compact view",
   "Nur Symbol und Titel, zwei Kacheln nebeneinander.": "Icon and title only, two tiles side by side.",
