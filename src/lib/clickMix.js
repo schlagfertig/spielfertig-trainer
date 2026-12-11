@@ -1,6 +1,6 @@
 import { playClickLayer } from "./audio.js";
 import { loadSession, saveSession } from "./session.js";
-import { MID_BOOST, SOFT } from "./timeSig.js";
+import { MID_ACCENT, MID_BOOST, SOFT } from "./timeSig.js";
 
 export const DEFAULT_MIX = {
   advanced: false,
@@ -84,7 +84,10 @@ export function createMixClock() {
         const bar = n16 % barSteps;
         if (t16 >= earliest) {
           if (g("beat") > 0.008 && bar === 0) playClickLayer(ctx, t16, "beat", g("beat"));
-          if (g("quarter") > 0.008 && slot === 0) playClickLayer(ctx, t16, "quarter", g("quarter") * (bar === midStep ? MID_BOOST : 1));
+          if (slot === 0 && bar === midStep && opts.eighths && g("quarter") > 0.008) {
+            // 6/8 mit „Achtel dazu“: Vier mit dem betonten Klang, Lautstärke folgt der Viertel-Ebene
+            playClickLayer(ctx, t16, "beat", g("quarter") * MID_ACCENT);
+          } else if (g("quarter") > 0.008 && slot === 0) playClickLayer(ctx, t16, "quarter", g("quarter") * (bar === midStep ? MID_BOOST : 1));
           if (g("off") > 0.008 && slot === 2) playClickLayer(ctx, t16, "off", g("off"));
           if (g("sixteenth") > 0.008 && (slot === 1 || slot === 3)) playClickLayer(ctx, t16, "sixteenth", g("sixteenth"));
           if (slot === 0) onQuarter?.(t16);
