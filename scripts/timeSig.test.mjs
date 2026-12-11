@@ -124,3 +124,40 @@ test("Taktart: Texte auf Englisch (British)", () => {
   assert.equal(E["Achtel dazu"], "Add quavers");
   assert.equal(EN["Takt"], "Bar"); // bestehende Übersetzung bleibt
 });
+
+// Spitzenwert des ersten Oszillators je Klang: beat 0.48*a, quarter 0.36*a
+const peakOf = (voice, amp) => (voice === "beat" ? 0.48 : 0.36) * Math.min(1, amp);
+
+test("6/8 mit „Achtel dazu“: drei klar getrennte Stufen 1 > 4 > Achtel (einfacher Takt)", async () => {
+  const { MID_ACCENT } = await import("../src/lib/timeSig.js");
+  const p1 = peakOf("beat", 1);                    // Eins: betonter Klang, voll
+  const p4 = peakOf("beat", MID_ACCENT);           // Vier: betonter Klang, etwas leiser
+  const ps = peakOf("quarter", 0.78 * SOFT);       // Achtel 2, 3, 5, 6
+  assert.ok(p1 > p4 * 1.15, `1 deutlich über 4: ${p1} / ${p4}`);
+  assert.ok(p4 > ps * 2.2, `4 deutlich über den Achteln: ${p4} / ${ps}`);
+  // ohne Schalter bleibt die Vier wie bisher (Viertel-Klang, leicht angehoben)
+  assert.ok(Math.abs(peakOf("quarter", 0.78 * MID_BOOST) - 0.351) < 0.001);
+});
+
+test("6/8 mit „Achtel dazu“: Mix-Uhr spielt die Vier mit dem betonten Klang, ohne Doppel", async () => {
+  const { MID_ACCENT } = await import("../src/lib/timeSig.js");
+  const mix = { ...DEFAULT_MIX };
+  const on = mixEvents("6/8", true, mix, 24);
+  const q = 0.75 * 0.8;
+  const at = (b) => on.filter((e) => Math.abs(e.b - b) < 0.01).map((e) => e.v);
+  // Vier = 2. Schlag jedes Takts (1 s je Schlag): betonter Klang 0.48 * quarterGain * MID_ACCENT
+  const four = 0.48 * q * MID_ACCENT;
+  assert.ok(at(1).some((v) => Math.abs(v - four) < 1e-6), "Vier betont " + at(1));
+  assert.ok(at(3).some((v) => Math.abs(v - four) < 1e-6));
+  // Eins: BEAT-Ebene 0.48*beatGain plus Viertel-Ebene
+  const one = Math.max(...at(0));
+  const soft = Math.max(...at(1 / 3));
+  assert.ok(one > four * 1.15, `1 über 4: ${one} / ${four}`);
+  assert.ok(four > soft * 2.2, `4 über Achtel: ${four} / ${soft}`);
+  // ohne „Achtel dazu“: Vier wie bisher (Viertel-Klang × MID_BOOST)
+  const off = mixEvents("6/8", false, mix, 24);
+  assert.ok(off.filter((e) => Math.abs(e.b - 1) < 0.01).some((e) => Math.abs(e.v - 0.36 * q * MID_BOOST) < 1e-6));
+  // keine doppelten Ereignisse
+  const keys = on.map((e) => Math.round(e.b * 300));
+  assert.equal(new Set(keys).size, keys.length);
+});

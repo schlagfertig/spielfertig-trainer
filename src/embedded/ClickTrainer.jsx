@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { DraftNumberInput, TempoControl } from "../lib/tempo.jsx";
 import { MetronomeDial, Nudge } from "../lib/metronome.jsx";
 import { playClick, playClickLayer, unlockAudio } from "../lib/audio.js";
-import { TIME_SIGS, MID_BOOST, SOFT, accentAt, hasEighths, mixBar, readSig, gridPerBeat } from "../lib/timeSig.js";
+import { TIME_SIGS, MID_BOOST, MID_ACCENT, SOFT, accentAt, hasEighths, mixBar, readSig, gridPerBeat } from "../lib/timeSig.js";
 import { beatDelayMs } from "../lib/audioOffset.js";
 import { AudioOffsetControl } from "../lib/AudioOffsetControl.jsx";
 import { loadSession, saveSession } from "../lib/session.js";
@@ -217,6 +217,7 @@ export default function ClickTrainer({ preset = null } = {}) {
           const per = gridPerBeat(sigNow);
           const lvl = accentAt(sigNow, beatN * per + stepN, eighthsNow);
           if (lvl === "soft") playClickLayer(ctx, next, "quarter", 0.78 * SOFT);
+          else if (lvl === "mid" && eighthsNow && sigNow === "6/8") playClickLayer(ctx, next, "beat", MID_ACCENT);
           else if (lvl === "mid") playClickLayer(ctx, next, "quarter", 0.78 * MID_BOOST);
           else if (lvl) playClick(ctx, next, lvl === "strong");
           if (stepN === 0) pulse(next); // Puls-Blitz nur auf dem Schlag
