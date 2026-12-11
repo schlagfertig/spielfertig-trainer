@@ -1,11 +1,13 @@
 // Taktart im Click-Trainer: 2/4, 3/4, 4/4 (Standard) und 6/8.
-// Ein „Klick“ ist bei 2/4, 3/4 und 4/4 ein Viertel, bei 6/8 ein Achtel (das Tempo zählt dann Achtel).
-// Betonung: Eins stark; bei 6/8 zusätzlich die Vier etwas leiser als die Eins, aber lauter als die anderen.
+// Ein „Schlag“ ist der Puls, den das Tempo (BPM) zählt: bei 2/4, 3/4 und 4/4 ein Viertel,
+// bei 6/8 ein punktiertes Viertel (1 und 4 des Takts).
+// 6/8: Standard-Click = 2 Klicks pro Takt (Eins stark, Vier mittel). Mit „Achtel dazu“ kommen
+// die Achtel 2, 3, 5 und 6 leiser dazwischen (3 Achtel pro Schlag).
 export const TIME_SIGS = [
-  { id: "2/4", clicks: 2, mid: -1 },
-  { id: "3/4", clicks: 3, mid: -1 },
-  { id: "4/4", clicks: 4, mid: -1 },
-  { id: "6/8", clicks: 6, mid: 3 },
+  { id: "2/4", beats: 2, div: 1 },
+  { id: "3/4", beats: 3, div: 1 },
+  { id: "4/4", beats: 4, div: 1 },
+  { id: "6/8", beats: 2, div: 3 },
 ];
 export const DEFAULT_SIG = "4/4";
 
@@ -17,24 +19,48 @@ export function sigInfo(id) {
   return TIME_SIGS.find((s) => s.id === id) || TIME_SIGS.find((s) => s.id === DEFAULT_SIG);
 }
 
-// Klicks pro Takt
-export function clicksPerBar(id) {
-  return sigInfo(id).clicks;
+// Schläge pro Takt
+export function beatsPerBar(id) {
+  return sigInfo(id).beats;
 }
 
-// Stärke des n-ten Klicks (0 = Eins des Takts): "strong" | "mid" | "weak"
-export function accentAt(id, n) {
+// Teilt der Takt den Schlag in 3 (6/8: Achtel)? Nur dann gibt es „Achtel dazu“.
+export function hasEighths(id) {
+  return sigInfo(id).div === 3;
+}
+
+// Raster des einfachen Takts: bei 6/8 immer Drittel des Schlags (Achtel), sonst der Schlag selbst.
+// Das Raster bleibt gleich, wenn „Achtel dazu“ an- oder ausgeschaltet wird – so bleibt der Puls genau.
+export function gridPerBeat(id) {
+  return sigInfo(id).div;
+}
+
+const mod = (n, m) => ((Math.floor(n) % m) + m) % m;
+
+// Stärke des n-ten Rasterschritts (0 = Eins des Takts).
+// eighths = „Achtel dazu“ (nur 6/8). Rückgabe: "strong" | "mid" | "weak" | "soft" | null (kein Klick)
+export function accentAt(id, n, eighths = false) {
   const s = sigInfo(id);
-  const k = ((Math.floor(n) % s.clicks) + s.clicks) % s.clicks;
-  if (k === 0) return "strong";
-  return k === s.mid ? "mid" : "weak";
+  const per = gridPerBeat(id);
+  const k = mod(n, s.beats * per);
+  if (k % per !== 0) return eighths ? "soft" : null;
+  const beat = Math.floor(k / per);
+  if (beat === 0) return "strong";
+  return s.id === "6/8" ? "mid" : "weak";
 }
 
-// Für den Mix-Takt (16tel-Raster, 4 Schritte pro Klick): Länge des Takts und Schritt der mittleren Betonung (-1 = keine)
-export function mixBar(id) {
+// Für den Mix-Takt (16tel-Raster, 4 Schritte pro Schlag): Taktlänge, Schritt der mittleren Betonung (-1 = keine),
+// Achtel dazu (6/8)
+export function mixBar(id, eighths = false) {
   const s = sigInfo(id);
-  return { barSteps: s.clicks * 4, midStep: s.mid < 0 ? -1 : s.mid * 4 };
+  return {
+    barSteps: s.beats * 4,
+    midStep: s.id === "6/8" ? 4 : -1,
+    eighths: !!eighths && hasEighths(id),
+  };
 }
 
-// Mittlere Betonung: dezent lauter als ein normaler Klick (Faktor auf die Ebenen-Lautstärke)
+// Mittlere Betonung (die Vier im 6/8): dezent lauter als ein normaler Klick
 export const MID_BOOST = 1.25;
+// Achtel 2, 3, 5, 6: leiser als 1 und 4 (Faktor auf die normale Klick-Lautstärke)
+export const SOFT = 0.55;
