@@ -14,6 +14,10 @@ import {
   subjectCn,
   withTransientRetries,
   isTransientHttpStatus,
+  keptIds,
+  extraProfileName,
+  bundleIdName,
+  isCiProfileName,
 } from "./iosSigning.mjs";
 
 function derBase64(cn) {
@@ -125,4 +129,35 @@ test("Warten: HTTP 5xx ein paar Mal wiederholen, 4xx nicht", async () => {
     throw err;
   }, { retries: 2, sleepFn: async () => {} }));
   assert.equal(exhausted, 3);
+});
+
+test("Uhr: Profile weiterer Kennungen bleiben beim Aufräumen älterer Läufe", () => {
+  const ids = { certId: "C1", profileId: "P_APP", profileName: "Schlagfertig CI 7", extra: [{ bundleId: "de.schlagfertig.app.watchkitapp", profileId: "P_WATCH", profileName: "Schlagfertig CI 7 Watch" }] };
+  assert.deepEqual(keptIds(ids), { certIds: ["C1"], profileIds: ["P_APP", "P_WATCH"] });
+  assert.deepEqual(keptIds({ certId: "C1", profileId: "P_APP" }), { certIds: ["C1"], profileIds: ["P_APP"] });
+  assert.equal(extraProfileName("Schlagfertig CI 7", "de.schlagfertig.app.watchkitapp"), "Schlagfertig CI 7 Watch");
+  assert.equal(isCiProfileName(extraProfileName("Schlagfertig CI 7", "de.schlagfertig.app.watchkitapp")), true);
+  assert.equal(bundleIdName("de.schlagfertig.app.watchkitapp"), "Schlagfertig Watch");
+  const profiles = [
+    { id: "P_APP", attributes: { name: "Schlagfertig CI 7" }, relationships: { certificates: { data: [{ id: "C1" }] } } },
+    { id: "P_WATCH", attributes: { name: "Schlagfertig CI 7 Watch" }, relationships: { certificates: { data: [{ id: "C1" }] } } },
+    { id: "P_OLD_WATCH", attributes: { name: "Schlagfertig CI 6 Watch" }, relationships: { certificates: { data: [{ id: "C0" }] } } },
+  ];
+  const t = olderCiTargets({ profiles, certificates: [], keepCertIds: keptIds(ids).certIds, keepProfileIds: keptIds(ids).profileIds });
+  assert.deepEqual(t.profileIds, ["P_OLD_WATCH"]);
+  assert.equal(t.certIds.includes("C1"), false);
+});
+
+test("patchProject mit Uhr-Kennung: jedes Ziel bekommt sein eigenes Profil", () => {
+  const app = "\t\t\tbuildSettings = {\n\t\t\t\tCODE_SIGN_STYLE = Automatic;\n\t\t\t\tCURRENT_PROJECT_VERSION = 1;\n\t\t\t\tMARKETING_VERSION = 1.0;\n\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = de.schlagfertig.app;\n\t\t\t};";
+  const watch = "\t\t\tbuildSettings = {\n\t\t\t\tCODE_SIGN_IDENTITY = \"Apple Development\";\n\t\t\t\tCODE_SIGN_STYLE = Automatic;\n\t\t\t\tCURRENT_PROJECT_VERSION = 1;\n\t\t\t\tMARKETING_VERSION = 1.0;\n\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = de.schlagfertig.app.watchkitapp;\n\t\t\t};";
+  let out = patchProject(app + "\n" + watch + "\n" + watch, { team: "T1", profile: "CI 7", version: "1.7.0", build: "56" });
+  out = patchProject(out, { team: "T1", profile: "CI 7 Watch", version: "1.7.0", build: "56", bundleId: "de.schlagfertig.app.watchkitapp" });
+  assert.equal((out.match(/PROVISIONING_PROFILE_SPECIFIER = "CI 7";/g) || []).length, 1);
+  assert.equal((out.match(/PROVISIONING_PROFILE_SPECIFIER = "CI 7 Watch";/g) || []).length, 2);
+  assert.equal((out.match(/CODE_SIGN_STYLE = Manual;/g) || []).length, 3);
+  assert.equal((out.match(/CURRENT_PROJECT_VERSION = 56;/g) || []).length, 3);
+  assert.equal((out.match(/MARKETING_VERSION = 1\.7\.0;/g) || []).length, 3);
+  assert.doesNotMatch(out, /Automatic|Apple Development/);
+  assert.throws(() => patchProject(app, { team: "T", profile: "P", version: "1", build: "1", bundleId: "de.schlagfertig.app.watchkitapp" }));
 });

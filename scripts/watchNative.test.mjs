@@ -111,3 +111,14 @@ test("Uhr: kein NoClick und kein Kauf im Code", () => {
     assert.doesNotMatch(src, /NoClick|noClick|StoreKit/);
   }
 });
+
+test("Uhr-Ziel nach dem Einhängen: iosSigning project stellt es auf manuell mit Uhr-Profil", async () => {
+  const { patchProject } = await import("./iosSigning.mjs");
+  const out = patchProject(embedWatchTarget(SAMPLE, { files, version: "1.7.0", build: "56" }), {
+    team: "T1", profile: "Schlagfertig CI 7 Watch", version: "1.7.0", build: "56", bundleId: WATCH_BUNDLE_ID,
+  });
+  assert.equal((out.match(/PROVISIONING_PROFILE_SPECIFIER = "Schlagfertig CI 7 Watch";/g) || []).length, 2);
+  assert.equal((out.match(/CODE_SIGN_STYLE = Manual;/g) || []).length, 2);
+  assert.doesNotMatch(out, /Apple Development|CODE_SIGN_STYLE = Automatic/);
+  assert.equal((out.match(/CURRENT_PROJECT_VERSION = 56;/g) || []).length, 2);
+});

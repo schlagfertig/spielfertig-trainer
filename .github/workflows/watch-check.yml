@@ -11,6 +11,8 @@ on:
       - "watchos/**"
       - "scripts/watchNative.mjs"
       - ".github/workflows/watch-check.yml"
+      - "scripts/iosSigning.mjs"
+      - ".github/workflows/ios-testflight.yml"
 
 permissions:
   contents: read
@@ -24,7 +26,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 75
     env:
-      MARKETING_VERSION: "1.6.1"
+      MARKETING_VERSION: "1.7.0"
       BUILD_NUMBER: ${{ github.run_number }}
       OUT: ${{ github.workspace }}/watch-out
     steps:
@@ -70,6 +72,17 @@ jobs:
         run: |
           node scripts/watchNative.mjs embed "$MARKETING_VERSION" "$BUILD_NUMBER"
           xcodebuild -list -workspace ios/App/App.xcworkspace
+
+      - name: Signatur-Patch trocken prüfen (Kopie, wie im TestFlight-Lauf)
+        run: |
+          P="$RUNNER_TEMP/signing-dry.pbxproj"
+          cp ios/App/App.xcodeproj/project.pbxproj "$P"
+          node scripts/iosSigning.mjs project "$P" TEAMDRY000 "Schlagfertig CI dry" "$MARKETING_VERSION" "$BUILD_NUMBER"
+          node scripts/iosSigning.mjs project "$P" TEAMDRY000 "Schlagfertig CI dry Watch" "$MARKETING_VERSION" "$BUILD_NUMBER" de.schlagfertig.app.watchkitapp
+          grep -c 'PROVISIONING_PROFILE_SPECIFIER = "Schlagfertig CI dry";' "$P" | tee "$OUT/signing-dry.txt"
+          grep -c 'PROVISIONING_PROFILE_SPECIFIER = "Schlagfertig CI dry Watch";' "$P" | tee -a "$OUT/signing-dry.txt"
+          test "$(grep -c 'PROVISIONING_PROFILE_SPECIFIER = "Schlagfertig CI dry Watch";' "$P")" = 2
+          test "$(grep -c 'PROVISIONING_PROFILE_SPECIFIER = "Schlagfertig CI dry";' "$P")" -ge 1
 
       - name: watchOS-Plattform da?
         run: |

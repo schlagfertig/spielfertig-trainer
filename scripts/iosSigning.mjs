@@ -7,9 +7,11 @@
 //
 //   node scripts/iosSigning.mjs pem <datei>                    PEM-Datei aus ASC_KEY_P8 schreiben
 //   node scripts/iosSigning.mjs revoke-old [ordner]            ältere CI-Zertifikate widerrufen
-//   node scripts/iosSigning.mjs create <csr> <ordner> <bundleId>
+//   node scripts/iosSigning.mjs create <csr> <ordner> <bundleId> [weitereBundleId …]
+//        weitere Kennungen (z. B. die Apple-Watch-App): Bundle-ID anlegen, falls sie fehlt,
+//        und ein eigenes App-Store-Profil mit demselben Zertifikat (ids.json → extra[])
 //   node scripts/iosSigning.mjs cleanup <ordner>               nur das Profil, nicht das Zertifikat
-//   node scripts/iosSigning.mjs project <pbxproj> <team> <profil> <version> <build>
+//   node scripts/iosSigning.mjs project <pbxproj> <team> <profil> <version> <build> [bundleId]
 //   node scripts/iosSigning.mjs wait <bundleId> <build> [minuten]
 
 import crypto from "node:crypto";
@@ -150,16 +152,21 @@ export function cleanupTargets() {
   return [];
 }
 
+// Alles, was dieser Lauf selbst angelegt hat: Zertifikat, App-Profil und Profile weiterer Kennungen (Uhr).
+export function keptIds(ids) {
+  const extra = Array.isArray(ids?.extra) ? ids.extra : [];
+  return {
+    certIds: ids?.certId ? [ids.certId] : [],
+    profileIds: [ids?.profileId, ...extra.map((e) => e?.profileId)].filter(Boolean),
+  };
+}
+
 function keptFromRun(outDir) {
   if (!outDir) return { certIds: [], profileIds: [] };
   const file = join(outDir, "ids.json");
   if (!existsSync(file)) return { certIds: [], profileIds: [] };
   try {
-    const ids = JSON.parse(readFileSync(file, "utf8"));
-    return {
-      certIds: ids.certId ? [ids.certId] : [],
-      profileIds: ids.profileId ? [ids.profileId] : [],
-    };
+    return keptIds(JSON.parse(readFileSync(file, "utf8")));
   } catch {
     return { certIds: [], profileIds: [] };
   }
@@ -233,26 +240,45 @@ async function revokeOlderCiCerts(outDir) {
   }
 }
 
-async function bundleIdOf(identifier) {
+async function findBundleId(identifier) {
   const r = await api("GET", `/v1/bundleIds?filter[identifier]=${encodeURIComponent(identifier)}&limit=20`);
-  const hit = (r.data || []).find((b) => b.attributes.identifier === identifier);
+  return (r.data || []).find((b) => b.attributes.identifier === identifier) || null;
+}
+
+async function bundleIdOf(identifier) {
+  const hit = await findBundleId(identifier);
   if (!hit) throw new Error(`Bundle-ID ${identifier} nicht gefunden`);
   return hit;
 }
 
-async function create(csrPath, outDir, identifier) {
-  mkdirSync(outDir, { recursive: true });
-  // Noch einmal, falls der Workflow-Schritt fehlt: das neue Zertifikat gibt es hier noch nicht.
-  await revokeOlderCiCerts(outDir);
-  const csr = readFileSync(csrPath, "utf8");
-  const cert = await api("POST", "/v1/certificates", {
-    data: { type: "certificates", attributes: { certificateType: "DISTRIBUTION", csrContent: csr } },
+const isWatchId = (identifier) => /\.watchkitapp$/.test(String(identifier));
+
+// Name in der Kennungsliste bei Apple (nur Buchstaben, Ziffern, Leerzeichen).
+export function bundleIdName(identifier) {
+  if (isWatchId(identifier)) return "Schlagfertig Watch";
+  return `Schlagfertig ${String(identifier).split(".").pop()}`.replace(/[^A-Za-z0-9 ]/g, " ");
+}
+
+// Profilname für eine weitere Kennung. Beginnt mit „Schlagfertig CI “, damit der nächste Lauf es aufräumt.
+export function extraProfileName(base, identifier) {
+  return isWatchId(identifier) ? `${base} Watch` : `${base} ${String(identifier).split(".").pop()}`;
+}
+
+// Weitere Kennung (z. B. Uhr) anlegen, falls es sie noch nicht gibt. Plattform IOS (Uhr-Apps nutzen IOS-Kennungen).
+async function ensureBundleId(identifier) {
+  const hit = await findBundleId(identifier);
+  if (hit) {
+    console.log(`Bundle-ID vorhanden: ${identifier}`);
+    return hit;
+  }
+  const created = await api("POST", "/v1/bundleIds", {
+    data: { type: "bundleIds", attributes: { identifier, name: bundleIdName(identifier), platform: "IOS" } },
   });
-  const certId = cert.data.id;
-  writeFileSync(join(outDir, "ids.json"), JSON.stringify({ certId }));
-  writeFileSync(join(outDir, "dist.cer"), Buffer.from(cert.data.attributes.certificateContent, "base64"));
-  const bundle = await bundleIdOf(identifier);
-  const name = `Schlagfertig CI ${process.env.GITHUB_RUN_ID || Date.now()}`;
+  console.log(`Bundle-ID angelegt: ${identifier} (${created.data.id})`);
+  return created.data;
+}
+
+async function createProfile(name, bundle, certId, outDir) {
   const prof = await api("POST", "/v1/profiles", {
     data: {
       type: "profiles",
@@ -265,11 +291,36 @@ async function create(csrPath, outDir, identifier) {
   });
   const { uuid, profileContent } = prof.data.attributes;
   writeFileSync(join(outDir, `${uuid}.mobileprovision`), Buffer.from(profileContent, "base64"));
-  const ids = { certId, profileId: prof.data.id, profileName: name, uuid, teamId: bundle.attributes.seedId };
+  return { profileId: prof.data.id, profileName: name, uuid };
+}
+
+async function create(csrPath, outDir, identifier, extraIdentifiers = []) {
+  mkdirSync(outDir, { recursive: true });
+  // Noch einmal, falls der Workflow-Schritt fehlt: das neue Zertifikat gibt es hier noch nicht.
+  await revokeOlderCiCerts(outDir);
+  const csr = readFileSync(csrPath, "utf8");
+  const cert = await api("POST", "/v1/certificates", {
+    data: { type: "certificates", attributes: { certificateType: "DISTRIBUTION", csrContent: csr } },
+  });
+  const certId = cert.data.id;
+  writeFileSync(join(outDir, "ids.json"), JSON.stringify({ certId }));
+  writeFileSync(join(outDir, "dist.cer"), Buffer.from(cert.data.attributes.certificateContent, "base64"));
+  const bundle = await bundleIdOf(identifier);
+  const name = `Schlagfertig CI ${process.env.GITHUB_RUN_ID || Date.now()}`;
+  const main = await createProfile(name, bundle, certId, outDir);
+  const ids = { certId, ...main, teamId: bundle.attributes.seedId, extra: [] };
   writeFileSync(join(outDir, "ids.json"), JSON.stringify(ids));
   const issuedName = cert.data.attributes?.name || "?";
   const issuedCn = subjectCn(cert.data.attributes?.certificateContent);
-  console.log(`Zertifikat ${certId} (${issuedName}, CN ${issuedCn || "?"}), Profil "${name}" (${uuid}), Team ${ids.teamId}`);
+  console.log(`Zertifikat ${certId} (${issuedName}, CN ${issuedCn || "?"}), Profil "${name}" (${main.uuid}), Team ${ids.teamId}`);
+  for (const extraId of extraIdentifiers.filter(Boolean)) {
+    const extraBundle = await ensureBundleId(extraId);
+    const extra = await createProfile(extraProfileName(name, extraId), extraBundle, certId, outDir);
+    ids.extra.push({ bundleId: extraId, ...extra });
+    // Nach jedem Profil sichern: revoke-old behält alles, was in ids.json steht.
+    writeFileSync(join(outDir, "ids.json"), JSON.stringify(ids));
+    console.log(`Profil "${extra.profileName}" (${extra.uuid}) für ${extraId}`);
+  }
 }
 
 async function cleanup(outDir) {
@@ -282,6 +333,7 @@ async function cleanup(outDir) {
   }
   if (ids.certId) console.log(`Zertifikat bleibt bis zum nächsten Lauf: ${ids.certId}`);
   if (ids.profileId) console.log(`Profil bleibt bis zum nächsten Lauf: ${ids.profileId} (${ids.profileName || ""})`);
+  for (const e of ids.extra || []) console.log(`Profil bleibt bis zum nächsten Lauf: ${e.profileId} (${e.profileName || ""})`);
 }
 
 // Nur das App-Ziel (Blöcke mit der Bundle-ID) auf manuelle Signatur stellen; Pods bleiben unberührt.
@@ -324,9 +376,9 @@ if (isMain) {
   const run = {
     pem: async () => writeFileSync(a[0], keyPem(process.env.ASC_KEY_P8), { mode: 0o600 }),
     "revoke-old": () => revokeOlderCiCerts(a[0]),
-    create: () => create(a[0], a[1], a[2]),
+    create: () => create(a[0], a[1], a[2], a.slice(3)),
     cleanup: () => cleanup(a[0]),
-    project: async () => writeFileSync(a[0], patchProject(readFileSync(a[0], "utf8"), { team: a[1], profile: a[2], version: a[3], build: a[4] })),
+    project: async () => writeFileSync(a[0], patchProject(readFileSync(a[0], "utf8"), { team: a[1], profile: a[2], version: a[3], build: a[4], ...(a[5] ? { bundleId: a[5] } : {}) })),
     wait: () => waitBuild(a[0], a[1], Number(a[2] || 30)),
   }[cmd];
   if (!run) { console.error("Befehl fehlt"); process.exit(2); }

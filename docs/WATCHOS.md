@@ -1,6 +1,6 @@
 # Apple Watch für Schlagfertig
 
-Stand: 3. Dezember 2026. Nichts ist bei Apple eingereicht, nichts ist in TestFlight. Der iPhone-Lauf `ios-testflight.yml` ist unverändert.
+Stand: 13. Dezember 2026. Nichts ist bei Apple eingereicht, nichts ist in TestFlight. `ios-testflight.yml` ist in diesem Branch für die Uhr vorbereitet (siehe unten), auf feat/ios-jahresabo unverändert.
 
 ## Was die Uhr kann (erste Version)
 
@@ -46,12 +46,14 @@ watchOS 10 heißt: iPhone mit iOS 17+. Wer iOS 15/16 hat, behält die iPhone-App
 
 `.github/workflows/watch-check.yml` (Runner `xcode-27`, keine Secrets): Web-Build, `ios/` erzeugen wie im TestFlight-Lauf, Uhr einhängen, watchOS-Plattform bei Bedarf nachladen, Uhr für den Simulator bauen, iPhone-App mit Uhr unsigniert für Geräte bauen (prüft `App.app/Watch/…` und die Architekturen), zwei Simulator-Fotos. Artefakt `watch-check`. Läuft bei Push auf den Watch-Branch oder per Knopf.
 
-## Was für einen echten TestFlight-Build noch fehlt (nur mit Toms Go)
+## TestFlight mit Uhr (vorbereitet 13.12.2026, noch nicht gelaufen)
 
-1. Bundle-ID `de.schlagfertig.app.watchkitapp` im Developer-Konto. Kann der Lauf selbst über die App-Store-Connect-API anlegen (`POST /v1/bundleIds`, Plattform IOS), siehe unten. Keine Zusatzrechte (Capabilities) nötig.
-2. `scripts/iosSigning.mjs create`: im selben Aufruf ein zweites App-Store-Profil für die Uhr-ID mit demselben Zertifikat („Schlagfertig CI <Lauf> Watch“), beide Profil-IDs in `ids.json` behalten (sonst löscht `revoke-old` das eigene Profil).
-3. `iosSigning.mjs project`: auch das Uhr-Ziel auf manuelle Signatur, Uhr-Profil, gleiche Version und Build-Nummer wie die iPhone-App.
-4. `ios-testflight.yml`: Uhr-Einhängen nach den Plugin-Schritten und vor „Zertifikat + Profil“, watchOS-Plattform sicherstellen, in `ExportOptions.plist` beide Kennungen unter `provisioningProfiles`.
-5. In App Store Connect keine neue App. Für TestFlight keine Uhr-Bilder nötig; erst beim Einreichen einer Version mit Uhr braucht der Reiter „Apple Watch“ Bildschirmfotos (Lotse + Tom).
+`ios-testflight.yml` erkennt die Uhr selbst: Liegt `watchos/SchlagfertigWatch` (und `scripts/watchNative.mjs`) im Branch, kommt die Uhr mit. Auf Branches ohne Uhr läuft alles wie bisher.
 
-Ohne diese Schritte scheitert der Upload, deshalb bleibt die Uhr bis dahin aus dem TestFlight-Lauf heraus.
+1. Nach cap sync und allen `storeNative.mjs`-Schritten: `node scripts/watchNative.mjs embed <Version> <Build>`, setzt `WATCH_BUNDLE_ID`, lädt bei Bedarf die watchOS-Plattform.
+2. `iosSigning.mjs create <csr> <ordner> de.schlagfertig.app de.schlagfertig.app.watchkitapp`: ein Zertifikat, App-Profil wie bisher, dann Uhr-Kennung anlegen falls sie fehlt (`POST /v1/bundleIds`, Plattform IOS, Name „Schlagfertig Watch“, keine Capabilities) und zweites App-Store-Profil „Schlagfertig CI <Lauf> Watch“. Beide Profil-IDs stehen in `ids.json` (`extra[]`), `revoke-old` behält sie; der nächste Lauf räumt sie wie gewohnt auf.
+3. `iosSigning.mjs project … <bundleId>`: zweiter Aufruf für das Uhr-Ziel (manuell, Uhr-Profil, gleiche Version und Build-Nummer).
+4. `ExportOptions.plist` mit beiden Kennungen; nach dem Export Prüfung, dass `App.app/Watch/SchlagfertigWatch.app` im IPA liegt.
+5. `watch-check.yml` prüft den Signatur-Patch trocken an einer Kopie des echten Projekts.
+
+In App Store Connect keine neue App. Für TestFlight keine Uhr-Bilder nötig; erst beim Einreichen einer Version mit Uhr braucht der Reiter „Apple Watch“ Bildschirmfotos (Release + Tom).

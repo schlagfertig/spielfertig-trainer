@@ -4,6 +4,8 @@ name: iOS TestFlight
 # Start: Push auf diesen Branch oder GitHub → Actions → "iOS TestFlight" → Run workflow.
 # Secrets: ASC_KEY_P8 (Inhalt von AuthKey_<ID>.p8, Zeilenumbrüche egal), ASC_KEY_ID, ASC_ISSUER_ID.
 # Signatur: pro Lauf neues Verteilungs-Zertifikat + Profil über die API.
+# Apple Watch: Enthält der Branch watchos/SchlagfertigWatch, wird die Uhr eingebettet und bekommt
+# ein zweites Profil (de.schlagfertig.app.watchkitapp, Kennung wird bei Bedarf angelegt). Sonst wie bisher.
 # Das Zertifikat bleibt, bis der nächste Lauf ältere CI-Zertifikate widerruft (sonst ITMS-90721).
 on:
   workflow_dispatch:
@@ -99,6 +101,20 @@ jobs:
         # getStoreEnvironment: AppTransaction.environment oder Receipt-URL sandboxReceipt. Nur so erscheint der Tester-Schalter.
         run: node --input-type=module -e 'import { applyNativePurchasesStoreEnvironment } from "./scripts/storeNative.mjs"; const code = applyNativePurchasesStoreEnvironment(); if (code) process.exit(code);'
 
+      - name: Apple Watch einhängen (nur wenn der Branch die Uhr enthält)
+        # Letzte Ergänzung: nach cap sync und allen storeNative-Schritten (die kennen nur das App-Ziel).
+        run: |
+          if [ -f scripts/watchNative.mjs ] && [ -d watchos/SchlagfertigWatch ]; then
+            node scripts/watchNative.mjs embed "$MARKETING_VERSION" "$BUILD_NUMBER"
+            echo "WATCH_BUNDLE_ID=de.schlagfertig.app.watchkitapp" >> "$GITHUB_ENV"
+            if ! xcodebuild -showsdks | grep -qi "watchos"; then
+              echo "watchOS-Plattform fehlt, lade nach"
+              xcodebuild -downloadPlatform watchOS
+            fi
+          else
+            echo "Keine Uhr in diesem Branch: iPhone-App wie bisher"
+          fi
+
       - name: Zertifikat + Profil (App Store Connect API)
         env:
           # runner ist im Job-env nicht erlaubt, nur in Steps.
@@ -108,7 +124,8 @@ jobs:
           # Vor dem neuen Zertifikat: nur ältere CI-Zertifikate (CN „Schlagfertig CI“). Dieses Lauf hat noch keins.
           node scripts/iosSigning.mjs revoke-old "$SIGN_DIR"
           /usr/bin/openssl req -new -newkey rsa:2048 -nodes -keyout "$SIGN_DIR/dist.key" -out "$SIGN_DIR/dist.csr" -subj "/CN=Schlagfertig CI/O=Schlagfertig/C=DE" 2>/dev/null
-          node scripts/iosSigning.mjs create "$SIGN_DIR/dist.csr" "$SIGN_DIR" "$BUNDLE_ID"
+          # Mit Uhr: zweites Profil für WATCH_BUNDLE_ID im selben Aufruf (Kennung wird angelegt, falls sie fehlt).
+          node scripts/iosSigning.mjs create "$SIGN_DIR/dist.csr" "$SIGN_DIR" "$BUNDLE_ID" ${WATCH_BUNDLE_ID:+"$WATCH_BUNDLE_ID"}
           /usr/bin/openssl x509 -inform der -in "$SIGN_DIR/dist.cer" -out "$SIGN_DIR/dist.pem"
           P12_PASS=$(uuidgen)
           /usr/bin/openssl pkcs12 -export -inkey "$SIGN_DIR/dist.key" -in "$SIGN_DIR/dist.pem" -out "$SIGN_DIR/dist.p12" -passout pass:"$P12_PASS"
@@ -123,16 +140,25 @@ jobs:
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
           security find-identity -v -p codesigning "$KC"
           rm -f "$SIGN_DIR/dist.key" "$SIGN_DIR/dist.p12"
-          UUID=$(node -p "require('$SIGN_DIR/ids.json').uuid")
+          # Alle Profile dieses Laufs (App und ggf. Uhr).
           for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
-            mkdir -p "$d"; cp "$SIGN_DIR/$UUID.mobileprovision" "$d/"
+            mkdir -p "$d"; cp "$SIGN_DIR"/*.mobileprovision "$d/"
           done
           echo "TEAM_ID=$(node -p "require('$SIGN_DIR/ids.json').teamId")" >> "$GITHUB_ENV"
           echo "PROFILE_NAME=$(node -p "require('$SIGN_DIR/ids.json').profileName")" >> "$GITHUB_ENV"
+          if [ -n "${WATCH_BUNDLE_ID:-}" ]; then
+            WATCH_PROFILE_NAME=$(node -p "(require('$SIGN_DIR/ids.json').extra || []).find((e) => e.bundleId === process.env.WATCH_BUNDLE_ID)?.profileName || ''")
+            test -n "$WATCH_PROFILE_NAME" || { echo "Uhr-Profil fehlt in ids.json"; exit 1; }
+            echo "WATCH_PROFILE_NAME=$WATCH_PROFILE_NAME" >> "$GITHUB_ENV"
+          fi
 
       - name: Xcode-Projekt (Signatur, Version)
         run: |
           node scripts/iosSigning.mjs project ios/App/App.xcodeproj/project.pbxproj "$TEAM_ID" "$PROFILE_NAME" "$MARKETING_VERSION" "$BUILD_NUMBER"
+          if [ -n "${WATCH_BUNDLE_ID:-}" ]; then
+            # Uhr-Ziel: manuell, Uhr-Profil, gleiche Version und Build-Nummer wie die iPhone-App.
+            node scripts/iosSigning.mjs project ios/App/App.xcodeproj/project.pbxproj "$TEAM_ID" "$WATCH_PROFILE_NAME" "$MARKETING_VERSION" "$BUILD_NUMBER" "$WATCH_BUNDLE_ID"
+          fi
           grep -n "CODE_SIGN_STYLE\|PROVISIONING_PROFILE_SPECIFIER\|MARKETING_VERSION\|CURRENT_PROJECT_VERSION\|IPHONEOS_DEPLOYMENT_TARGET" ios/App/App.xcodeproj/project.pbxproj
 
       - name: Archiv bauen
@@ -144,6 +170,10 @@ jobs:
 
       - name: IPA exportieren
         run: |
+          WATCH_PROFILE_ENTRY=""
+          if [ -n "${WATCH_BUNDLE_ID:-}" ]; then
+            WATCH_PROFILE_ENTRY="<key>${WATCH_BUNDLE_ID}</key><string>${WATCH_PROFILE_NAME}</string>"
+          fi
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -153,7 +183,7 @@ jobs:
             <key>teamID</key><string>${TEAM_ID}</string>
             <key>signingStyle</key><string>manual</string>
             <key>signingCertificate</key><string>Apple Distribution</string>
-            <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string></dict>
+            <key>provisioningProfiles</key><dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string>${WATCH_PROFILE_ENTRY}</dict>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
@@ -161,6 +191,12 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
           ls -la "$RUNNER_TEMP/export"
+          if [ -n "${WATCH_BUNDLE_ID:-}" ]; then
+            IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)
+            unzip -l "$IPA" > "$RUNNER_TEMP/ipa-list.txt"
+            grep -q "App.app/Watch/SchlagfertigWatch.app/" "$RUNNER_TEMP/ipa-list.txt" || { echo "Uhr fehlt im IPA"; exit 1; }
+            echo "Uhr im IPA: App.app/Watch/SchlagfertigWatch.app"
+          fi
 
       - name: Upload zu TestFlight
         run: |
