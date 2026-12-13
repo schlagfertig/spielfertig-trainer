@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { embedWatchTarget, watchFiles, watchId, WATCH_BUNDLE_ID, WATCH_MARKER } from "./watchNative.mjs";
+import { embedWatchTarget, watchFiles, watchId, writeWatermark, WATCH_BUNDLE_ID, WATCH_MARKER, WATERMARK_PATH } from "./watchNative.mjs";
+import { mkdtempSync, mkdirSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // Gekürzte Form des Capacitor-7-Projekts (ios/App/App.xcodeproj/project.pbxproj).
 const SAMPLE = `// !$*UTF8*$!
@@ -121,4 +124,24 @@ test("Uhr-Ziel nach dem Einhängen: iosSigning project stellt es auf manuell mit
   assert.equal((out.match(/CODE_SIGN_STYLE = Manual;/g) || []).length, 2);
   assert.doesNotMatch(out, /Apple Development|CODE_SIGN_STYLE = Automatic/);
   assert.equal((out.match(/CURRENT_PROJECT_VERSION = 56;/g) || []).length, 2);
+});
+
+test("Uhr: Logo-Wasserzeichen wird aus Base64 zur PNG im Bilder-Katalog", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sf-watch-"));
+  mkdirSync(join(dir, "Assets.xcassets/Wasserzeichen.imageset"), { recursive: true });
+  assert.equal(writeWatermark(dir, "watchos/wasserzeichen.png.b64"), true);
+  const png = readFileSync(join(dir, WATERMARK_PATH));
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
+  assert.ok(existsSync("watchos/SchlagfertigWatch/Assets.xcassets/Wasserzeichen.imageset/Contents.json"));
+  assert.equal(writeWatermark(dir, "gibt-es-nicht.b64"), false);
+});
+
+test("Uhr: Hauptbildschirm ist nur das Rad, Einstellungen (Taktart, Ton) liegen hinter dem Pfeil", () => {
+  const src = readFileSync("watchos/SchlagfertigWatch/ContentView.swift", "utf8");
+  assert.match(src, /struct DialView/);
+  assert.match(src, /struct SettingsView/);
+  assert.match(src, /chevron\.right/);
+  assert.match(src, /engine\.setMeter/);
+  assert.match(src, /engine\.setSound/);
+  assert.match(src, /Image\("Wasserzeichen"\)/);
 });

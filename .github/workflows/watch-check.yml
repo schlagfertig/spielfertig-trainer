@@ -127,14 +127,18 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           SIMAPP="$RUNNER_TEMP/dd-sim/Build/Products/Debug-watchsimulator/SchlagfertigWatch.app"
           xcrun simctl install "$UDID" "$SIMAPP"
-          xcrun simctl launch "$UDID" de.schlagfertig.app.watchkitapp
-          sleep 8
-          xcrun simctl io "$UDID" screenshot "$OUT/watch-bereit.png"
-          xcrun simctl terminate "$UDID" de.schlagfertig.app.watchkitapp || true
-          sleep 2
-          xcrun simctl launch --terminate-running-process "$UDID" de.schlagfertig.app.watchkitapp -sfDemo34 -sfDemoPlay
-          sleep 6
-          xcrun simctl io "$UDID" screenshot "$OUT/watch-laeuft.png"
+          APPID=de.schlagfertig.app.watchkitapp
+          shot() { # Name, Startargumente …
+            NAME=$1; shift
+            xcrun simctl terminate "$UDID" $APPID || true
+            sleep 2
+            xcrun simctl launch --terminate-running-process "$UDID" $APPID "$@"
+            sleep 7
+            xcrun simctl io "$UDID" screenshot "$OUT/$NAME.png"
+          }
+          shot watch-bereit
+          shot watch-laeuft -sfDemo34 -sfDemoPlay -sfDemoHold1
+          shot watch-einstellungen -sfDemoSettings
           echo "$DTYPE / $RUNTIME" > "$OUT/simulator.txt"
           xcrun simctl shutdown "$UDID" || true
           xcrun simctl delete "$UDID" || true

@@ -15,6 +15,8 @@ import { pathToFileURL } from "node:url";
 export const WATCH_TARGET = "SchlagfertigWatch";
 export const WATCH_BUNDLE_ID = "de.schlagfertig.app.watchkitapp";
 export const WATCH_MIN_OS = "10.0";
+export const WATERMARK_B64 = "watchos/wasserzeichen.png.b64";
+export const WATERMARK_PATH = "Assets.xcassets/Wasserzeichen.imageset/wasserzeichen.png";
 export const WATCH_MARKER = "/* sf-watch (Schlagfertig) */";
 
 // Feste IDs (24 Hex-Zeichen), damit der Patch bei jedem Lauf gleich aussieht.
@@ -45,6 +47,13 @@ function fileType(name) {
   if (name.endsWith(".plist")) return "text.plist.xml";
   if (name.endsWith(".xcprivacy")) return "text.xml";
   return "file";
+}
+
+/** Das Logo-Wasserzeichen liegt als Base64-Text im Repo (wie die Neuigkeiten-Filme) und wird hier zur PNG-Datei im Bilder-Katalog. */
+export function writeWatermark(destDir, b64File = WATERMARK_B64) {
+  if (!existsSync(b64File)) return false;
+  writeFileSync(join(destDir, WATERMARK_PATH), Buffer.from(readFileSync(b64File, "utf8").trim(), "base64"));
+  return true;
 }
 
 /** Was im Uhr-Ordner liegt, sortiert. Info.plist wird nicht als Ressource kopiert. */
@@ -329,6 +338,10 @@ export function applyWatchApp({
   const dest = join(projectDir, WATCH_TARGET);
   rmSync(dest, { recursive: true, force: true });
   cpSync(src, dest, { recursive: true });
+  if (!writeWatermark(dest)) {
+    console.error(`Datei fehlt: ${WATERMARK_B64}`);
+    return 1;
+  }
   const files = watchFiles(readdirSync(dest));
   if (!files.some((f) => f.name === "Info.plist") || !files.some((f) => f.phase === "Sources")) {
     console.error("Uhr-Ordner unvollständig (Info.plist/Swift fehlt)");
