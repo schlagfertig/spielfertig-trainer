@@ -245,3 +245,74 @@
   .home .dial-row { gap: 6px; }
   .home-menu { padding: 62px 2px 16px; }
 }
+
+/* Startseite anpassen: Knopf „Anpassen“, Anpassen-Fenster, Kurzansicht (Symbol + Titel, zwei pro Zeile). */
+.home-edit-row { position: relative; z-index: 1; display: flex; justify-content: flex-end; margin: 14px 0 -6px; }
+.home-edit-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 0 18px; border-radius: 14px; cursor: pointer;
+  font: 800 15px/1 Figtree, sans-serif; letter-spacing: 0.04em;
+  color: #effffc; background: rgba(14, 20, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.home-edit-btn.is-quiet { color: var(--teal); border-color: rgba(92, 200, 184, 0.45); }
+.home-edit-btn.is-primary { background: var(--teal); border-color: var(--teal); color: #06120f; }
+.home-edit-btn:disabled { opacity: 0.4; cursor: default; }
+.home-edit-btn:focus-visible, .mini-arrow:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.home-edit-panel {
+  position: relative; z-index: 1; margin-top: 18px; padding: 16px 16px 14px; border-radius: 16px; scroll-margin-top: 76px;
+  background: rgba(14, 20, 24, 0.62); border: 1px solid rgba(92, 200, 184, 0.45);
+  -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px);
+}
+.home-edit-title { margin: 0 0 4px; font: 400 26px/1.1 Oswald, sans-serif; color: #fff; }
+.home-edit-hint { margin: 0; color: #c9d4d6; font-size: 15px; line-height: 1.35; }
+.home-edit-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 14px 0 4px; padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, 0.14); border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+.home-edit-switch-text { min-width: 0; }
+.home-edit-switch-title { font-weight: 800; font-size: 17px; color: #fff; margin-bottom: 2px; }
+.home-edit-actions { display: flex; gap: 10px; margin-top: 12px; }
+.home-edit-actions .home-edit-btn { flex: 1; min-width: 0; padding: 0 10px; }
+/* Im Anpassen-Modus sind Einstieg und Tagesquest ausgeblendet, das Logo-Metronom bleibt. */
+.page.home.is-editing .first-wrap { display: none; }
+
+/* Kurz-Kacheln (Kurzansicht und Anpassen-Modus) */
+.home .cards.is-mini { gap: 12px; }
+.home .cards.is-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home .card.card-mini { position: relative; padding: 12px 14px; min-width: 0; }
+.home .card.has-icon.card-mini { padding: 12px 14px; }
+.card-mini .tile-icon { position: static; flex: none; width: 52px; height: 52px; margin: 0; border-radius: 17px; }
+.card-mini .tile-icon svg { width: 31px; height: 31px; }
+.home .card-mini .card-title {
+  margin: 0; font-size: clamp(21px, 6vw, 24px); line-height: 1.12; min-width: 0; flex: 1;
+  overflow-wrap: break-word;
+}
+.card-mini { display: flex; align-items: center; gap: 14px; text-align: left; }
+.mini-lock { position: absolute; top: 8px; right: 8px; line-height: 0; padding: 5px; border-radius: 10px; background: rgba(14, 20, 24, 0.55); border: 1px solid rgba(92, 200, 184, 0.4); }
+/* Zwei pro Zeile: Symbol oben, Titel darunter, mittig */
+.cards.is-grid .card-mini { flex-direction: column; justify-content: center; text-align: center; gap: 8px; padding: 16px 8px 14px; min-height: 124px; }
+.home .cards.is-grid .card.has-icon.card-mini { padding: 16px 8px 14px; }
+.cards.is-grid .card-mini .tile-icon { width: 60px; height: 60px; border-radius: 19px; }
+.cards.is-grid .card-mini .tile-icon svg { width: 36px; height: 36px; }
+.home .cards.is-grid .card-mini .card-title { flex: none; max-width: 100%; font-size: clamp(16px, 4.5vw, 19px); letter-spacing: -0.01em; }
+/* Anpassen-Modus, eine Spalte: schlanke Zeilen, damit auch „Rhythmuspyramide“ neben den Pfeilen in eine Zeile passt */
+.cards.is-edit:not(.is-grid) .card-mini { gap: 10px; padding: 10px 10px 10px 12px; }
+.home .cards.is-edit:not(.is-grid) .card.has-icon.card-mini { padding: 10px 10px 10px 12px; }
+.cards.is-edit:not(.is-grid) .card-mini .tile-icon { width: 44px; height: 44px; border-radius: 14px; }
+.cards.is-edit:not(.is-grid) .card-mini .tile-icon svg { width: 27px; height: 27px; }
+.home .cards.is-edit:not(.is-grid) .card-mini .card-title { font-size: clamp(18px, 5.2vw, 21px); }
+.cards.is-edit:not(.is-grid) .mini-move { gap: 6px; }
+.cards.is-edit:not(.is-grid) .mini-arrow { width: 46px; height: 46px; }
+/* Anpassen-Modus: keine Antipp-Kachel, dafür Pfeile (groß genug für den Daumen) */
+.card.card-edit { cursor: default; }
+.card.card-edit:hover { border-color: rgba(255, 255, 255, 0.16); }
+.mini-move { display: flex; gap: 8px; flex: none; }
+.mini-arrow {
+  width: 48px; height: 48px; padding: 0; display: grid; place-items: center; cursor: pointer;
+  border-radius: 14px; color: var(--teal); background: rgba(14, 20, 24, 0.55); border: 1px solid rgba(92, 200, 184, 0.55);
+}
+.mini-arrow:disabled { opacity: 0.28; cursor: default; }
+.mini-arrow:not(:disabled):active { background: var(--teal); color: #06120f; }
+.cards.is-grid .mini-move { width: 100%; justify-content: center; }
+.cards.is-grid .mini-arrow { flex: 1; max-width: 72px; }
+@media (max-width: 360px) {
+  .home .cards.is-grid .card-mini .card-title { font-size: 17px; }
+  .cards.is-grid .card-mini .tile-icon { width: 54px; height: 54px; }
+}

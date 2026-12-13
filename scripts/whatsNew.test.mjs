@@ -152,13 +152,26 @@ test("1.6 Neu-Popup nur mit nativer Hülle, nach Update von 1.5", async () => {
     "sf.v1.lastVersion": J({ v: "1.5.0" }),
   };
   const web = { ...base };
-  assert.equal((await pick(web)).first, null);
-  assert.equal(JSON.parse(web["sf.v1.lastVersion"]).v, APP_VERSION); // im Web nur merken, nicht zeigen
-  assert.equal((await pick({ ...base })).m.currentHighlights(), null);
+  const curWeb = pickHighlights(HIGHLIGHTS, false)[minorKey(APP_VERSION)];
+  if (curWeb) {
+    // Seit 1.7 gibt es auch im Web einen „Neu“-Eintrag (Songablauf).
+    assert.equal((await pick(web)).first, "whatsnew");
+  } else {
+    assert.equal((await pick(web)).first, null);
+    assert.equal(JSON.parse(web["sf.v1.lastVersion"]).v, APP_VERSION); // im Web nur merken, nicht zeigen
+    assert.equal((await pick({ ...base })).m.currentHighlights(), null);
+  }
 
   const nat = { ...base };
   const r = await pick(nat, "", { native: true });
-  assert.equal(r.first, "whatsnew");
-  assert.equal(r.m.currentHighlights()?.de.title, "Neu in Schlagfertig 1.6 🥁");
-  assert.equal(JSON.parse(nat["sf.v1.lastVersion"] || "null")?.v, "1.5.0"); // erst merken, wenn das Popup gezeigt wurde
+  const cur = HIGHLIGHTS[minorKey(APP_VERSION)];
+  if (cur) {
+    assert.equal(r.first, "whatsnew");
+    assert.equal(r.m.currentHighlights()?.de.title, `Neu in Schlagfertig ${minorKey(APP_VERSION)} 🥁`);
+    assert.equal(JSON.parse(nat["sf.v1.lastVersion"] || "null")?.v, "1.5.0"); // erst merken, wenn das Popup gezeigt wurde
+  } else {
+    // Minor ohne eigenen „Neu“-Eintrag (z. B. 1.7): kein Popup, Version wird still gemerkt
+    assert.equal(r.first, null);
+    assert.equal(r.m.currentHighlights(), null);
+  }
 });

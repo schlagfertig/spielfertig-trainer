@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { getLang, t } from "./i18n.js";
+import NewsMedia from "./NewsMedia.jsx";
 import { currentHighlights, markWhatsNewSeen } from "./startModal.js";
 import "./TesterFeedback.css";
 
@@ -20,14 +21,15 @@ export default function WhatsNew({ onOpen, onClose, onNews }) {
       <div className="modal-card fb-card wn-card" role="dialog" aria-modal="true" aria-labelledby="wn-h" onClick={(e) => e.stopPropagation()}>
         <h2 className="fb-title wn-title" id="wn-h">{c.title}</h2>
         <ul className="wn-list">
-          {c.lines.map((line) => {
+          {c.lines.map((line, n) => {
             const [icon, ...rest] = Array.from(line);
             const text = rest.join("").trim();
             const i = text.indexOf(":");
             return (
-              <li key={line} className="dy-glass wn-item">
+              <li key={line} className={h.media?.[n] ? "dy-glass wn-item has-media" : "dy-glass wn-item"}>
                 <span className="wn-ico" aria-hidden="true">{icon}</span>
                 <span>{i > 0 ? <><b>{text.slice(0, i + 1)}</b>{text.slice(i + 1)}</> : text}</span>
+                {h.media?.[n] ? <NewsMedia id={h.media[n]} /> : null}
               </li>
             );
           })}

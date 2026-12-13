@@ -7,6 +7,7 @@ import { t } from "../lib/i18n.js";
 import { PracticeClip } from "../lib/PracticeClip.jsx";
 import { beatLayout } from "../lib/grooveNotation.js";
 import { askUnlock, grooveBarsOpen, grooveSaveOpen } from "../lib/demo.js";
+import { isPhone, lockGrooveLandscape, unlockGrooveLandscape } from "../lib/grooveLandscape.js";
 
 const TEAL = "#5cc8b8";
 const DIM = "#8a969c";
@@ -150,31 +151,6 @@ function GrooveStaff({ grid, bars, playStep }) {
       })}
     </svg>
   );
-}
-
-function isPhone() {
-  return window.matchMedia("(max-width: 699px)").matches;
-}
-
-export async function lockGrooveLandscape() {
-  if (!isPhone()) return false;
-  try {
-    if (screen.orientation?.lock) await screen.orientation.lock("landscape");
-    return true;
-  } catch {
-    try {
-      await document.documentElement.requestFullscreen?.();
-      await screen.orientation.lock("landscape");
-      return true;
-    } catch {
-      return false;
-    }
-  }
-}
-
-export function unlockGrooveLandscape() {
-  try { screen.orientation?.unlock?.(); } catch { /* Browser erlaubt es nicht */ }
-  try { if (document.fullscreenElement) document.exitFullscreen?.(); } catch { /* ignore */ }
 }
 
 export default function RhythmArchive() {

@@ -1,5 +1,6 @@
 import { playClickLayer } from "./audio.js";
 import { loadSession, saveSession } from "./session.js";
+import { MID_ACCENT, MID_BOOST, SOFT } from "./timeSig.js";
 
 export const DEFAULT_MIX = {
   advanced: false,
@@ -66,6 +67,8 @@ export function createMixClock() {
     fill(ctx, horizon, bpm, mix, onQuarter, opts = {}) {
       const beat = 60 / Math.max(30, bpm);
       const barSteps = Math.max(1, Math.round(opts.barSteps || 16));
+      // mittlere Betonung (6/8: auf der Vier): Viertel-Ebene dezent lauter
+      const midStep = Number.isFinite(opts.midStep) ? opts.midStep : -1;
       const g = (id) => layerGain(mix, id);
       const earliest = ctx.currentTime - 0.02;
       while (t16 < earliest) {
@@ -81,7 +84,10 @@ export function createMixClock() {
         const bar = n16 % barSteps;
         if (t16 >= earliest) {
           if (g("beat") > 0.008 && bar === 0) playClickLayer(ctx, t16, "beat", g("beat"));
-          if (g("quarter") > 0.008 && slot === 0) playClickLayer(ctx, t16, "quarter", g("quarter"));
+          if (slot === 0 && bar === midStep && opts.eighths && g("quarter") > 0.008) {
+            // 6/8 mit „Achtel dazu“: Vier mit dem betonten Klang, Lautstärke folgt der Viertel-Ebene
+            playClickLayer(ctx, t16, "beat", g("quarter") * MID_ACCENT);
+          } else if (g("quarter") > 0.008 && slot === 0) playClickLayer(ctx, t16, "quarter", g("quarter") * (bar === midStep ? MID_BOOST : 1));
           if (g("off") > 0.008 && slot === 2) playClickLayer(ctx, t16, "off", g("off"));
           if (g("sixteenth") > 0.008 && (slot === 1 || slot === 3)) playClickLayer(ctx, t16, "sixteenth", g("sixteenth"));
           if (slot === 0) onQuarter?.(t16);
@@ -89,9 +95,13 @@ export function createMixClock() {
         n16 += 1;
         t16 += beat / 4;
       }
+      // 6/8 „Achtel dazu“: die Achtel 2, 3, 5, 6 = Triolen des Schlags (punktiertes Viertel).
+      // Sind die Triolen schon an, spielt diese Ebene sie – dann nicht doppelt.
+      const eighths = !!opts.eighths && g("triplet") <= 0.008;
       while (t3 < horizon) {
-        if (t3 >= earliest && g("triplet") > 0.008 && n3 % 3 !== 0) {
-          playClickLayer(ctx, t3, "triplet", g("triplet"));
+        if (t3 >= earliest && n3 % 3 !== 0) {
+          if (g("triplet") > 0.008) playClickLayer(ctx, t3, "triplet", g("triplet"));
+          else if (eighths && g("quarter") > 0.008) playClickLayer(ctx, t3, "quarter", g("quarter") * SOFT);
         }
         n3 += 1;
         t3 += beat / 3;

@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MetronomeDial, Nudge } from "../lib/metronome.jsx";
 import { playClick, playClickLayer, playStick, unlockAudio } from "../lib/audio.js";
 import { beatDelayMs } from "../lib/audioOffset.js";
-import { t } from "../lib/i18n.js";
+import { getLang, t } from "../lib/i18n.js";
 import { loadSession, saveSession } from "../lib/session.js";
 import { TERNARY_ENABLED, TRI_LEN, triHands, triNotes } from "../lib/handTernary.js";
 import { usePracticeTrack } from "../lib/PracticeDiary.jsx";
@@ -160,9 +160,11 @@ function Phrase(props) {
   return <Hands {...props} size={28} light />;
 }
 
-function NextRow({ size = 18, ...props }) {
+// Ruhende Zeile: zeichnet nur neu, wenn sich Nummer, Handsatz, Raster, Größe oder Sprache ändern – nicht bei jedem Ton.
+// (lang kommt vom Aufrufer und dient nur dazu, dass die Beschriftung bei Sprachwechsel neu gesetzt wird.)
+const NextRow = memo(function NextRow({ size = 18, lang, ...props }) {
   return <Hands {...props} size={size} light={false} />;
-}
+});
 
 /* Drehrädchen (iOS-artiger Walzen-Picker) für die Wiederholungen: senkrecht wischen/scrollen rastet ein,
    Antippen einer Zahl wählt sie, Tastatur: ↑/↓, Bild↑/↓ (±5), Pos1/Ende. Für Screenreader ein spinbutton. */
@@ -1028,6 +1030,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
         </div>
           <div className={swapFade ? "stick-rows hc-swap-out" : "stick-rows"} ref={rowsRef} aria-label={t("Übungen")}>
             {EXERCISES.map((e) => {
+              const lang = getLang();
               const dist = e.id - ex.id;
               const focusCls = !challenge ? ""
                 : dist === 0 ? " focus-0"
@@ -1068,7 +1071,7 @@ export default function StickControl({ preset = null, wide = false } = {}) {
                 disabled={playing}
                 aria-label={t("Nummer {n}", { n: e.id })}
               >
-                <NextRow id={e.id} hands={e.hands} ternary={ternary} size={letters} tight={explorer} />
+                <NextRow id={e.id} hands={e.hands} ternary={ternary} size={letters} tight={explorer} lang={lang} />
                 {!stickOpen(e.id) ? <PaidMark icon /> : null}
               </button>
             );})}

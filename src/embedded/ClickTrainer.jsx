@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { DraftNumberInput, TempoControl } from "../lib/tempo.jsx";
 import { MetronomeDial, Nudge } from "../lib/metronome.jsx";
-import { playClick, unlockAudio } from "../lib/audio.js";
+import { playClick, playClickLayer, unlockAudio } from "../lib/audio.js";
+import { TIME_SIGS, MID_BOOST, MID_ACCENT, SOFT, accentAt, hasEighths, mixBar, readSig, gridPerBeat } from "../lib/timeSig.js";
 import { beatDelayMs } from "../lib/audioOffset.js";
 import { AudioOffsetControl } from "../lib/AudioOffsetControl.jsx";
 import { loadSession, saveSession } from "../lib/session.js";
@@ -33,6 +34,8 @@ function readClickSession() {
     everySec: clamp(Number(s.everySec) || 10, 2, 60),
     step: clamp(Number(s.step) || 4, 1, 20),
     cap: clamp(Number(s.cap) || 160, 40, 260),
+    sig: readSig(s.sig),
+    eighths: s.eighths === true,
   };
 }
 
@@ -60,6 +63,9 @@ export default function ClickTrainer({ preset = null } = {}) {
   const [step, setStep] = useState(init.step);
   const [cap, setCap] = useState(init.cap);
   const [mix, setMix] = useState(() => readMix());
+  const [sig, setSig] = useState(init.sig);
+  // 6/8: „Achtel dazu“ (Achtel 2, 3, 5, 6)
+  const [eighths, setEighths] = useState(init.eighths);
   // flipped = Click-Mixer-Sheet offen
   const [flipped, setFlipped] = useState(false);
   const dialSize = useDialSize();
@@ -81,6 +87,8 @@ export default function ClickTrainer({ preset = null } = {}) {
   const playingRef = useRef(false);
   const modeRef = useRef(mode);
   const mixRef = useRef(mix);
+  const sigRef = useRef(sig);
+  const eighthsRef = useRef(eighths);
   const flippedRef = useRef(flipped);
   bpmRef.current = bpm;
   everyRef.current = everySec;
@@ -89,11 +97,13 @@ export default function ClickTrainer({ preset = null } = {}) {
   playingRef.current = playing;
   modeRef.current = mode;
   mixRef.current = mix;
+  sigRef.current = sig;
+  eighthsRef.current = eighths;
   flippedRef.current = flipped;
 
   useEffect(() => {
-    saveSession("click", { mode, startBpm, everySec, step, cap });
-  }, [mode, startBpm, everySec, step, cap]);
+    saveSession("click", { mode, startBpm, everySec, step, cap, sig, eighths });
+  }, [mode, startBpm, everySec, step, cap, sig, eighths]);
   useEffect(() => () => stopRef.current?.(), []);
   // Sheet: Esc schließt; Fokus rein beim Öffnen, zurück zum Erweitert-Knopf beim Schließen.
   useEffect(() => {
@@ -137,6 +147,9 @@ export default function ClickTrainer({ preset = null } = {}) {
     let timer = 0;
     let next = ctx.currentTime + 0.02;
     let beatN = 0;
+    let stepN = 0; // Position im Schlag in Dritteln (0 = Schlag; 1, 2 = Achtel dazu bei 6/8)
+    let sigNow = sigRef.current;
+    let eighthsNow = eighthsRef.current;
     const ramp = modeRef.current === "ramp";
     let bumpAt = ctx.currentTime + everyRef.current;
     const clock = createMixClock();
@@ -176,22 +189,39 @@ export default function ClickTrainer({ preset = null } = {}) {
         engine = "simple";
       }
       const horizon = now + 0.16;
+      // Taktart während des Spielens gewechselt: Takt beginnt neu bei der Eins
+      if (sigRef.current !== sigNow || eighthsRef.current !== eighthsNow) {
+        // „Achtel dazu“ an/aus allein lässt den Takt weiterlaufen (nur die Unterteilung ändert sich)
+        eighthsNow = eighthsRef.current;
+        if (sigRef.current !== sigNow) {
+          sigNow = sigRef.current;
+          stepN = 0;
+          beatN = 0;
+          if (engine === "mix") clock.reset(Math.max(now + 0.02, next));
+          else next = Math.max(now + 0.02, next);
+        }
+      }
       if (engine === "mix") {
-        clock.fill(ctx, horizon, bpmRef.current, mixRef.current, pulse);
+        clock.fill(ctx, horizon, bpmRef.current, mixRef.current, pulse, mixBar(sigNow, eighthsNow));
         next = horizon;
       } else {
-        while (next < now - 0.02) {
-          const beatSec = 60 / Math.max(30, bpmRef.current);
-          next += beatSec;
-          beatN += 1;
-        }
+        // Rasterschritt: ein Schlag, bei 6/8 ein Drittel davon (ein Achtel)
+        const stepSec = () => 60 / Math.max(30, bpmRef.current) / gridPerBeat(sigNow);
+        const advance = () => {
+          next += stepSec();
+          stepN += 1;
+          if (stepN >= gridPerBeat(sigNow)) { stepN = 0; beatN += 1; }
+        };
+        while (next < now - 0.02) advance();
         while (next < horizon && !cancelled) {
-          const down = beatN % 4 === 0;
-          playClick(ctx, next, down);
-          pulse(next);
-          const beatSec = 60 / Math.max(30, bpmRef.current);
-          next += beatSec;
-          beatN += 1;
+          const per = gridPerBeat(sigNow);
+          const lvl = accentAt(sigNow, beatN * per + stepN, eighthsNow);
+          if (lvl === "soft") playClickLayer(ctx, next, "quarter", 0.78 * SOFT);
+          else if (lvl === "mid" && eighthsNow && sigNow === "6/8") playClickLayer(ctx, next, "beat", MID_ACCENT);
+          else if (lvl === "mid") playClickLayer(ctx, next, "quarter", 0.78 * MID_BOOST);
+          else if (lvl) playClick(ctx, next, lvl === "strong");
+          if (stepN === 0) pulse(next); // Puls-Blitz nur auf dem Schlag
+          advance();
         }
       }
       if (ramp) setLeft(Math.max(0, bumpAt - ctx.currentTime));
@@ -291,6 +321,23 @@ export default function ClickTrainer({ preset = null } = {}) {
             ? t("Alle paar Sekunden wird das Tempo angehoben - Du bleibst am Pad.")
             : t("Gleichmäßiges Tempo. SpinDial drehen oder ±5.")}
         </p>
+        <div className="ct-sig">
+          <span className="ct-sig-lab" id="ct-sig-lab">{t("Takt", undefined, "sig")}</span>
+          <div className="seg ct-sig-seg" role="group" aria-labelledby="ct-sig-lab">
+            {TIME_SIGS.map((s) => (
+              <button key={s.id} type="button" className={sig === s.id ? "on" : ""} aria-pressed={sig === s.id} onClick={() => setSig(s.id)}>{s.id}</button>
+            ))}
+          </div>
+        </div>
+        {sig === "6/8" ? <p className="ct-sig-note">{t("6/8: Das Tempo zählt punktierte Viertel (1 und 4).")}</p> : null}
+        {hasEighths(sig) ? (
+          <div className="ct-eighths">
+            <span id="ct-eighths-lab">{t("Achtel dazu")}<small>{t("Die Achtel 2, 3, 5 und 6 leiser dazwischen.")}</small></span>
+            <button type="button" role="switch" aria-checked={eighths} aria-labelledby="ct-eighths-lab" className={eighths ? "dy-switch on" : "dy-switch"} onClick={() => setEighths(!eighths)}>
+              <span className="dy-knob" />
+            </button>
+          </div>
+        ) : null}
         <TempoControl bpm={startBpm} setBpm={setStart} min={30} max={260} hideNudge slider={false} />
         {ramp ? (
           <>
@@ -369,6 +416,15 @@ export default function ClickTrainer({ preset = null } = {}) {
         .ct-wrap { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; max-width: 100%; }
         .ct-modes { margin: 8px 0 12px; max-width: 100%; box-sizing: border-box; }
         .ct-modes button { min-height: 44px; touch-action: manipulation; }
+        .ct-sig { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; min-width: 0; }
+        .ct-sig-lab { flex: none; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #5cc8b8; }
+        .ct-sig-seg { flex: 1 1 auto; min-width: 0; margin: 0; display: flex; }
+        .ct-sig-seg button { flex: 1 1 0; min-width: 0; min-height: 44px; padding-left: 0; padding-right: 0; touch-action: manipulation; font-variant-numeric: tabular-nums; }
+        .ct-sig-note { color: ${DIM}; font-size: 12px; margin: -4px 0 10px; line-height: 1.35; }
+        .ct-eighths { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: -2px 0 12px; color: #e8eef0; font-size: 14px; font-weight: 700; }
+        .ct-eighths > span { min-width: 0; }
+        .ct-eighths small { display: block; color: ${DIM}; font-size: 12px; font-weight: 400; margin-top: 2px; line-height: 1.35; }
+        .ct-eighths .dy-switch::before { content: ""; position: absolute; inset: -6px 0; }
         .ct-settings { display: contents; }
         /* Kreis mittig im freien Raum unter der Einstellung */
         .ct-stage {

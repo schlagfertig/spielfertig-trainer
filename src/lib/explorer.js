@@ -39,13 +39,9 @@ export const EXPLORER_ITEMS = [
   { id: "lexicon", title: "Lexikon", icon: "lexicon", group: "Mein Üben" },
 ];
 
-// Genie-/Trichter-Ursprung: Mitte des angeklickten Eintrags, relativ zur Inhaltsfläche.
-export function genieOrigin(stage, side, id) {
-  if (!stage || !side) return;
-  const el = side.querySelector(`[data-sfx="${id}"]`) || side.querySelector('[data-sfx="home"]');
-  if (!el) return;
-  const s = stage.getBoundingClientRect();
-  const r = el.getBoundingClientRect();
-  stage.style.setProperty("--gx", `${Math.round(r.left + r.width * 0.6 - s.left)}px`);
-  stage.style.setProperty("--gy", `${Math.round(r.top + r.height / 2 - s.top)}px`);
+// Labs: zusätzliche Einträge (nur sichtbar, wenn der Labs-Schalter an ist). Songablauf steht in „Mein Üben“ hinter den Noten.
+export function LABS_ITEMS(items) {
+  const at = items.findIndex((it) => it.id === "archive");
+  const extra = { id: "songs", title: "Songablauf", icon: "songs", group: "Mein Üben" };
+  return at < 0 ? [...items, extra] : [...items.slice(0, at + 1), extra, ...items.slice(at + 1)];
 }

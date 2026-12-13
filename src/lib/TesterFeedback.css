@@ -84,6 +84,8 @@
 .wn-title { margin: 4px 0 16px; font-size: 25px; }
 .wn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .wn-item { display: flex; align-items: center; gap: 14px; padding: 14px 16px; color: #d6dedd; font: 600 16px/1.4 Figtree, sans-serif; }
+.wn-item.has-media { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; column-gap: 14px; row-gap: 10px; }
+.wn-item.has-media .news-media { grid-column: 1 / -1; margin: 0; max-width: none; }
 .wn-item b { color: #fff; font-weight: 800; }
 .wn-ico { flex: none; width: 44px; height: 44px; display: grid; place-items: center; font-size: 26px; border-radius: 14px;
   background: rgba(92, 200, 184, 0.14); border: 1px solid rgba(92, 200, 184, 0.45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }

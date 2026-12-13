@@ -126,8 +126,6 @@
   top: 0; bottom: 0; right: 0;
   left: var(--sfx-w);
   overflow: hidden;
-  --gx: 0px;
-  --gy: 50%;
 }
 .sfx-pane {
   position: absolute;
@@ -138,8 +136,6 @@
   overscroll-behavior: contain;
   container-type: size;
   transform: translateZ(0);
-  transform-origin: var(--gx) var(--gy);
-  will-change: transform, opacity;
 }
 /* vw → Breite der Inhaltsfläche: Rad-Spalte = linke Hälfte der Fläche, Noten rechts. */
 .sfx-pane .page.tool:has(.sf-land) {
@@ -156,26 +152,27 @@
 .sfx-pane .page.tool:has(.sf-land) { --sf-page-pad-top: calc(var(--sf-safe-top) + var(--sfx-top-gap)); }
 .sfx-pane .page.tool { padding-top: var(--sf-page-pad-top) !important; }
 
-/* Trichter-Effekt (Genie): aus dem Eintrag links „herausgezogen“, erst schmal und flach, dann voll. */
+/* Übergang: Die Ansicht gleitet leicht von links (aus der Leiste) herein und blendet gleichzeitig ein;
+   Ausblenden kürzer, ein kleines Stück zurück zur Leiste. Nur transform und opacity, kein Filter.
+   will-change nur während der Bewegung (danach ist die Fläche in „is-idle“). */
+.sfx-pane.is-pre { opacity: 0; transform: translate3d(-28px, 0, 0); }
 @media (prefers-reduced-motion: no-preference) {
-  /* backwards statt both: nach dem Einblenden bleibt kein „blur(0)“ als Filter auf der Fläche stehen. */
-  .sfx-pane.is-in { animation: sfxGenieIn .44s cubic-bezier(.22, .9, .24, 1) backwards; }
-  .sfx-pane.is-out { animation: sfxGenieOut .24s cubic-bezier(.5, 0, .75, .3) both; pointer-events: none; }
+  .sfx-pane.is-in { will-change: transform, opacity; animation: sfxSlideIn .32s cubic-bezier(.22, .8, .3, 1) backwards; }
+  .sfx-pane.is-out { will-change: transform, opacity; animation: sfxSlideOut .2s cubic-bezier(.4, 0, .7, .4) both; pointer-events: none; }
 }
-@keyframes sfxGenieIn {
-  0%   { opacity: 0;   transform: translateZ(0) scale(.04, .08); filter: blur(8px); border-radius: 40px; }
-  35%  { opacity: .85; transform: translateZ(0) scale(.38, .72); filter: blur(3px); border-radius: 28px; }
-  70%  { opacity: 1;   transform: translateZ(0) scale(.94, .98); filter: blur(0); border-radius: 14px; }
-  100% { opacity: 1;   transform: translateZ(0) scale(1, 1); filter: none; border-radius: 0; }
+@keyframes sfxSlideIn {
+  from { opacity: 0; transform: translate3d(-28px, 0, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-@keyframes sfxGenieOut {
-  0%   { opacity: 1; transform: translateZ(0) scale(1, 1); filter: none; }
-  45%  { opacity: .8; transform: translateZ(0) scale(.6, .9); filter: blur(1px); }
-  100% { opacity: 0; transform: translateZ(0) scale(.05, .1); filter: blur(6px); }
+@keyframes sfxSlideOut {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to   { opacity: 0; transform: translate3d(-14px, 0, 0); }
 }
+/* Reduzierte Bewegung: nur ein kurzer Fade, kein Gleiten. */
 @media (prefers-reduced-motion: reduce) {
-  .sfx-pane.is-in { animation: sfxFade .2s ease both; }
-  .sfx-pane.is-out { animation: sfxFade .14s ease reverse both; pointer-events: none; }
+  .sfx-pane.is-pre { transform: translateZ(0); }
+  .sfx-pane.is-in { animation: sfxFade .16s ease both; }
+  .sfx-pane.is-out { animation: sfxFade .12s ease reverse both; pointer-events: none; }
 }
 @keyframes sfxFade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -272,7 +269,7 @@
 .stick-wrap.hc-focus .stick-rows {
   padding-bottom: 56px;
   /* Nur ein kurzer Verlauf am Ende: die ersten drei Kacheln bleiben scharf,
-     das Ausblurren der weiteren Zeilen macht der Filter an den Zeilen selbst. */
+     die weiteren Zeilen treten über Opacity und die Maske zurück (ohne Live-Blur). */
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 36px), transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 36px), transparent 100%);
 }
@@ -302,17 +299,16 @@
 .stick-wrap.hc-focus .stick-row.focus-2 svg { height: 32px; max-height: 32px; }
 .stick-wrap.hc-focus .stick-row.focus-rest {
   opacity: .22;
-  filter: blur(2.6px);
   transform: scale(0.985);
   transform-origin: top center;
 }
-.stick-wrap.hc-focus .stick-row[data-focus="3"] { opacity: .4; filter: blur(1.2px); }
-.stick-wrap.hc-focus .stick-row[data-focus="4"] { opacity: .22; filter: blur(2.4px); }
+.stick-wrap.hc-focus .stick-row[data-focus="3"] { opacity: .4; }
+.stick-wrap.hc-focus .stick-row[data-focus="4"] { opacity: .22; }
 .stick-wrap.hc-focus .stick-row[data-focus="5"],
-.stick-wrap.hc-focus .stick-row[data-focus="6"] { opacity: .12; filter: blur(3.2px); }
+.stick-wrap.hc-focus .stick-row[data-focus="6"] { opacity: .12; }
 .stick-wrap.hc-focus .stick-row[data-focus="7"],
 .stick-wrap.hc-focus .stick-row[data-focus="8"],
-.stick-wrap.hc-focus .stick-row[data-focus="9"] { opacity: .07; filter: blur(4px); }
+.stick-wrap.hc-focus .stick-row[data-focus="9"] { opacity: .07; }
 .stick-wrap.hc-focus .stick-row.focus-rest svg { height: 26px; max-height: 26px; }
 .stick-wrap.hc-focus:has(.stick-run) .stick-row.focus-rest { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {

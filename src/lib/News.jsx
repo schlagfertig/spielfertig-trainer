@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { CHANGELOG, CHANGELOG_LATEST } from "./changelog.js";
+import { CHANGELOG, CHANGELOG_LATEST, newsText } from "./changelog.js";
+import NewsMedia from "./NewsMedia.jsx";
+import { DEMO_ON } from "./demo.js";
 import { fmtDate, getLang, t } from "./i18n.js";
 import { loadSession, saveSession } from "./session.js";
 
@@ -71,7 +73,7 @@ export function NewsButton() {
             <section className="news-day" key={day.date}>
               <h2><time dateTime={day.date}>{fmtDate(dayDate(day.date))}</time></h2>
               <ul className="news-list">
-                {day.items.map((it, i) => <li key={i}>{en ? it.en : it.de}</li>)}
+                {day.items.map((it, i) => <li key={i}>{newsText(it, en ? "en" : "de", DEMO_ON)}{it.media ? <NewsMedia id={it.media} /> : null}</li>)}
               </ul>
             </section>
           ))}
@@ -106,7 +108,7 @@ export default function News() {
           <h2><time dateTime={day.date}>{fmtDate(dayDate(day.date))}</time></h2>
           <ul className="news-list">
             {day.items.map((it, i) => (
-              <li key={i}>{en ? it.en : it.de}</li>
+              <li key={i}>{newsText(it, en ? "en" : "de", DEMO_ON)}{it.media ? <NewsMedia id={it.media} /> : null}</li>
             ))}
           </ul>
         </section>

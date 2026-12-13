@@ -692,6 +692,9 @@ body.metro-gesturing .rud-metro .metro-face { overflow: visible; }
 .news-list { margin: 0; padding: 0 0 0 20px; color: var(--dim); font-size: 16px; line-height: 1.5; }
 .news-list li { margin: 0 0 6px; }
 .news-list li::marker { color: var(--teal); }
+/* Kurzer Film in „Neu in Schlagfertig“ und in den Neuigkeiten (NewsMedia.jsx) */
+.news-media { margin: 10px 0 4px; max-width: 360px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(92, 200, 184, 0.4); background: #161a1d; line-height: 0; }
+.news-media img { display: block; width: 100%; height: auto; aspect-ratio: 724 / 500; }
 
 /* Einmaliger Hinweis auf „Neuigkeiten“ oben auf der Startseite: unter Flagge/? (die liegen absolut oben rechts), über dem Logo */
 .news-hint {

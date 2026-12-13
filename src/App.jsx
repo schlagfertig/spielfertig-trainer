@@ -1,24 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import RudimentTrainer from "./embedded/RudimentTrainer.jsx";
-import ClickTrainer from "./embedded/ClickTrainer.jsx";
-import PyramidTrainer from "./embedded/PyramidTrainer.jsx";
-import StickControl from "./embedded/StickControl.jsx";
-import Lexicon from "./embedded/Lexicon.jsx";
-import Archive from "./embedded/Archive.jsx";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+// Die Übungen laden erst beim Öffnen (lib/lazyViews.js).
+import { RudimentTrainer, ClickTrainer, PyramidTrainer, StickControl, Lexicon, Archive, RhythmArchive, FirstLesson, NoStick, EtudeDice, Legal, Songablauf, preloadView, whenViewReady } from "./lib/lazyViews.js";
 import { PracticeClip } from "./lib/PracticeClip.jsx";
-import RhythmArchive, { lockGrooveLandscape, unlockGrooveLandscape } from "./embedded/RhythmArchive.jsx";
+import { lockGrooveLandscape, unlockGrooveLandscape } from "./lib/grooveLandscape.js";
 import { Help } from "./lib/Help.jsx";
 import { Welcome } from "./lib/Welcome.jsx";
-import FirstLesson, { loadBeginnerDone } from "./lib/FirstLesson.jsx";
-import NoStick from "./lib/NoStick.jsx";
-import EtudeDice from "./lib/EtudeDice.jsx";
+import { loadBeginnerDone } from "./lib/beginnerDone.js";
 import PracticeDiary, { DiaryToast } from "./lib/PracticeDiary.jsx";
 import Journal, { JournalBar } from "./lib/Journal.jsx";
 import { journalOn } from "./lib/journalStore.js";
 import { STEPS as BEGIN_STEPS, nextIndex as beginNext } from "./lib/beginner.js";
 import Today from "./lib/Today.jsx";
 import { FIRST_SKIP_KEY, hideFirstToday, isFirstHidden } from "./lib/firstSkip.js";
-import Legal from "./lib/Legal.jsx";
 import News, { NewsButton } from "./lib/News.jsx";
 import { loadSession, saveSession } from "./lib/session.js";
 import { LogoMetronome } from "./lib/LogoMetronome.jsx";
@@ -38,8 +31,13 @@ import { loadStoreInfo, refreshEntitlement, watchEntitlement } from "./lib/iap.j
 import { DemoPaywall } from "./lib/Paywall.jsx";
 import { AudioOffsetControl } from "./lib/AudioOffsetControl.jsx";
 import { HOME_SPLIT_MQ } from "./lib/homeLayout.js";
-import { useExplorer, EXPLORER_ITEMS, genieOrigin } from "./lib/explorer.js";
+import { useExplorer, EXPLORER_ITEMS, LABS_ITEMS } from "./lib/explorer.js";
+import { labsOn } from "./lib/labs.js";
+import ShareLinkEntry from "./lib/ShareLinkEntry.jsx";
 import { FullScreenIcon } from "./lib/FullScreen.jsx";
+import HomeTiles from "./lib/HomeTiles.jsx";
+// Lexikon-Stylesheet im Haupt-Stylesheet lassen (das Lexikon selbst lädt erst beim Öffnen) - so bleibt die Reihenfolge der Regeln gleich.
+import "./styles-lexicon.css";
 
 const FLAG_EN = (
   <svg viewBox="0 0 60 30" width="30" height="30" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -59,6 +57,9 @@ const FLAG_DE = (
   </svg>
 );
 
+// Beim Antippen oder Überfahren schon die Übung laden: bis der Finger loslässt oder der Übergang startet, ist sie meist da.
+const pre = (id) => ({ onPointerDown: () => preloadView(id), onPointerEnter: () => preloadView(id) });
+
 const META = {
   first: { title: "Einstieg", help: "home" },
   nostick: { title: "No-Stick-Challenge", help: "home" },
@@ -71,6 +72,7 @@ const META = {
   archive: { title: "Noten", help: "archive" },
   rhythm: { title: "Eigene Grooves", help: "grooves" },
   lexicon: { title: "Lexikon", help: "home" },
+  songs: { title: "Songablauf", help: "home" },
   impressum: { title: "Impressum", help: "home" },
   datenschutz: { title: "Datenschutz", help: "home" },
   news: { title: "Neuigkeiten", help: "home" },
@@ -91,24 +93,36 @@ export default function App() {
   // Große Bildschirme (Mac, iPad quer): Seitenleiste links, Übung rechts („Explorer“).
   const explorer = useExplorer();
   const [paneView, setPaneView] = useState(view);
+  // Phasen: in = gleitet herein, idle = Ruhelage, out = gleitet zur Leiste, pre = neue Ansicht ist
+  // gebaut, aber noch unsichtbar (der Aufbau fällt so nicht in die sichtbare Bewegung).
   const [panePhase, setPanePhase] = useState("in");
-  const stageRef = useRef(null);
-  const sideRef = useRef(null);
+  const panePhaseRef = useRef(panePhase);
+  panePhaseRef.current = panePhase;
   useEffect(() => {
-    if (!explorer || view === paneView) { if (!explorer) setPaneView(view); return undefined; }
+    if (!explorer) { setPaneView(view); return undefined; }
+    // Zurück zur schon gezeigten Ansicht, noch während sie ausblendet: wieder einblenden statt unsichtbar bleiben.
+    if (view === paneView) { if (panePhaseRef.current === "out") setPanePhase("in"); return undefined; }
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    setPanePhase("out");
+    // Schnelles zweites Tippen vor dem Einblenden: die unsichtbare Ansicht nicht kurz aufblitzen lassen.
+    const hidden = panePhaseRef.current === "pre";
+    if (!hidden) setPanePhase("out");
     const t1 = window.setTimeout(() => {
-      genieOrigin(stageRef.current, sideRef.current, view);
       setPaneView(view);
-      setPanePhase("in");
-    }, reduced ? 140 : 240);
+      setPanePhase("pre");
+    }, hidden ? 0 : reduced ? 120 : 200);
     return () => window.clearTimeout(t1);
   }, [view, explorer, paneView]);
+  useEffect(() => {
+    if (panePhase !== "pre") return undefined;
+    // Erst nach zwei Frames einblenden: Aufbau und erstes Layout sind dann schon durch.
+    let r2 = 0;
+    const r1 = window.requestAnimationFrame(() => { r2 = window.requestAnimationFrame(() => setPanePhase("in")); });
+    return () => { window.cancelAnimationFrame(r1); window.cancelAnimationFrame(r2); };
+  }, [panePhase]);
   // Journal für alle: „Übe-Tagebuch“ ist jetzt das Journal mit Hausaufgaben und Karteikasten.
   const journal = useRef(journalOn()).current;
   useEffect(() => {
-    const practice = ["rudiments", "click", "pyramid", "stick", "rhythm", "first", "nostick", "dice"].includes(view);
+    const practice = ["rudiments", "click", "pyramid", "stick", "rhythm", "first", "nostick", "dice", "songs"].includes(view);
     if (!practice) return undefined;
     return holdWake();
   }, [view]);
@@ -118,6 +132,8 @@ export default function App() {
   const [hcFull, setHcFull] = useState(false);
   const [unlocked, setUnlockedState] = useState(isUnlocked);
   const [paywall, setPaywall] = useState(false);
+  // Anpassen-Modus der Startseite (Einstieg und Tagesquest sind dann ausgeblendet).
+  const [homeEdit, setHomeEdit] = useState(false);
   const [storePrice, setStorePrice] = useState(null);
   const [storeSub, setStoreSub] = useState({ product: null, price: null });
   useEffect(() => {
@@ -152,6 +168,7 @@ export default function App() {
   const [lang, setLangState] = useState(getLang);
   const viewRef = useRef(view);
   viewRef.current = view;
+  const openSeq = useRef(0);
   // Scroll-Position der Startseite (beim Verlassen gemerkt, bei der Rückkehr wiederhergestellt).
   const homeScrollRef = useRef(0);
   const menuRef = useRef(null);
@@ -219,6 +236,7 @@ export default function App() {
   }
 
   function goHome() {
+    openSeq.current += 1; // ein noch ladendes „Öffnen“ verwerfen
     setPrintOpen(false);
     setStage(false);
     setHcFull(false);
@@ -241,13 +259,21 @@ export default function App() {
   function open(next, nextPreset = null) {
     if (!canOpen(next)) { setPaywall(true); return; }
     rememberHomeScroll();
+    // Die Querformat-Sperre braucht den Fingertipp - deshalb sofort, nicht erst nach dem Laden.
+    if (next === "rhythm") lockGrooveLandscape();
+    else unlockGrooveLandscape();
+    // Ist die Übung schon geladen (Normalfall), läuft alles sofort wie bisher. Sonst bleibt die alte Ansicht
+    // stehen, bis die neue Datei da ist - so blitzt kein leerer Platzhalter auf. Ein späterer Tipp gewinnt.
+    const seq = ++openSeq.current;
+    whenViewReady(next, () => { if (seq === openSeq.current) show(next, nextPreset); });
+  }
+
+  function show(next, nextPreset) {
     const preset = nextPreset && typeof nextPreset === "object" && !("nativeEvent" in nextPreset) ? nextPreset : null;
     setPreset(preset);
     setPrintOpen(false);
     setStage(false);
     setHcFull(false);
-    if (next === "rhythm") lockGrooveLandscape();
-    else unlockGrooveLandscape();
     setView(next);
     try {
       const path = next === "impressum" ? "/impressum"
@@ -278,6 +304,7 @@ export default function App() {
     function onPop() {
       if (printOpen) { setPrintOpen(false); return; }
       const next = viewFromPath();
+      openSeq.current += 1;
       rememberHomeScroll();
       setPrintOpen(false);
       setStage(false);
@@ -401,7 +428,7 @@ export default function App() {
   const firstBlock = firstHidden ? null : (
           <div className={firstLeaving ? "first-wrap leaving" : "first-wrap"}>
             <div className="first-inner">
-              <button className="card has-icon" style={{ width: "100%", borderColor: "#5cc8b8" }} onClick={() => open("first")}>
+              <button className="card has-icon" style={{ width: "100%", borderColor: "#5cc8b8" }} {...pre("first")} onClick={() => open("first")}>
                 <TileIcon name="first" />
                 <div className="card-kicker">
                   {beginIdx < 0 ? t("Nochmal")
@@ -417,16 +444,59 @@ export default function App() {
               {/* eigener Knopf neben (nicht in) der Karte - Knöpfe dürfen nicht verschachtelt sein */}
               <button type="button" className="first-skip" onClick={skipFirstToday} aria-label={t("Erste Übung für heute ausblenden")}>{t("Nicht heute")}</button>
               {/* Bonus (zählt nicht zum Fortschritt): kleiner Link unter der Einstieg-Karte, verschwindet mit „Nicht heute“ */}
-              <button type="button" className="ns-link" onClick={() => open("nostick")}>
+              <button type="button" className="ns-link" {...pre("nostick")} onClick={() => open("nostick")}>
                 <span aria-hidden="true">🥄</span> {t("Bonus: No-Stick-Challenge")} <span className="ns-link-go" aria-hidden="true">›</span>
               </button>
             </div>
           </div>
         );
 
+  // Kacheln der Startseite (Standard-Reihenfolge). Sortierung, Kurzansicht und Anpassen-Modus: lib/HomeTiles.jsx.
+  // „locked“: Zugang nur mit Vollversion - dann zeigt auch die Kurzansicht das Schloss.
+  const homeTiles = [
+    { id: "rudiments", pre: pre("rudiments"), onClick: () => open("rudiments"), kicker: t("Üben"), title: "Rudiments",
+      lead: unlocked
+        ? t("Hier die 40 berühmten International Drum Rudiments, die von der Percussive Arts Society seit 42 Jahren kuratiert werden.")
+        : t("6 gratis · 40 in der Vollversion"),
+      go: t("Öffnen"), locked: !canOpen("rudiments") },
+    { id: "dice", pre: pre("dice"), onClick: () => go("dice"), kicker: `${t("Neu")} · Rudiment`, title: t("Rudiment-Würfel"),
+      lead: unlocked
+        ? t("Würfel dir aus den 40 Rudiments deine eigene Übung - jedes Mal neu, Takt für Takt.")
+        : t("6 gratis · 40 in der Vollversion"),
+      go: cta("dice"), locked: !canOpen("dice") },
+    { id: "click", pre: pre("click"), onClick: () => open("click"), kicker: "Tempo", title: t("Click-Trainer"),
+      lead: unlocked
+        ? (getLang() === "en" ? "Hold your tempo, get rock-solid … now even without a click." : "Halte dein Tempo, werde „clickfest“ … jetzt auch ohne Click.")
+        : t("Takte ohne Click: Vollversion"),
+      go: t("Öffnen"), locked: !canOpen("click") },
+    { id: "pyramid", pre: pre("pyramid"), onClick: () => go("pyramid"), kicker: "Subdivision", title: t("Rhythmuspyramide"),
+      lead: t("Von 4teln bis 32teln: Übe deine Pulskontrolle und wechsle sauber zwischen den Unterteilungen."),
+      go: cta("pyramid"), locked: !canOpen("pyramid") },
+    { id: "stick", pre: pre("stick"), onClick: () => go("stick"), kicker: t("Technik"), title: t("Hand Control"),
+      lead: t("Stärke deine schwache Hand, übe saubere Wechsel und halte das Tempo."),
+      go: cta("stick"), locked: !canOpen("stick") },
+    { id: "diary", cls: "dy-card", onClick: () => open("diary"), kicker: `${t("Neu")} · ${t("Fortschritt")}`, title: journal ? t("Journal") : t("Übe-Tagebuch"),
+      lead: journal ? t("Tagebuch, Hausaufgaben und Karteikasten - alles für dein Üben an einem Ort.") : t("Deine Übezeit zählt automatisch mit - ab 30 Sekunden am Stück. Mit Monatsauswertung und deinen Top 3."),
+      go: t("Öffnen"), locked: !canOpen("diary") },
+    { id: "lexicon", pre: pre("lexicon"), onClick: () => open("lexicon"), kicker: t("Nachschlagen"), title: t("Lexikon"),
+      lead: t("Manche Begriffe verwirren dich? Schlag nach!"),
+      go: t("Öffnen"), locked: !canOpen("lexicon") },
+    { id: "rhythm", pre: pre("rhythm"), onClick: () => go("rhythm"), kicker: t("Groove"), title: t("Eigene Grooves"),
+      lead: t("Entwirf deinen eigenen Groove und übe ihn, bis er sitzt."),
+      go: cta("rhythm"), locked: !canOpen("rhythm") },
+    { id: "archive", pre: pre("archive"), onClick: () => go("archive"), kicker: t("Eigene Blätter"), title: t("Noten"),
+      lead: t("Lade deine Notenblätter hoch, füge Notizen hinzu und nimm sie überall hin mit."),
+      go: cta("archive"), locked: !canOpen("archive") },
+    ...(labsOn() || demoOnNow() ? [
+      { id: "songs", pre: pre("songs"), onClick: () => go("songs"), kicker: demoOnNow() ? "Song" : "Labs · Song", title: t("Songablauf"),
+        lead: t("Tipp die Struktur eines Songs mit, während du ihn hörst: Teile, Takte und Notizen für deinen Drumpart."),
+        go: cta("songs"), locked: !canOpen("songs") },
+    ] : []),
+  ];
+
   if (view === "home" && !explorer) {
     return (
-      <div className={scrolled ? "page home is-scrolled" : "page home"}>
+      <div className={`page home${scrolled ? " is-scrolled" : ""}${homeEdit ? " is-editing" : ""}`}>
       {paywall && (
         <DemoPaywall
           price={storePrice}
@@ -456,77 +526,7 @@ export default function App() {
         <div className="home-menu" ref={menuRef}>
         {firstBlock}
         <Today onOpen={open} />
-        <div className="cards">
-          <button className="card has-icon" onClick={() => open("rudiments")}>
-            <TileIcon name="rudiments" />
-            <div className="card-kicker">{t("Üben")}</div>
-            <div className="card-title">Rudiments</div>
-            <div className="card-lead">{unlocked
-              ? t("Hier die 40 berühmten International Drum Rudiments, die von der Percussive Arts Society seit 42 Jahren kuratiert werden.")
-              : t("6 gratis · 40 in der Vollversion")}</div>
-            <div className="card-go">{t("Öffnen")}</div>
-          </button>
-          <button className="card has-icon" onClick={() => go("dice")}>
-            <TileIcon name="dice" />
-            <div className="card-kicker">{`${t("Neu")} · Rudiment`}</div>
-            <div className="card-title">{t("Rudiment-Würfel")}</div>
-            <div className="card-lead">{unlocked
-              ? t("Würfel dir aus den 40 Rudiments deine eigene Übung - jedes Mal neu, Takt für Takt.")
-              : t("6 gratis · 40 in der Vollversion")}</div>
-            <div className="card-go">{cta("dice")}</div>
-          </button>
-          <button className="card has-icon" onClick={() => open("click")}>
-            <TileIcon name="click" />
-            <div className="card-kicker">Tempo</div>
-            <div className="card-title">{t("Click-Trainer")}</div>
-            <div className="card-lead">{unlocked
-              ? (getLang() === "en" ? "Hold your tempo, get rock-solid … now even without a click." : "Halte dein Tempo, werde „clickfest“ … jetzt auch ohne Click.")
-              : t("Takte ohne Click: Vollversion")}</div>
-            <div className="card-go">{t("Öffnen")}</div>
-          </button>
-          <button className="card has-icon" onClick={() => go("pyramid")}>
-            <TileIcon name="pyramid" />
-            <div className="card-kicker">Subdivision</div>
-            <div className="card-title">{t("Rhythmuspyramide")}</div>
-            <div className="card-lead">{t("Von 4teln bis 32teln: Übe deine Pulskontrolle und wechsle sauber zwischen den Unterteilungen.")}</div>
-            <div className="card-go">{cta("pyramid")}</div>
-          </button>
-          <button className="card has-icon" onClick={() => go("stick")}>
-            <TileIcon name="stick" />
-            <div className="card-kicker">{t("Technik")}</div>
-            <div className="card-title">{t("Hand Control")}</div>
-            <div className="card-lead">{t("Stärke deine schwache Hand, übe saubere Wechsel und halte das Tempo.")}</div>
-            <div className="card-go">{cta("stick")}</div>
-          </button>
-          <button className="card has-icon dy-card" onClick={() => open("diary")}>
-            <TileIcon name="diary" />
-            <div className="card-kicker">{`${t("Neu")} · ${t("Fortschritt")}`}</div>
-            <div className="card-title">{journal ? t("Journal") : t("Übe-Tagebuch")}</div>
-            <div className="card-lead">{journal ? t("Tagebuch, Hausaufgaben und Karteikasten - alles für dein Üben an einem Ort.") : t("Deine Übezeit zählt automatisch mit - ab 30 Sekunden am Stück. Mit Monatsauswertung und deinen Top 3.")}</div>
-            <div className="card-go">{t("Öffnen")}</div>
-          </button>
-          <button className="card has-icon" onClick={() => open("lexicon")}>
-            <TileIcon name="lexicon" />
-            <div className="card-kicker">{t("Nachschlagen")}</div>
-            <div className="card-title">{t("Lexikon")}</div>
-            <div className="card-lead">{t("Manche Begriffe verwirren dich? Schlag nach!")}</div>
-            <div className="card-go">{t("Öffnen")}</div>
-          </button>
-          <button className="card has-icon" type="button" onClick={() => go("rhythm")}>
-            <TileIcon name="rhythm" />
-            <div className="card-kicker">{t("Groove")}</div>
-            <div className="card-title">{t("Eigene Grooves")}</div>
-            <div className="card-lead">{t("Entwirf deinen eigenen Groove und übe ihn, bis er sitzt.")}</div>
-            <div className="card-go">{cta("rhythm")}</div>
-          </button>
-          <button className="card has-icon" onClick={() => go("archive")}>
-            <TileIcon name="archive" />
-            <div className="card-kicker">{t("Eigene Blätter")}</div>
-            <div className="card-title">{t("Noten")}</div>
-            <div className="card-lead">{t("Lade deine Notenblätter hoch, füge Notizen hinzu und nimm sie überall hin mit.")}</div>
-            <div className="card-go">{cta("archive")}</div>
-          </button>
-        </div>
+        <HomeTiles onEditChange={setHomeEdit} tiles={homeTiles} />
         <AudioOffsetControl />
         <footer className="foot">
           <div className="foot-copy">Copyright by Thomas Schuster</div>
@@ -550,6 +550,7 @@ export default function App() {
         <Welcome onClose={() => setWelcomeOpen(false)} />
         <DiaryToast />
         <TesterFeedback pick={startPick} />
+        <ShareLinkEntry open={open} available={labsOn() || demoOnNow()} />
         <GeneralFeedback />
         {startPick === "whatsnew" ? <WhatsNew onOpen={open} onClose={() => setStartPick(null)} onNews={() => { setStartPick(null); open("news"); }} /> : null}
       </div>
@@ -607,9 +608,10 @@ export default function App() {
           </div>
         </div>
         <div className="top-title">{t(printOpen && v === "rudiments" ? "Drucken" : meta.title)}</div>
-        {journal && !printOpen && v !== "stick" ? <JournalBar view={v} /> : null}
+        {journal && !printOpen && v !== "stick" ? <JournalBar view={v} unlocked={unlocked} /> : null}
       </header>
       <main className="main">
+        <Suspense fallback={null}>
         {v === "first" ? <FirstLesson key={preset?.step || "next"} onHome={goHome} onOpen={open} preset={preset} />
           : v === "nostick" ? <NoStick onHome={goHome} onOpen={open} />
           : v === "dice" ? <EtudeDice />
@@ -624,9 +626,12 @@ export default function App() {
           : v === "archive" ? <Archive />
           : v === "lexicon" ? <Lexicon preset={preset} />
           : v === "rhythm" ? <RhythmArchive />
+          : v === "songs" ? <Songablauf />
           : <RudimentTrainer printOpen={printOpen} onPrintClose={() => setPrintOpen(false)} stage={stage} preset={preset} />}
+        </Suspense>
       <DiaryToast />
       <TesterFeedback />
+      <ShareLinkEntry open={open} available={labsOn() || demoOnNow()} />
       <GeneralFeedback />
       {/* Eigene Grooves: Clip-Knopf sitzt dort im Layout unter dem Notenbild (RhythmArchive). */}
       {["rudiments", "pyramid", "stick"].includes(v) && !printOpen ? <PracticeClip title={t(meta.title)} view={v} /> : null}
@@ -641,8 +646,6 @@ export default function App() {
   function pick(id, e) {
     if (id === view) return;
     if (id !== "home" && !canOpen(id)) { setPaywall(true); return; }
-    // Schließen läuft zum aktuellen Eintrag, Öffnen kommt aus dem neuen.
-    genieOrigin(stageRef.current, sideRef.current, paneView);
     e?.currentTarget?.blur?.();
     if (id === "home") goHome(); else open(id);
   }
@@ -672,6 +675,7 @@ export default function App() {
       </footer>
       <DiaryToast />
       <TesterFeedback pick={startPick} />
+      <ShareLinkEntry open={open} available={labsOn() || demoOnNow()} />
       <GeneralFeedback />
     </div>
   );
@@ -688,7 +692,7 @@ export default function App() {
           onUnlock={() => { setUnlocked(true); setUnlockedState(true); setPaywall(false); }}
         />
       )}
-      <nav className="sfx-side" ref={sideRef} aria-label={t("Bereiche")}>
+      <nav className="sfx-side" aria-label={t("Bereiche")}>
         <div className="sfx-brand home">
           <header className="hero sfx-hero">
             <LogoMetronome />
@@ -696,7 +700,7 @@ export default function App() {
           {!unlocked && <p className="sfx-price">{t("Demo")} · {t("volle App")} {storePrice || fallbackPrice(lang)}</p>}
         </div>
         <ul className="sfx-list">
-          {EXPLORER_ITEMS.map((it) => {
+          {(labsOn() || demoOnNow() ? LABS_ITEMS(EXPLORER_ITEMS) : EXPLORER_ITEMS).map((it) => {
             const head = it.group !== lastGroup ? it.group : null;
             lastGroup = it.group;
             const title = it.id === "diary" && !journal ? "Übe-Tagebuch" : it.title;
@@ -705,7 +709,7 @@ export default function App() {
             return (
               <li key={it.id}>
                 {head ? <div className="sfx-group">{t(head)}</div> : null}
-                <button type="button" data-sfx={it.id} className={on ? "sfx-item on" : "sfx-item"} aria-current={on ? "page" : undefined} onClick={(e) => pick(it.id, e)}>
+                <button type="button" data-sfx={it.id} className={on ? "sfx-item on" : "sfx-item"} aria-current={on ? "page" : undefined} {...pre(it.id)} onClick={(e) => pick(it.id, e)}>
                   <TileIcon name={it.icon} />
                   <span className="sfx-label">{t(title)}</span>
                   {locked ? <span className="sfx-lock" aria-label={t("Volle App")}>•</span> : null}
@@ -720,8 +724,12 @@ export default function App() {
           <NewsButton />
         </div>
       </nav>
-      <div className="sfx-stage" ref={stageRef}>
-        <div key={paneView} className={`sfx-pane is-${panePhase}`}>
+      <div className="sfx-stage">
+        <div
+          key={paneView}
+          className={`sfx-pane is-${panePhase}`}
+          onAnimationEnd={(e) => { if (e.target === e.currentTarget && panePhaseRef.current === "in") setPanePhase("idle"); }}
+        >
           {paneView === "home" ? todayPane : renderToolPage(paneView)}
         </div>
       </div>
