@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var crown = Double(Tempo.fallback)
     @State private var showSettings = false
     @State private var crownPing = 0
+    @State private var wheelOpen = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -39,11 +40,12 @@ struct ContentView: View {
             ZStack {
                 Theme.ink.ignoresSafeArea()
                 VStack(spacing: 2) {
-                    DialView(engine: engine, r0: r0, crownPing: crownPing)
+                    DialView(engine: engine, r0: r0, crownPing: crownPing, open: $wheelOpen)
                     Text("Zum Einstellen drehen")
                         .font(.custom(SFFont.label, fixedSize: 9))
                         .foregroundStyle(Theme.gray)
                         .frame(height: hintHeight)
+                        .opacity(wheelOpen ? 0 : 1)
                         .accessibilityHidden(true)
                     Button {
                         showSettings = true

@@ -196,7 +196,7 @@ struct DialView: View {
     /// Wird hochgezählt, wenn die Krone das Tempo ändert: Lünette kurz öffnen.
     var crownPing: Int
 
-    @State private var open = false
+    @Binding var open: Bool
     @State private var thumb: Thumb?
     @State private var flash = false
     @State private var closeItem: DispatchWorkItem?
