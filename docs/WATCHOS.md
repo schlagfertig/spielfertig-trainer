@@ -5,8 +5,9 @@ Stand: 13. Dezember 2026. Nichts ist bei Apple eingereicht, nichts ist in TestFl
 ## Was die Uhr kann (erste Version)
 
 - Metronom fürs Handgelenk: die Eins klopft kräftig (`WKHapticType.start`), die anderen Schläge kurz (`.click`).
-- Tempo 30–260 mit der Krone (wie das SpinDial auf dem iPhone), große Zahl in Teal.
-- Start/Stopp, Taktart per Tippen: 2/4, 3/4, 4/4, 5/4. Punkte zeigen den Schlag, Gold nur auf der laufenden Eins.
+- Hauptbildschirm = nur das Rad (wie das SpinDial der iPhone-App): Teal-Ring, Tempo in der Mitte, Tempo 30–260. Tippen = Start/Stopp (wie in der App), Krone oder Drehen am Ring = Tempo. Läuft es, ist das Rad Teal gefüllt und blitzt auf jedem Schlag kurz auf (die Eins in Gold); kleine Punkte zeigen den Schlag.
+- Ein kleiner Pfeil unter dem Rad öffnet „Einstellungen“: Taktart 2/4 · 3/4 · 4/4 · 5/4 und Ton an/aus. Zurück mit dem Pfeil oben links oder Wischen.
+- Im Hintergrund ganz leicht (7 %) das Logo als Wasserzeichen: `public/logo-kit.png` einfarbig weiß, als Base64 in `watchos/wasserzeichen.png.b64`; `watchNative.mjs embed` macht daraus die PNG im Bilder-Katalog.
 - „Ton an“ mischt einen kurzen Klick dazu (Lautsprecher oder Kopfhörer an der Uhr). Am Set gewinnt das Klopfen.
 - Letzte Einstellung (Tempo, Taktart, Ton) bleibt gespeichert.
 - Farben: Anthrazit `#161A1D`, Teal `#5CC8B8`, Grau `#8A969C`, Gold `#E8B84B` sparsam.

@@ -40,7 +40,7 @@ struct ContentView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: geo.size.width * 1.05)
-                    .opacity(0.08)
+                    .opacity(0.07)
                     .accessibilityHidden(true)
                 VStack(spacing: 2) {
                     DialView(engine: engine, side: side, demoHoldOne: demoHoldOne)
@@ -134,7 +134,7 @@ private struct DialView: View {
                     .tracking(side * 0.02)
                     .foregroundStyle(label)
                 if engine.playing {
-                    BeatDots(beats: engine.meter.beats, current: engine.beat, onFill: engine.playing && !lit)
+                    BeatDots(beats: engine.meter.beats, current: demoHoldOne ? 1 : engine.beat, lit: lit)
                         .padding(.top, side * 0.01)
                 }
             }
@@ -185,16 +185,16 @@ private struct DialView: View {
 private struct BeatDots: View {
     var beats: Int
     var current: Int
-    var onFill: Bool
+    var lit: Bool
 
     var body: some View {
         HStack(spacing: 4) {
             ForEach(1 ... max(1, beats), id: \.self) { number in
                 let on = current == number
                 Circle()
-                    .fill(on ? (number == 1 ? Theme.gold : Theme.onTeal) : Theme.onTeal.opacity(0.28))
+                    .fill(on ? (number == 1 && !lit ? Theme.gold : Theme.onTeal) : Theme.onTeal.opacity(0.28))
                     .frame(width: on ? 7 : 5, height: on ? 7 : 5)
-                    .overlay(Circle().stroke(number == 1 && on ? Theme.onTeal.opacity(0.5) : .clear, lineWidth: 0.8))
+                    .overlay(Circle().stroke(number == 1 && on && !lit ? Theme.onTeal.opacity(0.5) : .clear, lineWidth: 0.8))
             }
         }
         .accessibilityHidden(true)
