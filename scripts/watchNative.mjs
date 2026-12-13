@@ -17,6 +17,13 @@ export const WATCH_BUNDLE_ID = "de.schlagfertig.app.watchkitapp";
 export const WATCH_MIN_OS = "10.0";
 export const WATERMARK_B64 = "watchos/wasserzeichen.png.b64";
 export const WATERMARK_PATH = "Assets.xcassets/Wasserzeichen.imageset/wasserzeichen.png";
+// Binärdateien liegen als Base64-Text im Repo (wie die Neuigkeiten-Filme) und werden beim Einhängen entpackt.
+// Schriften: Space Mono Bold (Tempo-Zahl) und Figtree ExtraBold (Beschriftung), beide wie in der App (OFL).
+export const BINARY_ASSETS = [
+  { b64: WATERMARK_B64, out: WATERMARK_PATH },
+  { b64: "watchos/fonts/SpaceMono-Bold.ttf.b64", out: "SpaceMono-Bold.ttf" },
+  { b64: "watchos/fonts/Figtree-ExtraBold.ttf.b64", out: "Figtree-ExtraBold.ttf" },
+];
 export const WATCH_MARKER = "/* sf-watch (Schlagfertig) */";
 
 // Feste IDs (24 Hex-Zeichen), damit der Patch bei jedem Lauf gleich aussieht.
@@ -54,6 +61,16 @@ export function writeWatermark(destDir, b64File = WATERMARK_B64) {
   if (!existsSync(b64File)) return false;
   writeFileSync(join(destDir, WATERMARK_PATH), Buffer.from(readFileSync(b64File, "utf8").trim(), "base64"));
   return true;
+}
+
+/** Alle Base64-Dateien (Logo, Schriften) in den Uhr-Ordner schreiben. Gibt die fehlenden Quellen zurück. */
+export function writeBinaryAssets(destDir, assets = BINARY_ASSETS) {
+  const missing = [];
+  for (const a of assets) {
+    if (!existsSync(a.b64)) missing.push(a.b64);
+    else writeFileSync(join(destDir, a.out), Buffer.from(readFileSync(a.b64, "utf8").trim(), "base64"));
+  }
+  return missing;
 }
 
 /** Was im Uhr-Ordner liegt, sortiert. Info.plist wird nicht als Ressource kopiert. */
@@ -338,8 +355,9 @@ export function applyWatchApp({
   const dest = join(projectDir, WATCH_TARGET);
   rmSync(dest, { recursive: true, force: true });
   cpSync(src, dest, { recursive: true });
-  if (!writeWatermark(dest)) {
-    console.error(`Datei fehlt: ${WATERMARK_B64}`);
+  const missing = writeBinaryAssets(dest);
+  if (missing.length) {
+    console.error(`Datei fehlt: ${missing.join(", ")}`);
     return 1;
   }
   const files = watchFiles(readdirSync(dest));

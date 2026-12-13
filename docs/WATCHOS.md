@@ -5,12 +5,10 @@ Stand: 13. Dezember 2026. Nichts ist bei Apple eingereicht, nichts ist in TestFl
 ## Was die Uhr kann (erste Version)
 
 - Metronom fürs Handgelenk: die Eins klopft kräftig (`WKHapticType.start`), die anderen Schläge kurz (`.click`).
-- Hauptbildschirm = nur das Rad (wie das SpinDial der iPhone-App): Teal-Ring, Tempo in der Mitte, Tempo 30–260. Tippen = Start/Stopp (wie in der App), Krone oder Drehen am Ring = Tempo. Läuft es, ist das Rad Teal gefüllt und blitzt auf jedem Schlag kurz auf (die Eins in Gold); kleine Punkte zeigen den Schlag.
+- Hauptbildschirm = nur das Rad, gebaut nach dem SpinDial der iPhone-App (`DialView.swift`, Maße aus `src/lib/metronome.jsx`): heller Teal-Ring, Lünette mit 60 Strichen (drehen mit dem Tempo), „−“ und „+“, Zahl in Space Mono Bold, START/STOP in Figtree ExtraBold, Hinweis „Zum Einstellen drehen“. Tippen = Start/Stopp, Krone oder Drehen am Ring = Tempo (außen feiner). Läuft es, ist das Rad Teal; auf jedem Schlag blitzt es weiß mit Leuchten (wie in der App).
+- Berühren/Drehen öffnet die Lünette (breiter, heller, „ZUM EINSTELLEN DREHEN“ im Bogen, Daumen am Finger, zwei gebogene Pfeile); auch die Krone öffnet sie kurz.
 - Ein kleiner Pfeil unter dem Rad öffnet „Einstellungen“: Taktart 2/4 · 3/4 · 4/4 · 5/4 und Ton an/aus. Zurück mit dem Pfeil oben links oder Wischen.
-- Im Hintergrund ganz leicht (7 %) das Logo als Wasserzeichen: `public/logo-kit.png` einfarbig weiß, als Base64 in `watchos/wasserzeichen.png.b64`; `watchNative.mjs embed` macht daraus die PNG im Bilder-Katalog.
-- „Ton an“ mischt einen kurzen Klick dazu (Lautsprecher oder Kopfhörer an der Uhr). Am Set gewinnt das Klopfen.
-- Letzte Einstellung (Tempo, Taktart, Ton) bleibt gespeichert.
-- Farben: Anthrazit `#161A1D`, Teal `#5CC8B8`, Grau `#8A969C`, Gold `#E8B84B` sparsam.
+- Hintergrund: Logo (`public/logo-kit.png`, einfarbig weiß, 7 %). Sein äußerer Ring liegt genau auf dem hellen Teal-Ring des Rads (gleiche Mitte, gleicher Durchmesser); das Logo ist dafür auf die Ringmitte zugeschnitten. Logo und Schriften (Space Mono, Figtree, OFL) liegen als Base64 in `watchos/`; `watchNative.mjs embed` entpackt sie.
 - Absichtlich nicht drin: NoClick, Tempo steigern, Kauf/Vollversion, Englisch, Einzählen, Kopplung mit dem iPhone.
 
 Name auf der Uhr: „Schlagfertig“ (ohne ‽, sonst unleserlich).

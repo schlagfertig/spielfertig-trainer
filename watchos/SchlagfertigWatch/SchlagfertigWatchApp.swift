@@ -4,6 +4,10 @@ import SwiftUI
 
 @main
 struct SchlagfertigWatchApp: App {
+    init() {
+        SFFont.register()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { embedWatchTarget, watchFiles, watchId, writeWatermark, WATCH_BUNDLE_ID, WATCH_MARKER, WATERMARK_PATH } from "./watchNative.mjs";
+import { embedWatchTarget, watchFiles, watchId, writeWatermark, writeBinaryAssets, BINARY_ASSETS, WATCH_BUNDLE_ID, WATCH_MARKER, WATERMARK_PATH } from "./watchNative.mjs";
 import { mkdtempSync, mkdirSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -109,7 +109,7 @@ test("Uhr-Info.plist: Begleitung zu de.schlagfertig.app, Achtsamkeits-Sitzung, n
 });
 
 test("Uhr: kein NoClick und kein Kauf im Code", () => {
-  for (const f of ["ContentView.swift", "MetronomeEngine.swift", "Theme.swift"]) {
+  for (const f of ["ContentView.swift", "DialView.swift", "MetronomeEngine.swift", "Theme.swift"]) {
     const src = readFileSync(`watchos/SchlagfertigWatch/${f}`, "utf8");
     assert.doesNotMatch(src, /NoClick|noClick|StoreKit/);
   }
@@ -137,11 +137,25 @@ test("Uhr: Logo-Wasserzeichen wird aus Base64 zur PNG im Bilder-Katalog", () => 
 });
 
 test("Uhr: Hauptbildschirm ist nur das Rad, Einstellungen (Taktart, Ton) liegen hinter dem Pfeil", () => {
-  const src = readFileSync("watchos/SchlagfertigWatch/ContentView.swift", "utf8");
-  assert.match(src, /struct DialView/);
-  assert.match(src, /struct SettingsView/);
-  assert.match(src, /chevron\.right/);
-  assert.match(src, /engine\.setMeter/);
-  assert.match(src, /engine\.setSound/);
-  assert.match(src, /Image\("Wasserzeichen"\)/);
+  const main = readFileSync("watchos/SchlagfertigWatch/ContentView.swift", "utf8");
+  const dial = readFileSync("watchos/SchlagfertigWatch/DialView.swift", "utf8");
+  assert.match(main, /struct SettingsView/);
+  assert.match(main, /chevron\.right/);
+  assert.match(main, /engine\.setMeter/);
+  assert.match(main, /engine\.setSound/);
+  assert.match(dial, /struct DialView/);
+  assert.match(dial, /Image\("Wasserzeichen"\)/);
+  assert.match(dial, /SpaceMono-Bold/);
+  assert.match(dial, /Figtree-ExtraBold/);
+  assert.match(dial, /ZUM EINSTELLEN DREHEN/);
+});
+
+test("Uhr: Schriften (Space Mono, Figtree) und Logo werden aus Base64 entpackt", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sf-watch-"));
+  mkdirSync(join(dir, "Assets.xcassets/Wasserzeichen.imageset"), { recursive: true });
+  assert.deepEqual(writeBinaryAssets(dir), []);
+  for (const a of BINARY_ASSETS) assert.ok(readFileSync(join(dir, a.out)).length > 1000, a.out);
+  const ttf = readFileSync(join(dir, "SpaceMono-Bold.ttf"));
+  assert.ok([0x00010000, 0x74727565].includes(ttf.readUInt32BE(0)), "TrueType");
+  assert.deepEqual(writeBinaryAssets(dir, [{ b64: "gibt-es-nicht.b64", out: "x" }]), ["gibt-es-nicht.b64"]);
 });

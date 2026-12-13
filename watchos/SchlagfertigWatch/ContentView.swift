@@ -1,17 +1,14 @@
 import SwiftUI
 
-// Hauptbildschirm: nur das SpinDial (wie in der iPhone-App): Ring, Tempo-Zahl in der Mitte.
-// Tippen = Start/Stopp, Krone oder Ziehen am Ring = Tempo. Ein kleiner Pfeil öffnet die Einstellungen
-// (Taktart, Ton). Gold nur auf der laufenden Eins. Im Hintergrund ganz leicht das Logo.
+// Hauptbildschirm: nur das Rad (DialView.swift), wie das SpinDial der iPhone-App. Ein kleiner Pfeil öffnet die
+// Einstellungen (Taktart, Ton). Im Hintergrund ganz leicht das Logo.
 
 struct ContentView: View {
     @StateObject private var engine = MetronomeEngine()
     @State private var crown = Double(Tempo.fallback)
     @State private var showSettings = false
+    @State private var crownPing = 0
     @Environment(\.scenePhase) private var scenePhase
-
-    // Nur für Bildschirmfotos im Prüf-Build (Simulator).
-    private let demoHoldOne = ProcessInfo.processInfo.arguments.contains("-sfDemoHold1")
 
     var body: some View {
         NavigationStack {
@@ -32,25 +29,29 @@ struct ContentView: View {
 
     private var dialScreen: some View {
         GeometryReader { geo in
-            let chevronHeight: CGFloat = 26
-            let side = max(60, min(geo.size.width - 6, geo.size.height - chevronHeight - 4))
+            // Rad so groß, dass die geöffnete Lünette samt Pfeilen (1,46 × Radius) in die Breite passt
+            // und Rad, Hinweis und Pfeil-Knopf in die Höhe.
+            let chevronHeight: CGFloat = 24
+            let hintHeight: CGFloat = 11
+            let byWidth = (geo.size.width / 2 - 2) / 1.46
+            let byHeight = (geo.size.height - chevronHeight - hintHeight - 8) / (2 * 1.187)
+            let r0 = max(40, min(byWidth, byHeight))
             ZStack {
                 Theme.ink.ignoresSafeArea()
-                Image("Wasserzeichen")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: geo.size.width * 1.05)
-                    .opacity(0.07)
-                    .accessibilityHidden(true)
                 VStack(spacing: 2) {
-                    DialView(engine: engine, side: side, demoHoldOne: demoHoldOne)
+                    DialView(engine: engine, r0: r0, crownPing: crownPing)
+                    Text("Zum Einstellen drehen")
+                        .font(.custom(SFFont.label, fixedSize: 9))
+                        .foregroundStyle(Theme.gray)
+                        .frame(height: hintHeight)
+                        .accessibilityHidden(true)
                     Button {
                         showSettings = true
                     } label: {
                         Image(systemName: "chevron.right")
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(Theme.teal)
-                            .frame(width: 56, height: chevronHeight - 2)
+                            .frame(width: 52, height: chevronHeight - 2)
                             .background(Capsule().fill(Theme.line))
                     }
                     .buttonStyle(.plain)
@@ -80,124 +81,14 @@ struct ContentView: View {
             if args.contains("-sfDemoSettings") { showSettings = true }
         }
         .onChange(of: crown) { _, newValue in
-            engine.userSetTempo(Int(newValue.rounded()))
+            let tempo = Int(newValue.rounded())
+            if tempo != engine.bpm { crownPing += 1 }
+            engine.userSetTempo(tempo)
         }
         .onChange(of: engine.bpm) { _, newValue in
             if Int(crown.rounded()) != newValue { crown = Double(newValue) }
         }
         .toolbar(.hidden, for: .navigationBar)
-    }
-}
-
-/// Das Rad: Kreis mit Teal-Ring, Tempo in der Mitte. Läuft es, ist es Teal gefüllt;
-/// auf jedem Schlag blitzt es kurz auf (die Eins in Gold).
-private struct DialView: View {
-    @ObservedObject var engine: MetronomeEngine
-    var side: CGFloat
-    var demoHoldOne: Bool
-
-    @State private var flash = false
-    @State private var lastAngle: Double?
-    @State private var acc = 0.0
-    @State private var dragging = false
-
-    /// Ein BPM je 4 Grad am Ring (eine Runde = 90 BPM). Die Krone ist die feine Einstellung.
-    private let degPerBpm = 4.0
-
-    private var isOne: Bool { demoHoldOne || engine.beat == 1 }
-    private var lit: Bool { flash || (demoHoldOne && engine.playing) }
-
-    private var fill: Color {
-        if lit { return isOne ? Theme.gold : .white }
-        return engine.playing ? Theme.teal : .clear
-    }
-    private var ring: Color { lit ? (isOne ? Theme.gold : .white) : Theme.teal }
-    private var number: Color {
-        if lit { return isOne ? Theme.onTeal : Theme.teal }
-        return engine.playing ? Theme.onTeal : Theme.teal
-    }
-    private var label: Color { number.opacity(0.85) }
-
-    var body: some View {
-        ZStack {
-            Circle().fill(fill)
-            Circle().strokeBorder(ring, lineWidth: max(3, side * 0.03))
-            VStack(spacing: side * 0.02) {
-                Text("\(engine.bpm)")
-                    .font(.system(size: side * 0.36, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-                    .foregroundStyle(number)
-                Text("BPM")
-                    .font(.system(size: max(9, side * 0.1), weight: .heavy))
-                    .tracking(side * 0.02)
-                    .foregroundStyle(label)
-                if engine.playing {
-                    BeatDots(beats: engine.meter.beats, current: demoHoldOne ? 1 : engine.beat, lit: lit)
-                        .padding(.top, side * 0.01)
-                }
-            }
-            .padding(.horizontal, side * 0.1)
-        }
-        .frame(width: side, height: side)
-        .shadow(color: lit ? (isOne ? Theme.gold : Theme.teal).opacity(0.8) : (engine.playing ? Theme.teal.opacity(0.35) : .clear), radius: lit ? 8 : 5)
-        .scaleEffect(lit ? 1.04 : 1)
-        .animation(.easeOut(duration: 0.06), value: lit)
-        .contentShape(Circle())
-        .onTapGesture { engine.toggle() }
-        .gesture(
-            DragGesture(minimumDistance: 6)
-                .onChanged { value in
-                    let c = CGPoint(x: side / 2, y: side / 2)
-                    let dx = value.location.x - c.x
-                    let dy = value.location.y - c.y
-                    // Mitte ist tote Zone: nur Tippen, kein Drehen.
-                    guard hypot(dx, dy) > side * 0.22 else { lastAngle = nil; return }
-                    let angle = atan2(dy, dx) * 180 / .pi
-                    defer { lastAngle = angle }
-                    guard let last = lastAngle else { return }
-                    var delta = angle - last
-                    if delta > 180 { delta -= 360 }
-                    if delta < -180 { delta += 360 }
-                    acc += delta
-                    let steps = Int((acc / degPerBpm).rounded(.towardZero))
-                    if steps != 0 {
-                        acc -= Double(steps) * degPerBpm
-                        engine.userSetTempo(engine.bpm + steps)
-                    }
-                }
-                .onEnded { _ in lastAngle = nil; acc = 0 }
-        )
-        .onChange(of: engine.beat) { _, newValue in
-            guard newValue > 0 else { return }
-            flash = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { flash = false }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Tempo \(engine.bpm) Schläge pro Minute")
-        .accessibilityValue(engine.playing ? "läuft" : "gestoppt")
-        .accessibilityHint("Tippen startet oder stoppt. Mit der Krone ändern.")
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
-private struct BeatDots: View {
-    var beats: Int
-    var current: Int
-    var lit: Bool
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(1 ... max(1, beats), id: \.self) { number in
-                let on = current == number
-                Circle()
-                    .fill(on ? (number == 1 && !lit ? Theme.gold : Theme.onTeal) : Theme.onTeal.opacity(0.28))
-                    .frame(width: on ? 7 : 5, height: on ? 7 : 5)
-                    .overlay(Circle().stroke(number == 1 && on && !lit ? Theme.onTeal.opacity(0.5) : .clear, lineWidth: 0.8))
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
