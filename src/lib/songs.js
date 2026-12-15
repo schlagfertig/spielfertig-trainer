@@ -2,6 +2,8 @@
 // Ein Song = Titel, Interpret und eine Liste von Teilen (Intro, Strophe, ...) mit Taktzahl und zwei Notizfeldern.
 // Gespeichert wird lokal auf dem Gerät (sf.v1.songs), wie das Journal - kein Server.
 
+import { normalizeSketch } from "./songSketch.js";
+
 export const SONGS_KEY = "songs";
 export const DEFAULT_BARS = 8;
 export const MAX_BARS = 999;
@@ -73,7 +75,7 @@ export function newSong(now = Date.now()) {
 function normPart(p, now) {
   if (!p || typeof p !== "object") return null;
   const type = PART_TYPES.some((x) => x.id === p.type) ? p.type : "custom";
-  return {
+  const out = {
     id: typeof p.id === "string" && p.id ? p.id : newId(now),
     type,
     name: type === "custom" ? text(p.name, 60) : "",
@@ -81,6 +83,10 @@ function normPart(p, now) {
     text: text(p.text, MAX_FIELD),
     drums: text(p.drums, MAX_FIELD),
   };
+  // Skizze nur, wenn vorhanden und gültig – Teile ohne Skizze bleiben unverändert.
+  const sketch = normalizeSketch(p.sketch);
+  if (sketch) out.sketch = sketch;
+  return out;
 }
 
 export function normalizeSongs(raw, now = Date.now()) {
@@ -137,6 +143,18 @@ export function updatePart(song, id, patch, now = Date.now()) {
     if ("text" in patch) next.text = text(patch.text, MAX_FIELD);
     if ("drums" in patch) next.drums = text(patch.drums, MAX_FIELD);
     if ("name" in patch && p.type === "custom") next.name = text(patch.name, 60);
+    return next;
+  });
+  return touch(song, { parts }, now);
+}
+
+// Skizze eines Teils setzen (Objekt) oder entfernen (null).
+export function setSketch(song, id, sketch, now = Date.now()) {
+  const clean = normalizeSketch(sketch);
+  const parts = song.parts.map((p) => {
+    if (p.id !== id) return p;
+    const next = { ...p };
+    if (clean) next.sketch = clean; else delete next.sketch;
     return next;
   });
   return touch(song, { parts }, now);

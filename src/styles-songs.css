@@ -277,3 +277,81 @@
 @media print {
   .sg-metro-btn, .sg-metro-back { display: none !important; }
 }
+
+/* Skizze pro Teil (Entwurf): eigene Zeile über die volle Breite, direkt unter Lyrics/Drums */
+.sg-part-fields { display: grid; gap: 10px; min-width: 0; }
+.sg-sk {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box;
+  min-height: 44px; padding: 6px 12px; border-radius: 12px; cursor: pointer; color: #5cc8b8;
+  border: 1px dashed rgba(92, 200, 184, 0.55); background: rgba(92, 200, 184, 0.06);
+  font: 800 15px/1 Figtree, sans-serif; touch-action: manipulation;
+}
+.sg-sk svg { flex: none; }
+.sg-sk.has { padding: 6px; border-style: solid; border-color: rgba(255, 255, 255, 0.18); background: rgba(22, 26, 29, 0.7); }
+.sg-sk:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(92, 200, 184, 0.45); }
+.sg-sk-svg { display: block; width: 100%; height: auto; max-height: 110px; }
+.sg-sk-sm { margin-top: 6px; padding: 4px; }
+.sg-sk-sm .sg-sk-svg { max-height: 96px; }
+/* Gesamtansicht: Skizze als eigene Zeile unter den Notizen, über die Breite der Notiz-Spalte */
+.sg-sheet-row.has-sk > .sg-sk { grid-column: 2 / -1; grid-row: 2; justify-self: stretch; } /* ab der Taktzahl-Spalte bis zum rechten Rand; links bleibt nur die Teil-Bezeichnung */
+@media (min-width: 600px) {
+  .sg-sk-svg { max-height: 120px; }
+}
+
+/* Großes Malfeld */
+.sg-sk-back {
+  position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+  background: #161a1d; box-sizing: border-box; overscroll-behavior: none;
+}
+.sg-sk-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; min-height: 44px; }
+.sg-sk-title { color: #5cc8b8; font: 800 14px/1.2 Figtree, sans-serif; letter-spacing: .06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sg-sk-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+.sg-sk-tools .sg-btn { min-height: 44px; padding: 0 12px; }
+.sg-sk-ask { color: #eeeeee; font: 700 14px Figtree, sans-serif; }
+.sg-sk-area { position: relative; flex: 1 1 auto; min-height: 0; border-radius: 18px; border: 1px solid rgba(92, 200, 184, 0.4); background: rgba(255, 255, 255, 0.02); overflow: hidden; }
+.sg-sk-canvas { display: block; width: 100%; height: 100%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.sg-sk-hint { position: absolute; left: 0; right: 0; top: 50%; margin: 0; transform: translateY(-50%); text-align: center; pointer-events: none;
+  color: #6f7b81; font: 600 16px Figtree, sans-serif; }
+@media (max-width: 430px) {
+  .sg-sk-top { flex-wrap: wrap; }
+  .sg-sk-title { flex: 1 1 100%; }
+  .sg-sk-tools { flex: 1 1 100%; justify-content: flex-end; }
+}
+@media print {
+  .page.tool.view-songs .sg-sk { border-color: #bbb; background: #fff; }
+  .page.tool.view-songs .sg-sk-svg path { stroke: #111; }
+}
+
+/* Schalter „Skizzen“ / „Drum-Notizen“ (Gesamtansicht und Teilen-Fenster) */
+.sg-msw {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 3px 12px 3px 4px; border-radius: 20px; cursor: pointer;
+  color: #8a969c; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.16);
+  font: 800 14px/1 Figtree, sans-serif;
+}
+.sg-msw.on { color: #eeeeee; border-color: rgba(92, 200, 184, 0.5); background: rgba(92, 200, 184, 0.08); }
+.sg-msw:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(92, 200, 184, 0.45); }
+.sg-msw-track { position: relative; flex: none; width: 38px; height: 22px; border-radius: 11px; background: rgba(134, 134, 134, 0.4); border: 1px solid rgba(255, 255, 255, 0.18); box-sizing: border-box; transition: background .18s; }
+.sg-msw.on .sg-msw-track { background: #5cc8b8; border-color: #5cc8b8; }
+.sg-msw-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #eeeeee; transition: transform .18s; }
+.sg-msw.on .sg-msw-knob { transform: translateX(16px); background: #fff; }
+.sg-view-opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* Teilen-Fenster */
+.sg-share-back {
+  position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: rgba(8, 10, 12, 0.6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+}
+.sg-share-dlg {
+  width: min(380px, 100%); box-sizing: border-box; padding: 18px 16px 16px; border-radius: 22px;
+  background: rgba(22, 26, 29, 0.96); border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 44px rgba(0, 0, 0, 0.5);
+}
+.sg-share-title { margin: 0; text-align: center; color: #5cc8b8; font: 800 13px/1 Figtree, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.sg-share-sub { margin: 12px 0 10px; text-align: center; color: #eeeeee; font: 700 16px/1.3 Figtree, sans-serif; }
+.sg-share-opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.sg-share-dlg .sg-flash { margin: 12px 0 0; }
+.sg-share-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.sg-share-btns .sg-btn { min-height: 44px; padding: 0 18px; }
+@media print { .sg-view-opts, .sg-share-back { display: none !important; } }
