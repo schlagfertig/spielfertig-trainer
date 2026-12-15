@@ -293,7 +293,7 @@
 .sg-sk-sm { margin-top: 6px; padding: 4px; }
 .sg-sk-sm .sg-sk-svg { max-height: 96px; }
 /* Gesamtansicht: Skizze als eigene Zeile unter den Notizen, über die Breite der Notiz-Spalte */
-.sg-sheet-row.has-sk > .sg-sk { grid-column: 3 / 4; grid-row: 2; justify-self: stretch; }
+.sg-sheet-row.has-sk > .sg-sk { grid-column: 2 / -1; grid-row: 2; justify-self: stretch; } /* ab der Taktzahl-Spalte bis zum rechten Rand; links bleibt nur die Teil-Bezeichnung */
 @media (min-width: 600px) {
   .sg-sk-svg { max-height: 120px; }
 }
