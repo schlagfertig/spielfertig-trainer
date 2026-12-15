@@ -1,0 +1,200 @@
+// Songablauf: Skizze pro Teil (Entwurf) – Stift-Knopf bzw. kleine Vorschau neben dem Teil und das große Malfeld.
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { t } from "./i18n.js";
+import { decodeStrokes, encodeStrokes, hasSketch, sketchViewBox, strokePath } from "./songSketch.js";
+
+const STROKE = "#f2f4f5";
+
+const PenIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 7l3 3" />
+  </svg>
+);
+
+// Kleine Vorschau der Skizze (SVG, bleibt auf jeder Größe scharf).
+export function SketchThumb({ sketch, className = "" }) {
+  const vb = sketchViewBox(sketch);
+  const sw = Math.max(vb.w, vb.h) / 45;
+  return (
+    <svg className={`sg-sk-svg ${className}`} viewBox={`0 0 ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+      {sketch.s.map((st, i) => (
+        <path key={i} d={strokePath(st)} fill="none" stroke={STROKE} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
+      ))}
+    </svg>
+  );
+}
+
+// Knopf rechts neben einem Teil: ohne Skizze ein Stift, mit Skizze die verkleinerte Zeichnung. Antippen öffnet das Malfeld.
+export function SketchButton({ part, name, onOpen, small = false }) {
+  const has = hasSketch(part);
+  return (
+    <button
+      type="button"
+      className={`sg-sk${small ? " sg-sk-sm" : ""}${has ? " has" : ""}`}
+      data-sketch={part.id}
+      onClick={onOpen}
+      aria-label={`${has ? t("Skizze bearbeiten") : t("Skizze zeichnen")}: ${name}`}
+      title={has ? t("Skizze bearbeiten") : t("Skizze zeichnen")}
+    >
+      {has ? <SketchThumb sketch={part.sketch} /> : <PenIcon />}
+    </button>
+  );
+}
+
+function drawAll(canvas, strokes, current) {
+  const ctx = canvas.getContext("2d");
+  const dpr = canvas.width / (canvas.clientWidth || 1);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+  ctx.strokeStyle = STROKE;
+  ctx.fillStyle = STROKE;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(2.5, Math.min(5, canvas.clientWidth / 160));
+  const all = current ? [...strokes, current] : strokes;
+  for (const pts of all) {
+    if (!pts.length) continue;
+    if (pts.length === 1) {
+      ctx.beginPath();
+      ctx.arc(pts[0][0], pts[0][1], ctx.lineWidth / 2, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    // Gerade Stücke zwischen dicht gesetzten Punkten: wirkt glatt, Ecken (z. B. Akzent „>“, Pfeilspitzen) bleiben scharf.
+    for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.stroke();
+  }
+}
+
+// Großes Malfeld wie das Unterschriftsfeld auf digitalen Verträgen.
+export function SketchPad({ part, name, onSave, onClose }) {
+  const canvasRef = useRef(null);
+  const strokes = useRef(null); // Pixel-Koordinaten der Fläche, auf der gezeichnet wurde
+  const size = useRef({ w: 0, h: 0 });
+  const current = useRef(null);
+  const activeId = useRef(null);
+  const [empty, setEmpty] = useState(!hasSketch(part));
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const fit = () => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const w = c.clientWidth;
+    const h = c.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    if (strokes.current === null) {
+      strokes.current = hasSketch(part) ? decodeStrokes(part.sketch, w, h) : [];
+    } else if (size.current.w && (size.current.w !== w || size.current.h !== h)) {
+      // Gedreht oder Fenster geändert: vorhandene Striche mitnehmen (eingepasst).
+      const saved = encodeStrokes(strokes.current, size.current.w, size.current.h);
+      strokes.current = saved ? decodeStrokes(saved, w, h) : [];
+    }
+    size.current = { w, h };
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    drawAll(c, strokes.current, current.current);
+  };
+
+  useLayoutEffect(() => {
+    fit();
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => fit()) : null;
+    ro?.observe(canvasRef.current);
+    window.addEventListener("resize", fit);
+    return () => { ro?.disconnect(); window.removeEventListener("resize", fit); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Seite hinter dem Malfeld nicht mitscrollen; Esc = Abbrechen.
+  useEffect(() => {
+    const de = document.documentElement;
+    de.classList.add("sf-scroll-lock");
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => { de.classList.remove("sf-scroll-lock"); window.removeEventListener("keydown", onKey); };
+  }, [onClose]);
+
+  const pos = (e) => {
+    const rect = canvasRef.current.getBoundingClientRect();
+    return [e.clientX - rect.left, e.clientY - rect.top];
+  };
+  const redraw = () => drawAll(canvasRef.current, strokes.current || [], current.current);
+
+  function down(e) {
+    if (activeId.current !== null) return; // zweiter Finger (z. B. Handballen) wird ignoriert
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    activeId.current = e.pointerId;
+    try { canvasRef.current.setPointerCapture(e.pointerId); } catch { /* egal */ }
+    current.current = [pos(e)];
+    setConfirmClear(false);
+    redraw();
+  }
+  function move(e) {
+    if (e.pointerId !== activeId.current || !current.current) return;
+    e.preventDefault();
+    const list = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+    for (const ev of list.length ? list : [e]) current.current.push(pos(ev));
+    redraw();
+  }
+  function up(e) {
+    if (e.pointerId !== activeId.current) return;
+    activeId.current = null;
+    if (current.current) {
+      strokes.current = [...(strokes.current || []), current.current];
+      current.current = null;
+      setEmpty(false);
+    }
+    redraw();
+  }
+
+  function clear() {
+    strokes.current = [];
+    current.current = null;
+    setEmpty(true);
+    setConfirmClear(false);
+    redraw();
+  }
+  function done() {
+    const { w, h } = size.current;
+    onSave(encodeStrokes(strokes.current || [], w, h));
+  }
+
+  return createPortal(
+    <div className="sg-sk-back" role="dialog" aria-modal="true" aria-label={`${t("Skizze")}: ${name}`}>
+      <div className="sg-sk-top">
+        <span className="sg-sk-title">{t("Skizze")} · {name}</span>
+        <div className="sg-sk-tools">
+          {confirmClear ? (
+            <>
+              <span className="sg-sk-ask">{t("Skizze löschen?")}</span>
+              <button type="button" className="sg-btn" onClick={clear}>{t("Ja, löschen")}</button>
+              <button type="button" className="sg-btn" onClick={() => setConfirmClear(false)}>{t("Abbrechen")}</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="sg-btn" onClick={() => setConfirmClear(true)} disabled={empty}>{t("Löschen")}</button>
+              <button type="button" className="sg-btn" onClick={onClose}>{t("Abbrechen")}</button>
+              <button type="button" className="sg-btn sg-btn-main" onClick={done}>{t("Fertig")}</button>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="sg-sk-area">
+        <canvas
+          ref={canvasRef}
+          className="sg-sk-canvas"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+        />
+        {empty ? <p className="sg-sk-hint" aria-hidden="true">{t("Hier mit dem Finger oder Stift zeichnen")}</p> : null}
+      </div>
+    </div>,
+    document.body,
+  );
+}

@@ -277,3 +277,52 @@
 @media print {
   .sg-metro-btn, .sg-metro-back { display: none !important; }
 }
+
+/* Skizze pro Teil (Entwurf): Stift-Knopf bzw. kleine Vorschau rechts neben den Notizen */
+.sg-part-notes { display: flex; align-items: stretch; gap: 8px; }
+.sg-part-fields { flex: 1 1 auto; min-width: 0; display: grid; gap: 10px; }
+.sg-sk {
+  flex: none; width: 60px; align-self: stretch; min-height: 60px; padding: 4px; border-radius: 12px; cursor: pointer;
+  display: grid; place-items: center; color: #5cc8b8;
+  border: 1px dashed rgba(92, 200, 184, 0.55); background: rgba(92, 200, 184, 0.06);
+  touch-action: manipulation;
+}
+.sg-sk.has { border-style: solid; border-color: rgba(255, 255, 255, 0.18); background: rgba(22, 26, 29, 0.7); }
+.sg-sk:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(92, 200, 184, 0.45); }
+.sg-sk-svg { display: block; width: 100%; height: 100%; max-height: 150px; }
+.sg-sk-sm { width: 64px; min-height: 44px; align-self: start; padding: 3px; }
+.sg-sk-sm .sg-sk-svg { max-height: 72px; }
+.sg-sheet-row.has-sk { grid-template-columns: 3.6rem 2.7rem minmax(0, 1fr) auto; }
+@media (min-width: 600px) {
+  .sg-sheet-row.has-sk { grid-template-columns: 10.5rem 5rem minmax(0, 1fr) auto; }
+  .sg-sk-sm { width: 84px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .sg-sheet-row.has-sk { grid-template-columns: 8.2rem 4.4rem minmax(0, 1fr) auto; }
+}
+
+/* Großes Malfeld */
+.sg-sk-back {
+  position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) calc(10px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(10px + env(safe-area-inset-left, 0px));
+  background: #161a1d; box-sizing: border-box; overscroll-behavior: none;
+}
+.sg-sk-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; min-height: 44px; }
+.sg-sk-title { color: #5cc8b8; font: 800 14px/1.2 Figtree, sans-serif; letter-spacing: .06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sg-sk-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+.sg-sk-tools .sg-btn { min-height: 44px; padding: 0 12px; }
+.sg-sk-ask { color: #eeeeee; font: 700 14px Figtree, sans-serif; }
+.sg-sk-area { position: relative; flex: 1 1 auto; min-height: 0; border-radius: 18px; border: 1px solid rgba(92, 200, 184, 0.4); background: rgba(255, 255, 255, 0.02); overflow: hidden; }
+.sg-sk-canvas { display: block; width: 100%; height: 100%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.sg-sk-hint { position: absolute; left: 0; right: 0; top: 50%; margin: 0; transform: translateY(-50%); text-align: center; pointer-events: none;
+  color: #6f7b81; font: 600 16px Figtree, sans-serif; }
+@media (max-width: 430px) {
+  .sg-sk-top { flex-wrap: wrap; }
+  .sg-sk-title { flex: 1 1 100%; }
+  .sg-sk-tools { flex: 1 1 100%; justify-content: flex-end; }
+}
+@media print {
+  .page.tool.view-songs .sg-sk { border-color: #bbb; background: #fff; }
+  .page.tool.view-songs .sg-sk-svg path { stroke: #111; }
+  .page.tool.view-songs .sg-sheet-row.has-sk { grid-template-columns: 10rem 4.6rem minmax(0, 1fr) auto; }
+}

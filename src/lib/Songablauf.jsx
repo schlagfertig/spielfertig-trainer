@@ -6,11 +6,13 @@ import { getLang, t } from "./i18n.js";
 import { loadSession, saveSession } from "./session.js";
 import {
   PART_TYPES, QUICK_BARS, SONGS_KEY, addPart, barsShort, duplicatePart, hasNotes, movePart, newSong, normalizeSongs, nudgeBars, parseBars,
-  parseBpm, partAbbrevs, partLabel, removePart, removeSong, setField, sortSongs, totalBars, updatePart, MAX_FIELD, MAX_TITLE,
+  parseBpm, partAbbrevs, partLabel, removePart, setSketch, removeSong, setField, sortSongs, totalBars, updatePart, MAX_FIELD, MAX_TITLE,
 } from "./songs.js";
 import { MAX_LINK, ShareError, buildShareLink, decodePayload, encodeSong, extractPayload, hasPendingShare, importSong, packSong, shareMessage, takePendingShare, uniqueTitle } from "./songShare.js";
 import { shareLink } from "./shareLink.js";
 import { SongMetroButton, SongMetronome } from "./SongMetronome.jsx";
+import { SketchButton, SketchPad } from "./SongSketch.jsx";
+import { hasSketch } from "./songSketch.js";
 import "../styles-songs.css";
 
 const loadSongs = () => normalizeSongs(loadSession(SONGS_KEY, { songs: [] }));
@@ -125,7 +127,7 @@ function BpmField({ value, onChange }) {
   );
 }
 
-function PartRow({ part, index, last, confirming, onChange, onNudge, onMove, onDup, onAskDelete, onDelete, onCancelDelete }) {
+function PartRow({ part, index, last, confirming, onSketch, onChange, onNudge, onMove, onDup, onAskDelete, onDelete, onCancelDelete }) {
   const label = nameOf(part);
   return (
     <li className="dy-glass sg-part" data-part={part.id}>
@@ -170,20 +172,25 @@ function PartRow({ part, index, last, confirming, onChange, onNudge, onMove, onD
           ))}
         </div>
       </div>
-      <label className="sg-field">
-        <span>{t("Text / Lyrics")}</span>
-        <textarea rows={2} maxLength={MAX_FIELD} placeholder={t("z. B. instrumental oder eine Textzeile")} value={part.text} onChange={(e) => onChange({ text: e.target.value })} />
-      </label>
-      <label className="sg-field">
-        <span>{t("Drums")}</span>
-        <textarea rows={2} maxLength={MAX_FIELD} placeholder={t("z. B. Ride, Crash auf 1 alle 2 Takte")} value={part.drums} onChange={(e) => onChange({ drums: e.target.value })} />
-      </label>
+      <div className="sg-part-notes">
+        <div className="sg-part-fields">
+          <label className="sg-field">
+            <span>{t("Text / Lyrics")}</span>
+            <textarea rows={2} maxLength={MAX_FIELD} placeholder={t("z. B. instrumental oder eine Textzeile")} value={part.text} onChange={(e) => onChange({ text: e.target.value })} />
+          </label>
+          <label className="sg-field">
+            <span>{t("Drums")}</span>
+            <textarea rows={2} maxLength={MAX_FIELD} placeholder={t("z. B. Ride, Crash auf 1 alle 2 Takte")} value={part.drums} onChange={(e) => onChange({ drums: e.target.value })} />
+          </label>
+        </div>
+        <SketchButton part={part} name={label} onOpen={onSketch} />
+      </div>
     </li>
   );
 }
 
 
-function Overview({ song, onMetro }) {
+function Overview({ song, onMetro, onSketch }) {
   const title = song.title.trim() || t("Ohne Titel");
   const artist = song.artist.trim();
   const abbrevs = partAbbrevs(song.parts, getLang());
@@ -203,7 +210,7 @@ function Overview({ song, onMetro }) {
           const drums = String(p.drums || "").trim();
           const full = displayName(p);
           return (
-            <li key={p.id} className="sg-sheet-row">
+            <li key={p.id} className={hasSketch(p) ? "sg-sheet-row has-sk" : "sg-sheet-row"}>
               <span className="sg-sheet-part">
                 <span className="sg-sheet-abbr" title={full}>{abbrevs[i]}</span>
                 <span className="sg-sheet-full">{wrapName(full)}</span>
@@ -222,6 +229,7 @@ function Overview({ song, onMetro }) {
                   </span>
                 ) : null}
               </span>
+              {hasSketch(p) ? <SketchButton part={p} name={full} onOpen={() => onSketch(p.id)} small /> : null}
             </li>
           );
         })}
@@ -241,6 +249,9 @@ function Editor({ song, onBack, onSong, fresh }) {
   const [shareShown, setShareShown] = useState("");
   // Metronom im Song-Tempo (kleines Fenster über dem Song)
   const [metro, setMetro] = useState(false);
+  // Skizze pro Teil: id des Teils, dessen Malfeld offen ist
+  const [sketchId, setSketchId] = useState(null);
+  const sketchPart = sketchId ? song.parts.find((p) => p.id === sketchId) : null;
 
   async function doShare() {
     setShareMsg(""); setShareShown("");
@@ -288,7 +299,7 @@ function Editor({ song, onBack, onSong, fresh }) {
       </div>
       {shareMsg ? <p className="sg-flash" role="status">{shareMsg}</p> : null}
       {shareShown ? <input className="sg-link-show" readOnly value={shareShown} aria-label={t("Link zum Teilen")} onFocus={(e) => e.target.select()} /> : null}
-      {overview ? <Overview song={song} onMetro={() => setMetro(true)} /> : (
+      {overview ? <Overview song={song} onMetro={() => setMetro(true)} onSketch={setSketchId} /> : (
       <>
       <div className="dy-glass sg-head">
         <label className="sg-field">
@@ -316,11 +327,12 @@ function Editor({ song, onBack, onSong, fresh }) {
               index={i}
               last={i === count - 1}
               confirming={confirmId === p.id}
+              onSketch={() => setSketchId(p.id)}
               onChange={(patch) => onSong(updatePart(song, p.id, patch))}
               onNudge={(d) => onSong(nudgeBars(song, p.id, d))}
               onMove={(d) => onSong(movePart(song, p.id, d))}
               onDup={() => { const r = duplicatePart(song, p.id); scrollTo.current = r.part?.id || null; onSong(r.song); }}
-              onAskDelete={() => (hasNotes(p) ? setConfirmId(p.id) : onSong(removePart(song, p.id)))}
+              onAskDelete={() => (hasNotes(p) || hasSketch(p) ? setConfirmId(p.id) : onSong(removePart(song, p.id)))}
               onDelete={() => { setConfirmId(null); onSong(removePart(song, p.id)); }}
               onCancelDelete={() => setConfirmId(null)}
             />
@@ -343,6 +355,15 @@ function Editor({ song, onBack, onSong, fresh }) {
       </>
       )}
       {metro && song.bpm ? <SongMetronome songBpm={song.bpm} onClose={() => setMetro(false)} /> : null}
+      {sketchPart ? (
+        <SketchPad
+          key={sketchPart.id}
+          part={sketchPart}
+          name={displayName(sketchPart)}
+          onClose={() => setSketchId(null)}
+          onSave={(sk) => { onSong(setSketch(song, sketchPart.id, sk)); setSketchId(null); }}
+        />
+      ) : null}
     </div>
   );
 }
