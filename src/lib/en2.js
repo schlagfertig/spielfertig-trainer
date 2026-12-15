@@ -246,4 +246,11 @@ export const EN2 = {
   "Skizze bearbeiten": "Edit sketch",
   "Skizze löschen?": "Delete sketch?",
   "Hier mit dem Finger oder Stift zeichnen": "Draw here with your finger or pencil",
+  "Skizzen": "Sketches",
+  "Drum-Notizen": "Drum notes",
+  "Anzeige": "Display",
+  "Songablauf teilen": "Share song structure",
+  "Was soll mitgeschickt werden?": "What should be included?",
+  "Mit Skizzen ist der Link zu lang. Schalte „Skizzen“ aus.": "With sketches the link is too long. Switch off “Sketches”.",
+  "Der Link konnte nicht erstellt werden.": "The link could not be created.",
 };

@@ -2,6 +2,7 @@
 // Bausteine antippen -> Teil hängt hinten an; je Teil Takte (Schnelltasten, +/−, freie Zahl) und zwei Notizfelder.
 // Alles bleibt lokal auf dem Gerät (sf.v1.songs), kein Server.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { getLang, t } from "./i18n.js";
 import { loadSession, saveSession } from "./session.js";
 import {
@@ -44,14 +45,14 @@ const SHARE_ERRORS = {
 };
 
 // Link zum aktuellen Song vorab bauen (kurz verzögert), damit der Tipp auf „Teilen“ ohne Wartezeit das Blatt öffnet.
-function useShareUrl(song) {
+function useShareUrl(song, opts = {}, active = true) {
   const [res, setRes] = useState({ sig: "", status: "idle", url: "" });
-  const sig = JSON.stringify(packSong(song));
+  const sig = JSON.stringify(packSong(song, opts));
   useEffect(() => {
-    if (song.parts.length === 0) return undefined;
+    if (!active || song.parts.length === 0) return undefined;
     let stop = false;
     const id = window.setTimeout(() => {
-      encodeSong(song).then((payload) => {
+      encodeSong(song, opts).then((payload) => {
         const url = buildShareLink(payload);
         if (!stop) setRes({ sig, status: url.length > MAX_LINK ? "big" : "ready", url });
       }).catch((e) => { if (!stop) setRes({ sig, status: e instanceof ShareError && e.code === "big" ? "big" : "error", url: "" }); });
@@ -59,7 +60,62 @@ function useShareUrl(song) {
     return () => { stop = true; window.clearTimeout(id); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
-  return song.parts.length === 0 || res.sig !== sig ? { status: "idle", url: "" } : res;
+  return !active || song.parts.length === 0 || res.sig !== sig ? { status: "idle", url: "" } : res;
+}
+
+// Ansichts-Schalter der Gesamtansicht (app-weit gemerkt): Skizzen und Drum-Notizen ein/aus. Nur Anzeige, nichts wird gelöscht.
+const VIEW_KEY = "songView";
+function loadView() {
+  const v = loadSession(VIEW_KEY, {});
+  return { sketches: v.sketches !== false, drums: v.drums !== false };
+}
+
+// Kleiner Schalter im App-Stil (Teal = an), mit Beschriftung.
+function MiniSwitch({ on, label, onChange }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className={on ? "sg-msw on" : "sg-msw"} onClick={() => onChange(!on)}>
+      <span className="sg-msw-track" aria-hidden="true"><span className="sg-msw-knob" /></span>
+      <span>{label}</span>
+    </button>
+  );
+}
+
+// Vor dem Teilen: wählen, ob Skizzen und Drum-Notizen mitgeschickt werden.
+function ShareDialog({ song, onClose, onDone }) {
+  const hasAnySketch = song.parts.some((p) => hasSketch(p));
+  const [sketches, setSketches] = useState(true);
+  const [drums, setDrums] = useState(true);
+  const opts = { sketches: sketches && hasAnySketch, drums };
+  const share = useShareUrl(song, opts);
+  async function go() {
+    if (share.status !== "ready") return;
+    const r = await shareLink({ url: share.url, title: song.title.trim() || t("Ohne Titel"), text: shareMessage(song, getLang()) });
+    onDone(r, share.url);
+  }
+  const tooBig = share.status === "big";
+  return createPortal(
+    <div className="sg-share-back" onClick={onClose}>
+      <div className="sg-share-dlg" role="dialog" aria-modal="true" aria-label={t("Songablauf teilen")} onClick={(e) => e.stopPropagation()}>
+        <p className="sg-share-title">{t("Songablauf teilen")}</p>
+        <p className="sg-share-sub">{t("Was soll mitgeschickt werden?")}</p>
+        <div className="sg-share-opts">
+          {hasAnySketch ? <MiniSwitch on={sketches} label={t("Skizzen")} onChange={setSketches} /> : null}
+          <MiniSwitch on={drums} label={t("Drum-Notizen")} onChange={setDrums} />
+        </div>
+        {tooBig ? (
+          <p className="sg-flash" role="alert">
+            {opts.sketches ? t("Mit Skizzen ist der Link zu lang. Schalte „Skizzen“ aus.") : t("Dieser Ablauf ist zu lang, um ihn als Link zu teilen.")}
+          </p>
+        ) : null}
+        {share.status === "error" ? <p className="sg-flash" role="alert">{t("Der Link konnte nicht erstellt werden.")}</p> : null}
+        <div className="sg-share-btns">
+          <button type="button" className="sg-btn" onClick={onClose}>{t("Abbrechen")}</button>
+          <button type="button" className="sg-btn sg-btn-main" onClick={go} disabled={share.status !== "ready"}>{t("Teilen")}</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
 }
 
 // Taktzahl frei eintippen: Feld darf beim Tippen leer sein, gilt ab einer gültigen Zahl (>= 1) sofort; beim Verlassen springt es auf den letzten gültigen Wert.
@@ -188,7 +244,9 @@ function PartRow({ part, index, last, confirming, onSketch, onChange, onNudge, o
 }
 
 
-function Overview({ song, onMetro, onSketch }) {
+function Overview({ song, onMetro, onSketch, view, onView }) {
+  const showSk = !view || view.sketches;
+  const showDr = !view || view.drums;
   const title = song.title.trim() || t("Ohne Titel");
   const artist = song.artist.trim();
   const abbrevs = partAbbrevs(song.parts, getLang());
@@ -201,14 +259,21 @@ function Overview({ song, onMetro, onSketch }) {
           <p className="sg-sheet-sum">{barsText(totalBars(song))} · {partsText(song.parts.length)}{song.bpm ? ` · ${song.bpm} BPM` : ""}</p>
           {onMetro ? <SongMetroButton bpm={song.bpm} onOpen={onMetro} /> : null}
         </div>
+        {view && onView ? (
+          <div className="sg-view-opts" role="group" aria-label={t("Anzeige")}>
+            <MiniSwitch on={view.sketches} label={t("Skizzen")} onChange={(v) => onView({ ...view, sketches: v })} />
+            <MiniSwitch on={view.drums} label={t("Drum-Notizen")} onChange={(v) => onView({ ...view, drums: v })} />
+          </div>
+        ) : null}
       </header>
       <ol className="sg-sheet-rows">
         {song.parts.map((p, i) => {
           const text = String(p.text || "").trim();
-          const drums = String(p.drums || "").trim();
+          const drums = showDr ? String(p.drums || "").trim() : "";
+          const sk = showSk && hasSketch(p);
           const full = displayName(p);
           return (
-            <li key={p.id} className={hasSketch(p) ? "sg-sheet-row has-sk" : "sg-sheet-row"}>
+            <li key={p.id} className={sk ? "sg-sheet-row has-sk" : "sg-sheet-row"}>
               <span className="sg-sheet-part">
                 <span className="sg-sheet-abbr" title={full}>{abbrevs[i]}</span>
                 <span className="sg-sheet-full">{wrapName(full)}</span>
@@ -227,7 +292,7 @@ function Overview({ song, onMetro, onSketch }) {
                   </span>
                 ) : null}
               </span>
-              {hasSketch(p) ? <SketchButton part={p} name={full} onOpen={() => onSketch(p.id)} small /> : null}
+              {sk ? <SketchButton part={p} name={full} onOpen={() => onSketch(p.id)} small /> : null}
             </li>
           );
         })}
@@ -242,22 +307,25 @@ function Editor({ song, onBack, onSong, fresh }) {
   const scrollTo = useRef(null); // Teil, das nach dem Anhängen/Duplizieren ins Bild soll
   const focusName = useRef(null);
   const count = song.parts.length;
-  const share = useShareUrl(song);
+  const [shareOpen, setShareOpen] = useState(false);
   const [shareMsg, setShareMsg] = useState("");
   const [shareShown, setShareShown] = useState("");
+  const [view, setView] = useState(loadView);
+  const changeView = (v) => { setView(v); saveSession(VIEW_KEY, v); };
   // Metronom im Song-Tempo (kleines Fenster über dem Song)
   const [metro, setMetro] = useState(false);
   // Skizze pro Teil: id des Teils, dessen Malfeld offen ist
   const [sketchId, setSketchId] = useState(null);
   const sketchPart = sketchId ? song.parts.find((p) => p.id === sketchId) : null;
 
-  async function doShare() {
+  function openShare() {
     setShareMsg(""); setShareShown("");
-    if (share.status === "big") { setShareMsg(t("Dieser Ablauf ist zu lang, um ihn als Link zu teilen.")); return; }
-    if (share.status !== "ready") { setShareMsg(t("Der Link ist noch nicht fertig. Versuch es gleich noch einmal.")); return; }
-    const r = await shareLink({ url: share.url, title: song.title.trim() || t("Ohne Titel"), text: shareMessage(song, getLang()) });
+    setShareOpen(true);
+  }
+  function shareDone(r, url) {
+    setShareOpen(false);
     if (r === "copied") setShareMsg(t("Link kopiert. Du kannst ihn jetzt einfügen und verschicken."));
-    else if (r === "failed") { setShareMsg(t("Kopieren hat nicht geklappt. Halte den Link gedrückt und kopiere ihn.")); setShareShown(share.url); }
+    else if (r === "failed") { setShareMsg(t("Kopieren hat nicht geklappt. Halte den Link gedrückt und kopiere ihn.")); setShareShown(url); }
   }
 
   useLayoutEffect(() => {
@@ -286,7 +354,7 @@ function Editor({ song, onBack, onSong, fresh }) {
         <button type="button" className="ghost sg-back" onClick={onBack}><Ico d={ICON.back} /> {t("Meine Songs")}</button>
         {count > 0 ? (
           <div className="sg-nav-r">
-            <button type="button" className="ghost sg-toggle sg-share" onClick={doShare} disabled={share.status === "idle" || share.status === "error"}>
+            <button type="button" className="ghost sg-toggle sg-share" onClick={openShare}>
               <Ico d={ICON.share} /> {t("Teilen")}
             </button>
             <button type="button" className={overview ? "ghost sg-toggle on" : "ghost sg-toggle"} aria-pressed={overview} onClick={() => setOverview((v) => !v)}>
@@ -297,7 +365,7 @@ function Editor({ song, onBack, onSong, fresh }) {
       </div>
       {shareMsg ? <p className="sg-flash" role="status">{shareMsg}</p> : null}
       {shareShown ? <input className="sg-link-show" readOnly value={shareShown} aria-label={t("Link zum Teilen")} onFocus={(e) => e.target.select()} /> : null}
-      {overview ? <Overview song={song} onMetro={() => setMetro(true)} onSketch={setSketchId} /> : (
+      {overview ? <Overview song={song} onMetro={() => setMetro(true)} onSketch={setSketchId} view={view} onView={changeView} /> : (
       <>
       <div className="dy-glass sg-head">
         <label className="sg-field">
@@ -353,6 +421,7 @@ function Editor({ song, onBack, onSong, fresh }) {
       </>
       )}
       {metro && song.bpm ? <SongMetronome songBpm={song.bpm} onClose={() => setMetro(false)} /> : null}
+      {shareOpen ? <ShareDialog song={song} onClose={() => setShareOpen(false)} onDone={shareDone} /> : null}
       {sketchPart ? (
         <SketchPad
           key={sketchPart.id}
