@@ -202,3 +202,60 @@ test("App: geteilter Link folgt derselben Sichtbarkeit wie die Songablauf-Kachel
   assert.equal(uses.length, 3);
   for (const u of uses) assert.equal(u, "songsVisible(labsOn(), DEMO_ON)");
 });
+
+// ---- Schalter beim Teilen: Skizzen und Drum-Notizen (Entwurf) ----
+import { setSketch } from "../src/lib/songs.js";
+function withSketch() {
+  let s = sample();
+  s = setSketch(s, s.parts[1].id, { r: 1.5, s: [[100, 200, 300, 400], [500, 500]] });
+  s = setSketch(s, s.parts[3].id, { r: 0.8, s: [[10, 20, 30, 40]] });
+  return s;
+}
+
+test("Teilen ohne Optionen bleibt wie bisher (keine Skizzen im Link)", () => {
+  const s = withSketch();
+  assert.deepEqual(packSong(s), packSong(s, {}));
+  assert.ok(packSong(s)[3].every((r) => r.length <= 5));
+});
+
+test("Teilen mit Skizzen: Skizzen kommen als 6. Eintrag mit, auch bei „Eigener Teil“", async () => {
+  const s = withSketch();
+  const packed = packSong(s, { sketches: true });
+  assert.deepEqual(packed[3][1][5], [1.5, [[100, 200, 300, 400], [500, 500]]]);
+  assert.equal(packed[3][3][4], "Break 2");
+  assert.deepEqual(packed[3][3][5], [0.8, [[10, 20, 30, 40]]]);
+  const back = await decodePayload(await encodeSong(s, { sketches: true }));
+  assert.deepEqual(back.parts[1].sketch, { r: 1.5, s: [[100, 200, 300, 400], [500, 500]] });
+  assert.deepEqual(back.parts[3].sketch, { r: 0.8, s: [[10, 20, 30, 40]] });
+  assert.equal(back.parts[3].name, "Break 2");
+  assert.equal("sketch" in back.parts[0], false);
+});
+
+test("Teilen ohne Drum-Notizen: Drums fehlen beim Empfänger, Texte bleiben", async () => {
+  const s = withSketch();
+  const back = await decodePayload(await encodeSong(s, { drums: false, sketches: true }));
+  assert.ok(back.parts.every((p) => p.drums === ""));
+  assert.equal(back.parts[0].text, s.parts[0].text);
+  assert.ok(back.parts[1].sketch);
+});
+
+test("Teilen ohne Skizzen und ohne Drum-Notizen", async () => {
+  const back = await decodePayload(await encodeSong(withSketch(), { drums: false, sketches: false }));
+  assert.ok(back.parts.every((p) => p.drums === "" && !("sketch" in p)));
+});
+
+test("Kaputte Skizze im Link stört den Import nicht", () => {
+  const data = packSong(sample());
+  data[3][1].push("", "kaputt");
+  const back = unpackSong(data);
+  assert.equal("sketch" in back.parts[1], false);
+  data[3][1][5] = [1, [[5]]];
+  assert.equal("sketch" in unpackSong(data).parts[1], false);
+});
+
+test("Alte Links ohne Skizze werden weiter gelesen", async () => {
+  const old = rawPayload([1, "Alt", "", [["verse", 8, "Text", "Drums"], ["custom", 4, "", "", "Solo"]]]);
+  const back = await decodePayload(old);
+  assert.equal(back.parts[0].drums, "Drums");
+  assert.equal(back.parts[1].name, "Solo");
+});
