@@ -52,3 +52,14 @@ test("Kaputte gespeicherte Skizze stört den Song nicht", () => {
   assert.equal(s.parts.length, 1);
   assert.equal("sketch" in s.parts[0], false);
 });
+
+test("Vorschau wird auf die Striche zugeschnitten, Seitenverhältnis bleibt", async () => {
+  const { sketchCropBox } = await import("../src/lib/songSketch.js");
+  // Hochformat-Fläche (r = 2), Striche nur in der Mitte
+  const box = sketchCropBox({ r: 2, s: [[300, 450, 700, 550]] });
+  assert.deepEqual(box, { x: 260, y: 860, w: 480, h: 280 });
+  // Einzelner Punkt: Mindestgröße
+  const dot = sketchCropBox({ r: 1, s: [[500, 500]] });
+  assert.equal(dot.w, 250);
+  assert.equal(dot.h, 120);
+});

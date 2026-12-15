@@ -172,19 +172,17 @@ function PartRow({ part, index, last, confirming, onSketch, onChange, onNudge, o
           ))}
         </div>
       </div>
-      <div className="sg-part-notes">
-        <div className="sg-part-fields">
-          <label className="sg-field">
-            <span>{t("Text / Lyrics")}</span>
-            <textarea rows={2} maxLength={MAX_FIELD} placeholder={t("z. B. instrumental oder eine Textzeile")} value={part.text} onChange={(e) => onChange({ text: e.target.value })} />
-          </label>
-          <label className="sg-field">
-            <span>{t("Drums")}</span>
-            <textarea rows={2} maxLength={MAX_FIELD} placeholder={t("z. B. Ride, Crash auf 1 alle 2 Takte")} value={part.drums} onChange={(e) => onChange({ drums: e.target.value })} />
-          </label>
-        </div>
-        <SketchButton part={part} name={label} onOpen={onSketch} />
+      <div className="sg-part-fields">
+        <label className="sg-field">
+        <span>{t("Text / Lyrics")}</span>
+        <textarea rows={2} maxLength={MAX_FIELD} placeholder={t("z. B. instrumental oder eine Textzeile")} value={part.text} onChange={(e) => onChange({ text: e.target.value })} />
+        </label>
+        <label className="sg-field">
+        <span>{t("Drums")}</span>
+        <textarea rows={2} maxLength={MAX_FIELD} placeholder={t("z. B. Ride, Crash auf 1 alle 2 Takte")} value={part.drums} onChange={(e) => onChange({ drums: e.target.value })} />
+        </label>
       </div>
+      <SketchButton part={part} name={label} onOpen={onSketch} />
     </li>
   );
 }

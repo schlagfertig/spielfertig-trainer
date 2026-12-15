@@ -1,8 +1,8 @@
-// Songablauf: Skizze pro Teil (Entwurf) – Stift-Knopf bzw. kleine Vorschau neben dem Teil und das große Malfeld.
+// Songablauf: Skizze pro Teil (Entwurf) – Skizzen-Zeile unter Lyrics/Drums eines Teils und das große Malfeld.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "./i18n.js";
-import { decodeStrokes, encodeStrokes, hasSketch, sketchViewBox, strokePath } from "./songSketch.js";
+import { decodeStrokes, encodeStrokes, hasSketch, sketchCropBox, sketchViewBox, strokePath } from "./songSketch.js";
 
 const STROKE = "#f2f4f5";
 
@@ -12,32 +12,36 @@ const PenIcon = () => (
   </svg>
 );
 
+// y ist als Anteil der Höhe gespeichert (0..1000), die viewBox ist aber 1000 × 1000·r hoch → y umrechnen.
+const scaleY = (st, r) => (r === 1 ? st : st.map((v, i) => (i % 2 ? Math.round(v * r) : v)));
+
 // Kleine Vorschau der Skizze (SVG, bleibt auf jeder Größe scharf).
 export function SketchThumb({ sketch, className = "" }) {
-  const vb = sketchViewBox(sketch);
-  const sw = Math.max(vb.w, vb.h) / 45;
+  const vb = sketchCropBox(sketch);
   return (
-    <svg className={`sg-sk-svg ${className}`} viewBox={`0 0 ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+    <svg className={`sg-sk-svg ${className}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet" style={{ aspectRatio: `${vb.w} / ${vb.h}` }} aria-hidden="true" focusable="false">
       {sketch.s.map((st, i) => (
-        <path key={i} d={strokePath(st)} fill="none" stroke={STROKE} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
+        <path key={i} d={strokePath(scaleY(st, sketch.r || 1))} fill="none" stroke={STROKE} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
       ))}
     </svg>
   );
 }
 
-// Knopf rechts neben einem Teil: ohne Skizze ein Stift, mit Skizze die verkleinerte Zeichnung. Antippen öffnet das Malfeld.
+// Eigene Zeile unter Lyrics/Drums eines Teils: ohne Skizze „✎ Skizze hinzufügen“ (gestrichelt), mit Skizze die Zeichnung
+// über die volle Breite, eingepasst mit gleichem Seitenverhältnis. Antippen öffnet das Malfeld.
 export function SketchButton({ part, name, onOpen, small = false }) {
   const has = hasSketch(part);
+  if (!has && small) return null; // Gesamtansicht: ohne Skizze keine Zeile
   return (
     <button
       type="button"
       className={`sg-sk${small ? " sg-sk-sm" : ""}${has ? " has" : ""}`}
       data-sketch={part.id}
       onClick={onOpen}
-      aria-label={`${has ? t("Skizze bearbeiten") : t("Skizze zeichnen")}: ${name}`}
-      title={has ? t("Skizze bearbeiten") : t("Skizze zeichnen")}
+      aria-label={`${has ? t("Skizze bearbeiten") : t("Skizze hinzufügen")}: ${name}`}
+      title={has ? t("Skizze bearbeiten") : t("Skizze hinzufügen")}
     >
-      {has ? <SketchThumb sketch={part.sketch} /> : <PenIcon />}
+      {has ? <SketchThumb sketch={part.sketch} /> : (<><PenIcon /><span>{t("Skizze hinzufügen")}</span></>)}
     </button>
   );
 }

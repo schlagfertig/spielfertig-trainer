@@ -242,6 +242,7 @@ export const EN2 = {
   "Die Achtel 2, 3, 5 und 6 leiser dazwischen.": "Adds the softer quavers 2, 3, 5 and 6 in between.",
   "Skizze": "Sketch",
   "Skizze zeichnen": "Draw a sketch",
+  "Skizze hinzufügen": "Add sketch",
   "Skizze bearbeiten": "Edit sketch",
   "Skizze löschen?": "Delete sketch?",
   "Hier mit dem Finger oder Stift zeichnen": "Draw here with your finger or pencil",

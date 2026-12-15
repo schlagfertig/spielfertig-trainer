@@ -278,27 +278,24 @@
   .sg-metro-btn, .sg-metro-back { display: none !important; }
 }
 
-/* Skizze pro Teil (Entwurf): Stift-Knopf bzw. kleine Vorschau rechts neben den Notizen */
-.sg-part-notes { display: flex; align-items: stretch; gap: 8px; }
-.sg-part-fields { flex: 1 1 auto; min-width: 0; display: grid; gap: 10px; }
+/* Skizze pro Teil (Entwurf): eigene Zeile über die volle Breite, direkt unter Lyrics/Drums */
+.sg-part-fields { display: grid; gap: 10px; min-width: 0; }
 .sg-sk {
-  flex: none; width: 60px; align-self: stretch; min-height: 60px; padding: 4px; border-radius: 12px; cursor: pointer;
-  display: grid; place-items: center; color: #5cc8b8;
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box;
+  min-height: 44px; padding: 6px 12px; border-radius: 12px; cursor: pointer; color: #5cc8b8;
   border: 1px dashed rgba(92, 200, 184, 0.55); background: rgba(92, 200, 184, 0.06);
-  touch-action: manipulation;
+  font: 800 15px/1 Figtree, sans-serif; touch-action: manipulation;
 }
-.sg-sk.has { border-style: solid; border-color: rgba(255, 255, 255, 0.18); background: rgba(22, 26, 29, 0.7); }
+.sg-sk svg { flex: none; }
+.sg-sk.has { padding: 6px; border-style: solid; border-color: rgba(255, 255, 255, 0.18); background: rgba(22, 26, 29, 0.7); }
 .sg-sk:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(92, 200, 184, 0.45); }
-.sg-sk-svg { display: block; width: 100%; height: 100%; max-height: 150px; }
-.sg-sk-sm { width: 64px; min-height: 44px; align-self: start; padding: 3px; }
-.sg-sk-sm .sg-sk-svg { max-height: 72px; }
-.sg-sheet-row.has-sk { grid-template-columns: 3.6rem 2.7rem minmax(0, 1fr) auto; }
+.sg-sk-svg { display: block; width: 100%; height: auto; max-height: 110px; }
+.sg-sk-sm { margin-top: 6px; padding: 4px; }
+.sg-sk-sm .sg-sk-svg { max-height: 96px; }
+/* Gesamtansicht: Skizze als eigene Zeile unter den Notizen, über die Breite der Notiz-Spalte */
+.sg-sheet-row.has-sk > .sg-sk { grid-column: 3 / 4; grid-row: 2; justify-self: stretch; }
 @media (min-width: 600px) {
-  .sg-sheet-row.has-sk { grid-template-columns: 10.5rem 5rem minmax(0, 1fr) auto; }
-  .sg-sk-sm { width: 84px; }
-}
-@media (orientation: landscape) and (max-height: 500px) {
-  .sg-sheet-row.has-sk { grid-template-columns: 8.2rem 4.4rem minmax(0, 1fr) auto; }
+  .sg-sk-svg { max-height: 120px; }
 }
 
 /* Großes Malfeld */
@@ -324,5 +321,4 @@
 @media print {
   .page.tool.view-songs .sg-sk { border-color: #bbb; background: #fff; }
   .page.tool.view-songs .sg-sk-svg path { stroke: #111; }
-  .page.tool.view-songs .sg-sheet-row.has-sk { grid-template-columns: 10rem 4.6rem minmax(0, 1fr) auto; }
 }

@@ -88,3 +88,24 @@ export function strokePath(st) {
   for (let i = 2; i < st.length; i += 2) d += `L${st[i]} ${st[i + 1]}`;
   return d;
 }
+
+// viewBox der kleinen Vorschau: auf die gezeichneten Striche zugeschnitten (mit Rand), damit die Skizze in der Zeile
+// möglichst groß erscheint. Seitenverhältnis der Zeichnung bleibt erhalten.
+export function sketchCropBox(sketch) {
+  const vb = sketchViewBox(sketch);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const st of sketch?.s || []) {
+    for (let i = 0; i < st.length; i += 2) {
+      x0 = Math.min(x0, st[i]); x1 = Math.max(x1, st[i]);
+      y0 = Math.min(y0, st[i + 1] * vb.h / SK_MAX); y1 = Math.max(y1, st[i + 1] * vb.h / SK_MAX);
+    }
+  }
+  if (!Number.isFinite(x0)) return { x: 0, y: 0, w: vb.w, h: vb.h };
+  const pad = 40;
+  // Mindestgröße, damit ein einzelner Punkt oder Strich nicht riesig wird.
+  const minW = 250, minH = 120;
+  let w = Math.max(x1 - x0 + 2 * pad, minW);
+  let h = Math.max(y1 - y0 + 2 * pad, minH);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w: Math.round(w), h: Math.round(h) };
+}
