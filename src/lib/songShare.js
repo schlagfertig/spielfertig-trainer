@@ -3,6 +3,7 @@
 // Nutzlast = "z" + base64url(deflate-raw(JSON)) oder, wenn das Gerät nicht komprimieren kann, "r" + base64url(JSON).
 // Beim Empfang wird alles geprüft und bereinigt (Größe, Typen, Längen), bevor ein neuer Song daraus wird.
 import { MAX_TITLE, newId, normalizeSongs, parseBpm, PART_TYPES } from "./songs.js";
+import { normalizeSketch } from "./songSketch.js";
 
 export const SHARE_PARAM = "sf-song";
 export const SHARE_VERSION = 1;
@@ -60,11 +61,21 @@ const unzip = (bytes) => readAll(new Blob([bytes]).stream().pipeThrough(new Deco
 // [Version, Titel, Interpret, [[Typ, Takte, Text, Drums, Name(nur „Eigener Teil“)], ...], BPM?]
 // Das optionale 5. Element ist das Tempo (ganze Zahl 20–400) und fehlt, wenn keins eingetragen ist. Die Version bleibt 1:
 // ältere Apps lesen nur die ersten vier Elemente und übersehen das Tempo einfach.
-export function packSong(song) {
+// opts.drums = false: Drum-Notizen nicht mitschicken. opts.sketches = true: Skizzen mitschicken.
+// Die Skizze steht als 6. Eintrag der Zeile (Index 5); ist der Teil kein „Eigener Teil“, wird der Name (Index 4) als "" aufgefüllt.
+// Ältere Apps lesen nur die ersten fünf Einträge und übersehen die Skizze einfach. Die Version bleibt 1.
+export function packSong(song, opts = {}) {
+  const withDrums = opts.drums !== false;
+  const withSketches = opts.sketches === true;
   const parts = (song?.parts || []).map((p) => {
-    const row = [p.type, p.bars, p.text || "", p.drums || ""];
+    const row = [p.type, p.bars, p.text || "", withDrums ? (p.drums || "") : ""];
     if (p.type === "custom") row.push(p.name || "");
     while (row.length > 2 && row[row.length - 1] === "") row.pop();
+    const sk = withSketches ? normalizeSketch(p.sketch) : null;
+    if (sk) {
+      while (row.length < 5) row.push("");
+      row.push([sk.r, sk.s]);
+    }
     return row;
   });
   const out = [SHARE_VERSION, song?.title || "", song?.artist || "", parts];
@@ -92,9 +103,11 @@ export function unpackSong(data, now = Date.now()) {
   const parts = [];
   for (const r of rows) {
     if (!Array.isArray(r)) throw new ShareError("bad");
-    const [type, bars, text, drums, name] = r;
+    const [type, bars, text, drums, name, sketch] = r;
+    // Skizze (neu, optional): [r, s]; Ungültiges wird verworfen, der Song bleibt gültig.
+    const sk = Array.isArray(sketch) ? normalizeSketch({ r: sketch[0], s: sketch[1] }) : null;
     const known = TYPE_IDS.includes(type);
-    parts.push({ type: known ? type : "custom", bars, text: clean(text), drums: clean(drums), name: known && type !== "custom" ? "" : clean(name) });
+    parts.push({ type: known ? type : "custom", bars, text: clean(text), drums: clean(drums), name: known && type !== "custom" ? "" : clean(name), ...(sk ? { sketch: sk } : {}) });
   }
   const bpm = data.length > 4 ? shareBpm(data[4]) : null;
   const [song] = normalizeSongs({ songs: [{ title: clean(title), artist: clean(artist), bpm, parts }] }, now);
@@ -104,8 +117,8 @@ export function unpackSong(data, now = Date.now()) {
 }
 
 // ---- Link bauen und lesen ----
-export async function encodeSong(song) {
-  const json = new TextEncoder().encode(JSON.stringify(packSong(song)));
+export async function encodeSong(song, opts = {}) {
+  const json = new TextEncoder().encode(JSON.stringify(packSong(song, opts)));
   if (json.length > MAX_JSON_BYTES) throw new ShareError("big");
   let payload = `r${toB64url(json)}`;
   if (canZip()) {
