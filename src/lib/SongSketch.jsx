@@ -2,9 +2,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "./i18n.js";
-import { decodeStrokes, encodeStrokes, hasSketch, sketchCropBox, sketchViewBox, strokePath } from "./songSketch.js";
+import { decodeStrokes, encodeStrokes, eraseStrokes, hasSketch, popUndo, pushUndo, sketchCropBox, sketchViewBox, strokePath } from "./songSketch.js";
 
 const STROKE = "#f2f4f5";
+
+const svgProps = { viewBox: "0 0 24 24", width: 18, height: 18, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", focusable: "false" };
+const UndoIcon = () => (<svg {...svgProps}><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>);
+const EraserIcon = () => (<svg {...svgProps}><path d="M7 21h13" /><path d="M4.5 15.5l8-8a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L13 19H8z" /><path d="M9 11l5 5" /></svg>);
+const PenSmallIcon = () => (<svg {...svgProps}><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 7l3 3" /></svg>);
 
 const PenIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -82,6 +87,12 @@ export function SketchPad({ part, name, onSave, onClose }) {
   const activeId = useRef(null);
   const [empty, setEmpty] = useState(!hasSketch(part));
   const [confirmClear, setConfirmClear] = useState(false);
+  const undoStack = useRef([]); // Stände vor jedem Schritt (für „Rückgängig“)
+  const [canUndo, setCanUndo] = useState(false);
+  const [eraseMode, setEraseMode] = useState(false); // false = Stift, true = Radierer
+  const eraseModeRef = useRef(false);
+  const eraseGesture = useRef(null); // { before, last, changed } während einer Radierer-Bewegung
+  const remember = (before) => { undoStack.current = pushUndo(undoStack.current, before); setCanUndo(true); };
 
   const fit = () => {
     const c = canvasRef.current;
@@ -96,6 +107,9 @@ export function SketchPad({ part, name, onSave, onClose }) {
       // Gedreht oder Fenster geändert: vorhandene Striche mitnehmen (eingepasst).
       const saved = encodeStrokes(strokes.current, size.current.w, size.current.h);
       strokes.current = saved ? decodeStrokes(saved, w, h) : [];
+      // Rückgängig-Verlauf genauso mitnehmen.
+      const ow = size.current.w, oh = size.current.h;
+      undoStack.current = undoStack.current.map((st) => { const e = encodeStrokes(st, ow, oh); return e ? decodeStrokes(e, w, h) : []; });
     }
     size.current = { w, h };
     c.width = Math.round(w * dpr);
@@ -133,21 +147,51 @@ export function SketchPad({ part, name, onSave, onClose }) {
     e.preventDefault();
     activeId.current = e.pointerId;
     try { canvasRef.current.setPointerCapture(e.pointerId); } catch { /* egal */ }
-    current.current = [pos(e)];
     setConfirmClear(false);
+    if (eraseModeRef.current) {
+      const pt = pos(e);
+      const before = strokes.current || [];
+      const next = eraseStrokes(before, pt);
+      eraseGesture.current = { before, last: pt, changed: next !== before };
+      strokes.current = next;
+      if (next !== before) setEmpty(!next.length);
+      redraw();
+      return;
+    }
+    current.current = [pos(e)];
     redraw();
   }
   function move(e) {
-    if (e.pointerId !== activeId.current || !current.current) return;
+    if (e.pointerId !== activeId.current || (!current.current && !eraseGesture.current)) return;
     e.preventDefault();
     const list = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+    if (eraseGesture.current) {
+      const g = eraseGesture.current;
+      for (const ev of list.length ? list : [e]) {
+        const pt = pos(ev);
+        const next = eraseStrokes(strokes.current || [], g.last, pt);
+        if (next !== strokes.current) { strokes.current = next; g.changed = true; }
+        g.last = pt;
+      }
+      if (g.changed) setEmpty(!(strokes.current || []).length);
+      redraw();
+      return;
+    }
     for (const ev of list.length ? list : [e]) current.current.push(pos(ev));
     redraw();
   }
   function up(e) {
     if (e.pointerId !== activeId.current) return;
     activeId.current = null;
+    if (eraseGesture.current) {
+      const g = eraseGesture.current;
+      eraseGesture.current = null;
+      if (g.changed) remember(g.before); // eine Radierer-Bewegung = ein Schritt
+      redraw();
+      return;
+    }
     if (current.current) {
+      remember(strokes.current || []);
       strokes.current = [...(strokes.current || []), current.current];
       current.current = null;
       setEmpty(false);
@@ -156,11 +200,28 @@ export function SketchPad({ part, name, onSave, onClose }) {
   }
 
   function clear() {
+    if ((strokes.current || []).length) remember(strokes.current);
     strokes.current = [];
     current.current = null;
     setEmpty(true);
     setConfirmClear(false);
     redraw();
+  }
+  function undo() {
+    const res = popUndo(undoStack.current);
+    if (!res.strokes) return;
+    undoStack.current = res.stack;
+    setCanUndo(res.stack.length > 0);
+    strokes.current = res.strokes;
+    current.current = null;
+    setEmpty(!res.strokes.length);
+    setConfirmClear(false);
+    redraw();
+  }
+  function setMode(erase) {
+    eraseModeRef.current = erase;
+    setEraseMode(erase);
+    setConfirmClear(false);
   }
   function done() {
     const { w, h } = size.current;
@@ -186,6 +247,14 @@ export function SketchPad({ part, name, onSave, onClose }) {
             </>
           )}
         </div>
+      {/* Rückgängig und Umschalter Stift / Radierer, eigene Zeile über der Zeichenfläche */}
+      <div className="sg-sk-modes" role="group" aria-label={`${t("Stift")} / ${t("Radierer")}`}>
+        <button type="button" className="sg-btn sg-sk-undo" onClick={undo} disabled={!canUndo} aria-label={t("Rückgängig")} title={t("Rückgängig")}><UndoIcon /><span>{t("Rückgängig")}</span></button>
+        <div className="sg-sk-seg" role="group" aria-label={`${t("Stift")} / ${t("Radierer")}`}>
+          <button type="button" className={`sg-btn sg-sk-mode${!eraseMode ? " on" : ""}`} aria-pressed={!eraseMode} onClick={() => setMode(false)}><PenSmallIcon /><span>{t("Stift")}</span></button>
+          <button type="button" className={`sg-btn sg-sk-mode${eraseMode ? " on" : ""}`} aria-pressed={eraseMode} onClick={() => setMode(true)}><EraserIcon /><span>{t("Radierer")}</span></button>
+        </div>
+      </div>
       </div>
       {/* Nur iPhone im Hochformat (per CSS): Tipp zum Querformat. Liegt über den Knöpfen, nicht über der Zeichenfläche. */}
       <p className="sg-sk-rotate">
@@ -195,13 +264,13 @@ export function SketchPad({ part, name, onSave, onClose }) {
       <div className="sg-sk-area">
         <canvas
           ref={canvasRef}
-          className="sg-sk-canvas"
+          className={`sg-sk-canvas${eraseMode ? " erase" : ""}`}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
         />
-        {empty ? <p className="sg-sk-hint" aria-hidden="true">{t("Hier mit dem Finger oder Stift zeichnen")}</p> : null}
+        {empty && !eraseMode ? <p className="sg-sk-hint" aria-hidden="true">{t("Hier mit dem Finger oder Stift zeichnen")}</p> : null}
       </div>
     </div>,
     document.body,
