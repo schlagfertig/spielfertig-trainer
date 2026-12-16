@@ -355,3 +355,22 @@
 .sg-share-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .sg-share-btns .sg-btn { min-height: 44px; padding: 0 18px; }
 @media print { .sg-view-opts, .sg-share-back { display: none !important; } }
+
+/* Skizze: Hinweis „Querformat“ nur auf schmalen Telefonen im Hochformat; beim Drehen blendet CSS ihn aus. */
+.sg-sk-rotate { display: none; }
+@media (orientation: portrait) and (max-width: 600px) {
+  .sg-sk-rotate {
+    display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; margin: 0; padding: 0 4px;
+    color: #9fb0b5; font: 600 13px/1.3 Figtree, sans-serif; text-align: center; pointer-events: none;
+  }
+  .sg-sk-rotate svg { flex: none; color: #5cc8b8; }
+}
+
+/* Skizze: Auf iPad und Mac/Desktop (breite und ausreichend hohe Bildschirme) ist das Malfeld querformatig wie die
+   spätere Skizzen-Zeile im Songablauf, mittig. iPhone (schmal oder im Querformat niedrig) bleibt unverändert. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .sg-sk-area {
+    flex: none; width: min(100%, calc((100vh - 110px) * 2.4)); aspect-ratio: 2.4 / 1;
+    margin: auto; align-self: center;
+  }
+}
