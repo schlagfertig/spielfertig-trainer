@@ -31,6 +31,8 @@ export function normalizeSketch(raw) {
   if (!s.length && !st && !n.length) return null; // nur ein Notensystem oder nur Notenköpfe ohne Striche ist auch eine Skizze
   const out = { r, s };
   if (n.length) out.n = n;
+  const b = normalizeBeams(raw.b, n);
+  if (b.length) out.b = b;
   if (st) {
     out.st = 1;
     const ts = normalizeTimeSig(raw.ts);
@@ -117,6 +119,7 @@ export function sketchCropBox(sketch) {
       const y = headViewY(sketch, hd);
       y0 = Math.min(y0, y - L.gap); y1 = Math.max(y1, y + L.gap);
     }
+    for (const bm of beamLayout(headsInView(sketch), sketch.b, L.gap)) y0 = Math.min(y0, bm.bar.y - L.gap * 0.6);
     y0 = Math.max(0, y0); y1 = Math.min(vb.h, y1);
     return { x: 0, y: Math.round(y0), w: vb.w, h: Math.round(Math.max(y1 - y0, 60)) };
   }
@@ -131,6 +134,10 @@ export function sketchCropBox(sketch) {
     const y = hd.y * vb.h / SK_MAX;
     x0 = Math.min(x0, hd.x - 20); x1 = Math.max(x1, hd.x + 20);
     y0 = Math.min(y0, y - 20); y1 = Math.max(y1, y + 20);
+  }
+  if (sketch?.b?.length) {
+    const g = headSize(sketch);
+    for (const bm of beamLayout(headsInView(sketch), sketch.b, g)) { y0 = Math.min(y0, bm.bar.y - 10); x1 = Math.max(x1, bm.bar.x2 + 10); }
   }
   if (!Number.isFinite(x0)) return { x: 0, y: 0, w: vb.w, h: vb.h };
   const pad = 40;
@@ -277,6 +284,7 @@ export function fitRect(ow, oh, nw, nh) {
 export const HEAD_TYPES = ["drum", "cymbal"];
 export const SK_MAX_HEADS = 300;
 export const HEAD_TILT = -20; // Grad, wie im gedruckten Notenbild
+export const HEAD_ID_MAX = 9999;
 
 function normalizeHeads(list) {
   if (!Array.isArray(list)) return [];
@@ -286,8 +294,19 @@ function normalizeHeads(list) {
     const t = h.t === "cymbal" || h.t === 1 || h.type === "cymbal" ? "cymbal" : h.t === "drum" || h.t === 0 || h.type === "drum" ? "drum" : null;
     if (!t || !int(h.x) || !int(h.y)) continue;
     const p = Number.isInteger(h.p) && h.p >= 0 && h.p < 11 ? h.p : Number.isInteger(h.staffPos) && h.staffPos >= 0 && h.staffPos < 11 ? h.staffPos : null;
-    out.push({ t, x: h.x, y: h.y, p });
+    out.push({ t, x: h.x, y: h.y, p, i: h.i });
     if (out.length >= SK_MAX_HEADS) break;
+  }
+  // Jeder Kopf bekommt eine feste Nummer i (für Balken). Fehlende oder doppelte Nummern werden neu vergeben.
+  const used = new Set();
+  for (const h of out) {
+    if (Number.isInteger(h.i) && h.i >= 1 && h.i <= HEAD_ID_MAX && !used.has(h.i)) used.add(h.i); else h.i = 0;
+  }
+  let next = 1;
+  for (const h of out) {
+    if (h.i) continue;
+    while (used.has(next)) next += 1;
+    h.i = next; used.add(next);
   }
   return out;
 }
@@ -323,4 +342,134 @@ export function eraseHeads(heads, from, to = from, gap = 0, tol = ERASE_TOLERANC
   const limit = tol + Math.max(0, gap) * 0.55;
   const keep = list.filter((hd) => distToSegment(hd.x, hd.y, from[0], from[1], to[0], to[1]) > limit);
   return keep.length === list.length ? list : keep;
+}
+
+// ---------- Balken (Schritt 4) ----------
+// Balken als Daten: sketch.b = [[i, i, ...], ...] – Nummern der Köpfe (sketch.n[].i), die zusammen einen Balken haben.
+// Hälse entstehen automatisch: alle nach oben, gleich lang, der Balken liegt waagerecht über den Hälsen.
+// Köpfe ohne Balken bekommen keinen Hals.
+export const SK_MAX_BEAMS = 150;
+export const STEM_LEN = 3; // Halslänge über dem höchsten Kopf eines Balkens, in Linienabständen
+export const BEAM_THICK = 0.5; // Balkendicke in Linienabständen
+export const STEM_WIDTH = 0.11; // Halsdicke in Linienabständen
+export const BEAM_TOP_MARGIN = 0.3; // Mindestabstand des Balkens vom oberen Rand, in Linienabständen
+const COLUMN_GAP = 0.35; // Köpfe näher als das (in Linienabständen) stehen übereinander und teilen sich einen Hals
+
+function normalizeBeams(list, heads) {
+  if (!Array.isArray(list) || !heads.length) return [];
+  const ids = new Set(heads.map((h) => h.i));
+  const taken = new Set();
+  const out = [];
+  for (const raw of list) {
+    if (!Array.isArray(raw)) continue;
+    const beam = [];
+    for (const i of raw) if (Number.isInteger(i) && ids.has(i) && !taken.has(i) && !beam.includes(i)) beam.push(i);
+    if (beam.length < 2) continue;
+    for (const i of beam) taken.add(i);
+    out.push(beam);
+    if (out.length >= SK_MAX_BEAMS) break;
+  }
+  return out;
+}
+
+// Ansatz des Halses an einem Kopf (rechts oben am Kopf). gap = Linienabstand in denselben Einheiten wie x/y.
+export function stemAnchor(head, gap) {
+  if (head.t === "cymbal") return { x: head.x + gap * 0.42, y: head.y - gap * 0.42 };
+  return { x: head.x + gap * 0.58, y: head.y - gap * 0.12 };
+}
+
+// Köpfe nach Spalten (gleiche x-Position) gruppieren, links nach rechts.
+export function headColumns(heads, gap) {
+  const sorted = [...heads].sort((a, b) => a.x - b.x);
+  const cols = [];
+  for (const h of sorted) {
+    const last = cols[cols.length - 1];
+    if (last && h.x - last.x0 <= gap * COLUMN_GAP) last.heads.push(h);
+    else cols.push({ x0: h.x, heads: [h] });
+  }
+  return cols.map((c) => c.heads);
+}
+
+// Geometrie aller Balken. heads = [{ i, t, x, y }] (Einheiten egal, z. B. Pixel oder viewBox), beams = [[i, ...]].
+// Liefert je Balken { ids, stems: [{ x, y1, y2 }], bar: { x1, x2, y, th } } – y1 = unten am Kopf, y2 = oben am Balken.
+export function beamLayout(heads, beams, gap) {
+  const byId = new Map((heads || []).map((h) => [h.i, h]));
+  const out = [];
+  for (const ids of beams || []) {
+    const members = ids.map((i) => byId.get(i)).filter(Boolean);
+    const cols = headColumns(members, gap);
+    if (cols.length < 2) continue;
+    const top = Math.min(...members.map((h) => stemAnchor(h, gap).y));
+    // Oberkante des Balkens: STEM_LEN über dem höchsten Kopf, aber nie über den oberen Rand der Skizze hinaus
+    // (auf niedrigen Flächen, z. B. iPhone quer, werden die Hälse dann kürzer statt abgeschnitten).
+    const y = Math.max(top - STEM_LEN * gap, gap * BEAM_TOP_MARGIN);
+    const stems = cols.map((col) => {
+      const low = col.reduce((a, b) => (b.y > a.y ? b : a)); // tiefster Kopf der Spalte
+      const a = stemAnchor(low, gap);
+      return { x: a.x, y1: a.y, y2: y };
+    });
+    out.push({ ids: members.map((h) => h.i), stems, bar: { x1: stems[0].x, x2: stems[stems.length - 1].x, y, th: BEAM_THICK * gap } });
+  }
+  return out;
+}
+
+// Ein neuer Balken aus einer Wischbewegung: getroffene Köpfe plus alle Köpfe, die dazwischen liegen (in x-Richtung,
+// nicht zu weit ober- oder unterhalb). Gibt die Nummern zurück oder null, wenn weniger als zwei Spalten dabei sind.
+export function beamFromPath(heads, path, gap, tol = ERASE_TOLERANCE) {
+  if (!heads?.length || !path?.length) return null;
+  const limit = tol + gap * 0.6;
+  const near = (h) => {
+    if (path.length === 1) return Math.hypot(h.x - path[0][0], h.y - path[0][1]) <= limit;
+    for (let k = 1; k < path.length; k += 1) if (distToSegment(h.x, h.y, path[k - 1][0], path[k - 1][1], path[k][0], path[k][1]) <= limit) return true;
+    return false;
+  };
+  const hit = heads.filter(near);
+  if (!hit.length) return null;
+  const x0 = Math.min(...hit.map((h) => h.x)) - gap * COLUMN_GAP, x1 = Math.max(...hit.map((h) => h.x)) + gap * COLUMN_GAP;
+  const y0 = Math.min(...hit.map((h) => h.y)) - gap * 6, y1 = Math.max(...hit.map((h) => h.y)) + gap * 6;
+  const members = heads.filter((h) => h.x >= x0 && h.x <= x1 && h.y >= y0 && h.y <= y1);
+  if (headColumns(members, gap).length < 2) return null;
+  return members.sort((a, b) => a.x - b.x || a.y - b.y).map((h) => h.i);
+}
+
+// Neuen Balken hinzufügen: die Köpfe verlassen ihre alten Balken; was dort zu wenig übrig bleibt, fällt weg.
+export function addBeam(beams, ids, heads, gap) {
+  const set = new Set(ids);
+  const rest = (beams || []).map((b) => b.filter((i) => !set.has(i)));
+  return pruneBeams([...rest, [...ids]], heads, gap);
+}
+
+// Balken aufräumen: Nummern ohne Kopf raus, Balken mit weniger als zwei Spalten weg.
+export function pruneBeams(beams, heads, gap) {
+  const byId = new Map((heads || []).map((h) => [h.i, h]));
+  const out = [];
+  for (const b of beams || []) {
+    const ids = b.filter((i) => byId.has(i));
+    if (headColumns(ids.map((i) => byId.get(i)), gap).length >= 2) out.push(ids);
+  }
+  return out.length === (beams || []).length && out.every((b, k) => b.length === beams[k].length) ? beams : out;
+}
+
+// Radierer auf einem Balken (Balken oder Hals getroffen): der Balken verschwindet, die Köpfe bleiben.
+export function eraseBeams(beams, heads, from, to = from, gap = 0, tol = ERASE_TOLERANCE) {
+  const list = beams || [];
+  if (!list.length) return list;
+  const lay = beamLayout(heads, list, gap);
+  const hitIds = new Set();
+  for (const b of lay) {
+    const midY = b.bar.y + b.bar.th / 2;
+    let hit = segmentDistance([b.bar.x1, midY], [b.bar.x2, midY], from, to) <= tol + b.bar.th / 2;
+    if (!hit) hit = b.stems.some((st) => segmentDistance([st.x, st.y1], [st.x, st.y2], from, to) <= tol);
+    if (hit) hitIds.add(b.ids[0]);
+  }
+  if (!hitIds.size) return list;
+  return list.filter((b) => !b.some((i) => hitIds.has(i)));
+}
+
+// Nächste freie Kopfnummer.
+export const nextHeadId = (heads) => (heads || []).reduce((m, h) => Math.max(m, h.i || 0), 0) + 1;
+
+// Köpfe in viewBox-Einheiten (für Vorschau und Zuschnitt).
+export function headsInView(sketch) {
+  return (sketch?.n || []).map((h) => ({ ...h, y: headViewY(sketch, h) }));
 }
