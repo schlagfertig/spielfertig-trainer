@@ -187,6 +187,11 @@ export function SketchPad({ part, name, onSave, onClose }) {
           )}
         </div>
       </div>
+      {/* Nur iPhone im Hochformat (per CSS): Tipp zum Querformat. Liegt über den Knöpfen, nicht über der Zeichenfläche. */}
+      <p className="sg-sk-rotate">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M20 9a8 8 0 0 1 0 6M20 15l-2-1M20 15l1-2" /></svg>
+        <span>{t("Tipp: Dreh dein iPhone quer, dann hast du mehr Platz zum Zeichnen.")}</span>
+      </p>
       <div className="sg-sk-area">
         <canvas
           ref={canvasRef}
