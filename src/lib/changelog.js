@@ -5,6 +5,22 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-16",
+    items: [
+      { de: "Songablauf: Zu jedem Teil kannst du jetzt eine Skizze zeichnen. Tipp auf „Skizze hinzufügen“, zeichne groß mit dem Finger oder Stift und tippe auf „Fertig“. Die Skizze steht danach als eigene Zeile unter Text und Drums – auch in der Gesamtansicht.",
+        en: "Song structure: you can now draw a sketch for each part. Tap “Add sketch”, draw on the large area with your finger or pencil and tap “Done”. The sketch then appears as its own row under lyrics and drums – in the overview too.",
+        store: {
+          de: "Songablauf: Zu jedem Teil kannst du jetzt eine Skizze zeichnen. Tipp auf „Skizze hinzufügen“, zeichne groß mit dem Finger oder Stift und tippe auf „Fertig“. Die Skizze steht danach als eigene Zeile unter Text und Drums – auch in der Gesamtansicht. In der App gehört der Songablauf zur Vollversion.",
+          en: "Song structure: you can now draw a sketch for each part. Tap “Add sketch”, draw on the large area with your finger or pencil and tap “Done”. The sketch then appears as its own row under lyrics and drums – in the overview too. In the app, Song structure is part of the full version." } },
+      { de: "Songablauf: Mit „Rückgängig“ nimmst du im Malfeld den letzten Schritt zurück. Mit dem „Radierer“ löschst du einzelne Striche, indem du sie antippst oder über sie wischst.",
+        en: "Song structure: “Undo” takes back your last step in the drawing area. With the “Eraser”, tap or swipe over single strokes to remove them." },
+      { de: "Songablauf: Auf dem iPad und am Computer ist das Malfeld jetzt breit statt fast quadratisch – so wie die Skizze später im Songablauf erscheint. Auf dem iPhone im Hochformat hilft dir ein kleiner Tipp, zum Zeichnen quer zu drehen.",
+        en: "Song structure: on iPad and computer the drawing area is now wide instead of almost square – just like the sketch appears later in the song structure. On iPhone in portrait, a small tip suggests turning your phone sideways to draw." },
+      { de: "Songablauf: In der Gesamtansicht und beim Teilen kannst du Skizzen und Drum-Notizen ein- oder ausblenden. Wenn du Skizzen mitschickst, kommen sie beim Empfänger mit an.",
+        en: "Song structure: in the overview and when sharing, you can show or hide sketches and drum notes. If you include sketches, they arrive with the recipient." },
+    ],
+  },
+  {
     date: "2026-12-09",
     items: [
       { de: "Neu: Songablauf. Tipp den Aufbau eines Songs mit, während du ihn hörst – Intro, Strophe, Refrain und mehr, mit Takten und Notizen zu Text und Drums. In der Gesamtansicht siehst du den ganzen Song auf einen Blick.",
