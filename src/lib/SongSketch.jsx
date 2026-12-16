@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "./i18n.js";
 import {
-  DEFAULT_TIME_SIG, HEAD_TILT, decodeStrokes, encodeStrokes, eraseHeads, eraseStrokes, fitRect, frameToStored, hasSketch, hasStaff, headSize, headViewY,
+  DEFAULT_TIME_SIG, HEAD_TILT, decodeStrokes, encodeStrokes, addBeam, beamFromPath, beamLayout, eraseBeams, eraseHeads, eraseStrokes, fitRect, headsInView, nextHeadId, pruneBeams, STEM_WIDTH, frameToStored, hasSketch, hasStaff, headSize, headViewY,
   nearestSnap, normalizeTimeSig, popUndo, pushUndo, sketchCropBox, sketchViewBox, staffLayout, storedToFrame, strokePath,
 } from "./songSketch.js";
 
@@ -19,6 +19,7 @@ const PenSmallIcon = () => (<svg {...svgProps}><path d="M4 20l4-1 11-11-3-3L5 16
 const DrumIcon = () => (<svg {...svgProps}><ellipse cx="12" cy="12" rx="6.2" ry="4.3" transform="rotate(-20 12 12)" fill="currentColor" stroke="none" /></svg>);
 const CymbalIcon = () => (<svg {...svgProps}><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" strokeWidth="2.2" /></svg>);
 
+const BeamIcon = () => (<svg {...svgProps}><path d="M8 17V6M17 15V4" strokeWidth="1.8" /><path d="M8 6L17 4" strokeWidth="3.2" strokeLinecap="butt" /><ellipse cx="6" cy="17.5" rx="2.6" ry="1.9" transform="rotate(-20 6 17.5)" fill="currentColor" stroke="none" /><ellipse cx="15" cy="15.5" rx="2.6" ry="1.9" transform="rotate(-20 15 15.5)" fill="currentColor" stroke="none" /></svg>);
 const StaffIcon = () => (<svg {...svgProps}><path d="M3 6h18M3 9.5h18M3 13h18M3 16.5h18M3 20h18" strokeWidth="1.6" /></svg>);
 
 const PenIcon = () => (
@@ -48,14 +49,28 @@ function StaffSvg({ sketch }) {
   );
 }
 
+// Balken als Viereck (Ecken ragen um die halbe Halsdicke über die Hälse hinaus, damit es sauber abschließt).
+const beamPoints = (bar, sw) => {
+  const x1 = bar.x1 - sw / 2, x2 = bar.x2 + sw / 2;
+  return [x1, bar.y, x2, bar.y, x2, bar.y + bar.th, x1, bar.y + bar.th].join(" ");
+};
+
 // Notenköpfe in der Vorschau (SVG), gleiche Form und Größe wie im Malfeld.
 function HeadsSvg({ sketch }) {
   const heads = Array.isArray(sketch?.n) ? sketch.n : [];
   if (!heads.length) return null;
   const r = sketch.r || 1;
   const gap = headSize(sketch);
+  const beams = beamLayout(headsInView(sketch), sketch.b, gap);
+  const sw = Math.max(1.2, gap * STEM_WIDTH);
   return (
     <g className="sg-sk-heads">
+      {beams.map((bm, k) => (
+        <g key={"b" + k} className="sg-sk-beam">
+          {bm.stems.map((st, j) => <line key={j} x1={st.x} x2={st.x} y1={st.y1} y2={st.y2} stroke={STROKE} strokeWidth={sw} />)}
+          <polygon points={beamPoints(bm.bar, sw)} fill={STROKE} />
+        </g>
+      ))}
       {heads.map((hd, i) => {
         const x = hd.x;
         const y = headViewY(sketch, hd);
@@ -191,7 +206,31 @@ function drawAll(canvas, strokes, current, staffView, heads) {
     ctx.stroke();
   }
   if (heads?.list?.length) {
+    const sw = Math.max(1.2, heads.gap * STEM_WIDTH);
+    ctx.save();
+    ctx.strokeStyle = STROKE;
+    ctx.fillStyle = STROKE;
+    ctx.lineWidth = sw;
+    ctx.lineCap = "butt";
+    for (const bm of beamLayout(heads.list, heads.beams, heads.gap)) {
+      for (const st of bm.stems) { ctx.beginPath(); ctx.moveTo(st.x, st.y1); ctx.lineTo(st.x, st.y2); ctx.stroke(); }
+      ctx.fillRect(bm.bar.x1 - sw / 2, bm.bar.y, bm.bar.x2 - bm.bar.x1 + sw, bm.bar.th);
+    }
+    ctx.restore();
     for (const hd of heads.list) drawHead(ctx, hd.t, hd.x, hd.y, heads.gap);
+  }
+  if (heads?.preview?.length > 1) {
+    // Balken-Werkzeug: Wischweg dezent in Teal anzeigen
+    ctx.save();
+    ctx.strokeStyle = "rgba(92, 200, 184, 0.55)";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(heads.preview[0][0], heads.preview[0][1]);
+    for (let i = 1; i < heads.preview.length; i += 1) ctx.lineTo(heads.preview[i][0], heads.preview[i][1]);
+    ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -213,7 +252,9 @@ export function SketchPad({ part, name, onSave, onClose }) {
   const [tool, setTool] = useState("pen"); // pen | erase | drum | cymbal
   const toolRef = useRef("pen");
   const stampGesture = useRef(false);
-  const snapNow = () => ({ s: strokes.current || [], h: heads.current || [] });
+  const beams = useRef([]); // Balken: Listen von Kopfnummern
+  const beamGesture = useRef(null); // Wischweg des Balken-Werkzeugs
+  const snapNow = () => ({ s: strokes.current || [], h: heads.current || [], b: beams.current || [] });
   const remember = () => { undoStack.current = pushUndo(undoStack.current, snapNow()); setCanUndo(true); };
   // Notensystem: an/aus und Taktart; frame = Bereich in Pixeln, zu dem das System gehört (wandert beim Drehen mit).
   const [staffOn, setStaffOn] = useState(hasStaff(part.sketch));
@@ -237,7 +278,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
     if (lay) return lay.L.gap * lay.k;
     return 44 * (size.current.w / 1000);
   };
-  const headsView = () => ({ list: heads.current || [], gap: headGapPx() });
+  const headsView = () => ({ list: heads.current || [], gap: headGapPx(), beams: beams.current || [], preview: beamGesture.current });
   const syncHeadY = () => {
     const lay = layoutNow();
     if (!lay) return;
@@ -251,6 +292,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
       x: fit.x + (hd.x / 1000) * fit.w,
       y: fit.y + (hd.y / 1000) * fit.h,
       p: Number.isInteger(hd.p) ? hd.p : null,
+      i: hd.i,
     }));
   };
   const mapHeads = (list, ow, oh, nw, nh) => {
@@ -270,6 +312,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
     if (strokes.current === null) {
       strokes.current = hasSketch(part) ? decodeStrokes(part.sketch, w, h) : [];
       heads.current = hasSketch(part) ? decodeHeads(part.sketch, w, h) : [];
+      beams.current = hasSketch(part) && Array.isArray(part.sketch.b) ? part.sketch.b.map((b) => [...b]) : [];
       if (hasSketch(part)) {
         // Die gespeicherte Skizze liegt eingepasst in der Fläche; das Notensystem gehört zu diesem Bereich.
         const fit0 = fitRect(1000, 1000 * (part.sketch.r || 1), w, h);
@@ -284,7 +327,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
       // Rückgängig-Verlauf genauso mitnehmen.
       undoStack.current = undoStack.current.map((snap) => {
         const e = encodeStrokes(snap.s, ow, oh);
-        return { s: e ? decodeStrokes(e, w, h) : [], h: mapHeads(snap.h, ow, oh, w, h) };
+        return { s: e ? decodeStrokes(e, w, h) : [], h: mapHeads(snap.h, ow, oh, w, h), b: snap.b };
       });
       heads.current = mapHeads(heads.current, ow, oh, w, h);
       // Notensystem-Bereich genauso einpassen.
@@ -336,10 +379,14 @@ export function SketchPad({ part, name, onSave, onClose }) {
       const pt = pos(e);
       const before = snapNow();
       const next = eraseStrokes(before.s, pt);
-      const nextH = eraseHeads(before.h, pt, pt, headGapPx());
-      eraseGesture.current = { before, last: pt, changed: next !== before.s || nextH !== before.h };
+      const g0 = headGapPx();
+      const nextH = eraseHeads(before.h, pt, pt, g0);
+      // Kopf getroffen: Kopf weg (und aus seinem Balken). Sonst: Balken oder Hals getroffen → nur der Balken weg.
+      const nextB = nextH !== before.h ? pruneBeams(before.b, nextH, g0) : eraseBeams(before.b, before.h, pt, pt, g0);
+      eraseGesture.current = { before, last: pt, changed: next !== before.s || nextH !== before.h || nextB !== before.b };
       strokes.current = next;
       heads.current = nextH;
+      beams.current = nextB;
       if (eraseGesture.current.changed) setEmpty(isEmpty());
       redraw();
       return;
@@ -354,9 +401,14 @@ export function SketchPad({ part, name, onSave, onClose }) {
         sp = nearestSnap(lay.L, pt[1] / lay.k);
         y = lay.L.snap[sp] * lay.k;
       }
-      heads.current = [...(heads.current || []), { t: toolRef.current, x: pt[0], y, p: sp }];
+      heads.current = [...(heads.current || []), { t: toolRef.current, x: pt[0], y, p: sp, i: nextHeadId(heads.current) }];
       stampGesture.current = true;
       setEmpty(false);
+      redraw();
+      return;
+    }
+    if (toolRef.current === "beam") {
+      beamGesture.current = [pos(e)];
       redraw();
       return;
     }
@@ -365,7 +417,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
   }
   function move(e) {
     if (stampGesture.current && e.pointerId === activeId.current) return;
-    if (e.pointerId !== activeId.current || (!current.current && !eraseGesture.current)) return;
+    if (e.pointerId !== activeId.current || (!current.current && !eraseGesture.current && !beamGesture.current)) return;
     e.preventDefault();
     const list = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
     if (eraseGesture.current) {
@@ -373,12 +425,20 @@ export function SketchPad({ part, name, onSave, onClose }) {
       for (const ev of list.length ? list : [e]) {
         const pt = pos(ev);
         const next = eraseStrokes(strokes.current || [], g.last, pt);
-        const nextH = eraseHeads(heads.current || [], g.last, pt, headGapPx());
+        const g0 = headGapPx();
+        const nextH = eraseHeads(heads.current || [], g.last, pt, g0);
+        const nextB = nextH !== heads.current ? pruneBeams(beams.current, nextH, g0) : eraseBeams(beams.current, heads.current || [], g.last, pt, g0);
         if (next !== strokes.current) { strokes.current = next; g.changed = true; }
         if (nextH !== heads.current) { heads.current = nextH; g.changed = true; }
+        if (nextB !== beams.current) { beams.current = nextB; g.changed = true; }
         g.last = pt;
       }
       if (g.changed) setEmpty(isEmpty());
+      redraw();
+      return;
+    }
+    if (beamGesture.current) {
+      for (const ev of list.length ? list : [e]) beamGesture.current.push(pos(ev));
       redraw();
       return;
     }
@@ -390,6 +450,18 @@ export function SketchPad({ part, name, onSave, onClose }) {
     activeId.current = null;
     if (stampGesture.current) {
       stampGesture.current = false;
+      redraw();
+      return;
+    }
+    if (beamGesture.current) {
+      const path = beamGesture.current;
+      beamGesture.current = null;
+      const g0 = headGapPx();
+      const ids = beamFromPath(heads.current || [], path, g0);
+      if (ids) {
+        remember();
+        beams.current = addBeam(beams.current, ids, heads.current || [], g0);
+      }
       redraw();
       return;
     }
@@ -413,6 +485,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
     if (!isEmpty()) remember();
     strokes.current = [];
     heads.current = [];
+    beams.current = [];
     current.current = null;
     setEmpty(true);
     setConfirmClear(false);
@@ -425,6 +498,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
     setCanUndo(res.stack.length > 0);
     strokes.current = res.strokes.s || [];
     heads.current = res.strokes.h || [];
+    beams.current = res.strokes.b || [];
     current.current = null;
     setEmpty(isEmpty());
     setConfirmClear(false);
@@ -477,17 +551,20 @@ export function SketchPad({ part, name, onSave, onClose }) {
       x: q(hd.x, w),
       y: q(hd.y, h),
       p: staffRef.current.on && Number.isInteger(hd.p) ? hd.p : null,
+      i: hd.i,
     }));
+    const b = n.length ? pruneBeams(beams.current, heads.current || [], headGapPx()) : [];
+    const nb = n.length && b.length ? { n, b } : n.length ? { n } : {};
     const r = enc ? enc.r : Math.round((h / w) * 1000) / 1000;
     const strokesSaved = enc ? enc.s : [];
     if (!staffRef.current.on) {
       if (!strokesSaved.length && !n.length) { onSave(null); return; }
-      onSave({ r, s: strokesSaved, ...(n.length ? { n } : {}) });
+      onSave({ r, s: strokesSaved, ...nb });
       return;
     }
     const ts = normalizeTimeSig(sigText) || staffRef.current.ts;
     const f = frameToStored(frame.current, w, h);
-    onSave({ r, s: strokesSaved, st: 1, ts, ...(f ? { f } : {}), ...(n.length ? { n } : {}) });
+    onSave({ r, s: strokesSaved, st: 1, ts, ...(f ? { f } : {}), ...nb });
   }
 
   return createPortal(
@@ -543,6 +620,10 @@ export function SketchPad({ part, name, onSave, onClose }) {
         ) : staffOn ? (
           <button type="button" className={`sg-btn sg-sk-sigbtn${sigOpen ? " on" : ""}`} aria-expanded={sigOpen} onClick={() => { setSigText(staffRef.current.ts); setSigOpen(!sigOpen); }} aria-label={`${t("Taktart")}: ${timeSig}`}><span className="sg-sk-sigval">{timeSig}</span><span>{t("Taktart")}</span></button>
         ) : null}
+        {/* Balken: Werkzeug für Noten, steht deshalb in der Zeile beim Notensystem (die obere Werkzeugzeile ist auf dem iPhone voll). */}
+        {staffOn && sigOpen ? null : (
+          <button type="button" className={"sg-btn sg-sk-mode sg-sk-beambtn" + (tool === "beam" ? " on" : "")} aria-pressed={tool === "beam"} onClick={() => setMode("beam")}><BeamIcon /><span>{t("Balken")}</span></button>
+        )}
       </div>
       {/* Nur iPhone im Hochformat (per CSS): Tipp zum Querformat. Liegt über den Knöpfen, nicht über der Zeichenfläche. */}
       <p className="sg-sk-rotate">

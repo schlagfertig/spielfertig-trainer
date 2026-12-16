@@ -445,3 +445,6 @@
   .sg-sk-modes .sg-btn { min-width: 0; padding: 0 9px; }
   .sg-sk-modes .sg-sk-undo { padding: 0 11px; }
 }
+
+/* Skizze: Balken (Schritt 4) – Knopf steht in der Zeile beim Notensystem */
+.sg-sk-staffrow .sg-sk-beambtn.on { color: #5cc8b8; background: rgba(92, 200, 184, 0.16); border-color: #5cc8b8; font-weight: 800; }
