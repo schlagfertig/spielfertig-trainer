@@ -75,7 +75,13 @@ export function packSong(song, opts = {}) {
     if (sk) {
       while (row.length < 5) row.push("");
       // Notensystem (optional): als 3. Wert [st, ts, f] – nur wenn an. Ältere Apps lesen nur r und s.
-      row.push(sk.st === 1 ? [sk.r, sk.s, [1, sk.ts || "", sk.f || 0]] : [sk.r, sk.s]);
+      // Notenköpfe (optional): als 4. Wert im 3. Eintrag. Ältere Apps lesen nur r und s.
+      const heads = Array.isArray(sk.n) && sk.n.length ? sk.n.map((h) => [h.t === "cymbal" ? 1 : 0, h.x, h.y, Number.isInteger(h.p) ? h.p : -1]) : null;
+      if (sk.st === 1 || heads) {
+        const extra = [sk.st === 1 ? 1 : 0, sk.ts || "", sk.f || 0];
+        if (heads) extra.push(heads);
+        row.push([sk.r, sk.s, extra]);
+      } else row.push([sk.r, sk.s]);
     }
     return row;
   });
@@ -107,7 +113,8 @@ export function unpackSong(data, now = Date.now()) {
     const [type, bars, text, drums, name, sketch] = r;
     // Skizze (neu, optional): [r, s]; Ungültiges wird verworfen, der Song bleibt gültig.
     const extra = Array.isArray(sketch) && Array.isArray(sketch[2]) ? sketch[2] : null;
-    const sk = Array.isArray(sketch) ? normalizeSketch({ r: sketch[0], s: sketch[1], ...(extra ? { st: extra[0], ts: extra[1], f: extra[2] } : {}) }) : null;
+    const heads = extra && Array.isArray(extra[3]) ? extra[3].map((h) => (Array.isArray(h) ? { t: h[0] === 1 ? "cymbal" : "drum", x: h[1], y: h[2], p: h[3] === -1 ? null : h[3] } : null)) : null;
+    const sk = Array.isArray(sketch) ? normalizeSketch({ r: sketch[0], s: sketch[1], ...(extra ? { st: extra[0], ts: extra[1], f: extra[2] } : {}), ...(heads ? { n: heads } : {}) }) : null;
     const known = TYPE_IDS.includes(type);
     parts.push({ type: known ? type : "custom", bars, text: clean(text), drums: clean(drums), name: known && type !== "custom" ? "" : clean(name), ...(sk ? { sketch: sk } : {}) });
   }

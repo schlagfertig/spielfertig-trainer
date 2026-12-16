@@ -27,8 +27,10 @@ export function normalizeSketch(raw) {
   // Notensystem (Schritt 2): st = 1, wenn die Linien an sind; ts = Taktart „Zähler/Nenner“; f = Bereich [x, y, w, h]
   // (0..1000, Anteil von Breite/Höhe), in dem das Notensystem beim Speichern lag. Ohne f gilt die ganze Fläche.
   const st = raw.st === 1 || raw.st === true ? 1 : 0;
-  if (!s.length && !st) return null; // nur ein Notensystem ohne Striche ist auch eine Skizze
+  const n = normalizeHeads(raw.n);
+  if (!s.length && !st && !n.length) return null; // nur ein Notensystem oder nur Notenköpfe ohne Striche ist auch eine Skizze
   const out = { r, s };
+  if (n.length) out.n = n;
   if (st) {
     out.st = 1;
     const ts = normalizeTimeSig(raw.ts);
@@ -39,7 +41,7 @@ export function normalizeSketch(raw) {
   return JSON.stringify(out).length > SK_MAX_CHARS ? null : out;
 }
 
-export const hasSketch = (part) => !!(part && part.sketch && Array.isArray(part.sketch.s) && (part.sketch.s.length || part.sketch.st === 1));
+export const hasSketch = (part) => !!(part && part.sketch && Array.isArray(part.sketch.s) && (part.sketch.s.length || part.sketch.st === 1 || (Array.isArray(part.sketch.n) && part.sketch.n.length)));
 
 // Punkte eines Strichs ausdünnen: Punkte, die näher als minDist (in 0..1000-Einheiten) am letzten behaltenen liegen, fallen weg.
 export function thinStroke(flat, minDist = 3) {
@@ -111,6 +113,10 @@ export function sketchCropBox(sketch) {
       const y = (st[i] * vb.h) / SK_MAX;
       y0 = Math.min(y0, y - 30); y1 = Math.max(y1, y + 30);
     }
+    for (const hd of sketch.n || []) {
+      const y = headViewY(sketch, hd);
+      y0 = Math.min(y0, y - L.gap); y1 = Math.max(y1, y + L.gap);
+    }
     y0 = Math.max(0, y0); y1 = Math.min(vb.h, y1);
     return { x: 0, y: Math.round(y0), w: vb.w, h: Math.round(Math.max(y1 - y0, 60)) };
   }
@@ -120,6 +126,11 @@ export function sketchCropBox(sketch) {
       x0 = Math.min(x0, st[i]); x1 = Math.max(x1, st[i]);
       y0 = Math.min(y0, st[i + 1] * vb.h / SK_MAX); y1 = Math.max(y1, st[i + 1] * vb.h / SK_MAX);
     }
+  }
+  for (const hd of sketch?.n || []) {
+    const y = hd.y * vb.h / SK_MAX;
+    x0 = Math.min(x0, hd.x - 20); x1 = Math.max(x1, hd.x + 20);
+    y0 = Math.min(y0, y - 20); y1 = Math.max(y1, y + 20);
   }
   if (!Number.isFinite(x0)) return { x: 0, y: 0, w: vb.w, h: vb.h };
   const pad = 40;
@@ -257,4 +268,59 @@ export function fitRect(ow, oh, nw, nh) {
   let w = nw, h = nh;
   if (rOld > rNew) w = nh / rOld; else h = nw * rOld;
   return { x: (nw - w) / 2, y: (nh - h) / 2, w, h };
+}
+
+// ---------- Notenkopf-Stempel (Schritt 3) ----------
+// Köpfe werden als Daten gespeichert, nicht als Striche: sketch.n = [{ t, x, y, p }].
+// t = "drum" (gefüllter, leicht gekippter Notenkopf) oder "cymbal" (✕). x, y = 0..1000 wie bei den Strichen.
+// p = Einrast-Position im Notensystem (Index in staffLayout().snap), sonst null (frei platziert oder System aus).
+export const HEAD_TYPES = ["drum", "cymbal"];
+export const SK_MAX_HEADS = 300;
+export const HEAD_TILT = -20; // Grad, wie im gedruckten Notenbild
+
+function normalizeHeads(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const h of list) {
+    if (!h || typeof h !== "object") continue;
+    const t = h.t === "cymbal" || h.t === 1 || h.type === "cymbal" ? "cymbal" : h.t === "drum" || h.t === 0 || h.type === "drum" ? "drum" : null;
+    if (!t || !int(h.x) || !int(h.y)) continue;
+    const p = Number.isInteger(h.p) && h.p >= 0 && h.p < 11 ? h.p : Number.isInteger(h.staffPos) && h.staffPos >= 0 && h.staffPos < 11 ? h.staffPos : null;
+    out.push({ t, x: h.x, y: h.y, p });
+    if (out.length >= SK_MAX_HEADS) break;
+  }
+  return out;
+}
+
+export const hasHeads = (sketch) => !!(sketch && Array.isArray(sketch.n) && sketch.n.length);
+
+// y eines Kopfes in viewBox-Einheiten (0..1000·r). Mit System und Einrast-Position folgt er der Linie/dem Zwischenraum.
+export function headViewY(sketch, head) {
+  const r = sketch?.r || 1;
+  if (hasStaff(sketch) && Number.isInteger(head?.p)) {
+    const L = staffLayout(sketch);
+    if (head.p < L.snap.length) return L.snap[head.p];
+  }
+  return (head?.y || 0) * r;
+}
+
+// Nächste Einrast-Position zu einer Höhe in viewBox-Einheiten.
+export function nearestSnap(L, yView) {
+  let best = 0;
+  for (let i = 1; i < L.snap.length; i += 1) if (Math.abs(L.snap[i] - yView) < Math.abs(L.snap[best] - yView)) best = i;
+  return best;
+}
+
+// Größe eines Kopfes in viewBox-Einheiten: Höhe etwa ein Linienabstand.
+export function headSize(sketch) {
+  if (hasStaff(sketch)) return staffLayout(sketch).gap;
+  return STAFF_SPACE;
+}
+
+// Radierer trifft einen Notenkopf, wenn sein Weg näher als Toleranz + halbe Kopfgröße am Mittelpunkt vorbeikommt.
+export function eraseHeads(heads, from, to = from, gap = 0, tol = ERASE_TOLERANCE) {
+  const list = heads || [];
+  const limit = tol + Math.max(0, gap) * 0.55;
+  const keep = list.filter((hd) => distToSegment(hd.x, hd.y, from[0], from[1], to[0], to[1]) > limit);
+  return keep.length === list.length ? list : keep;
 }

@@ -3,8 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "./i18n.js";
 import {
-  DEFAULT_TIME_SIG, decodeStrokes, encodeStrokes, eraseStrokes, fitRect, frameToStored, hasSketch, hasStaff, normalizeTimeSig,
-  popUndo, pushUndo, sketchCropBox, sketchViewBox, staffLayout, storedToFrame, strokePath,
+  DEFAULT_TIME_SIG, HEAD_TILT, decodeStrokes, encodeStrokes, eraseHeads, eraseStrokes, fitRect, frameToStored, hasSketch, hasStaff, headSize, headViewY,
+  nearestSnap, normalizeTimeSig, popUndo, pushUndo, sketchCropBox, sketchViewBox, staffLayout, storedToFrame, strokePath,
 } from "./songSketch.js";
 
 const STROKE = "#f2f4f5";
@@ -15,6 +15,9 @@ const svgProps = { viewBox: "0 0 24 24", width: 18, height: 18, fill: "none", st
 const UndoIcon = () => (<svg {...svgProps}><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>);
 const EraserIcon = () => (<svg {...svgProps}><path d="M7 21h13" /><path d="M4.5 15.5l8-8a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L13 19H8z" /><path d="M9 11l5 5" /></svg>);
 const PenSmallIcon = () => (<svg {...svgProps}><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 7l3 3" /></svg>);
+
+const DrumIcon = () => (<svg {...svgProps}><ellipse cx="12" cy="12" rx="6.2" ry="4.3" transform="rotate(-20 12 12)" fill="currentColor" stroke="none" /></svg>);
+const CymbalIcon = () => (<svg {...svgProps}><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" strokeWidth="2.2" /></svg>);
 
 const StaffIcon = () => (<svg {...svgProps}><path d="M3 6h18M3 9.5h18M3 13h18M3 16.5h18M3 20h18" strokeWidth="1.6" /></svg>);
 
@@ -45,6 +48,33 @@ function StaffSvg({ sketch }) {
   );
 }
 
+// Notenköpfe in der Vorschau (SVG), gleiche Form und Größe wie im Malfeld.
+function HeadsSvg({ sketch }) {
+  const heads = Array.isArray(sketch?.n) ? sketch.n : [];
+  if (!heads.length) return null;
+  const r = sketch.r || 1;
+  const gap = headSize(sketch);
+  return (
+    <g className="sg-sk-heads">
+      {heads.map((hd, i) => {
+        const x = hd.x;
+        const y = headViewY(sketch, hd);
+        if (hd.t === "cymbal") {
+          const a = gap * 0.42;
+          const sw = Math.max(1.2, gap * 0.11);
+          return (
+            <g key={i} stroke={STROKE} strokeWidth={sw} strokeLinecap="round">
+              <line x1={x - a} y1={y - a} x2={x + a} y2={y + a} />
+              <line x1={x + a} y1={y - a} x2={x - a} y2={y + a} />
+            </g>
+          );
+        }
+        return <ellipse key={i} cx={x} cy={y} rx={gap * 0.62} ry={gap * 0.46} transform={`rotate(${HEAD_TILT} ${x} ${y})`} fill={STROKE} />;
+      })}
+    </g>
+  );
+}
+
 // Kleine Vorschau der Skizze (SVG, bleibt auf jeder Größe scharf).
 export function SketchThumb({ sketch, className = "" }) {
   const staff = hasStaff(sketch);
@@ -55,6 +85,7 @@ export function SketchThumb({ sketch, className = "" }) {
       {(sketch.s || []).map((st, i) => (
         <path key={i} d={strokePath(scaleY(st, sketch.r || 1))} fill="none" stroke={STROKE} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
       ))}
+      <HeadsSvg sketch={sketch} />
     </svg>
   );
 }
@@ -109,7 +140,31 @@ function drawStaff(ctx, view) {
   ctx.restore();
 }
 
-function drawAll(canvas, strokes, current, staffView) {
+
+// Notenkopf zeichnen. (x, y) = Mittelpunkt in Pixeln, gap = Linienabstand in Pixeln.
+function drawHead(ctx, type, x, y, gap) {
+  ctx.save();
+  ctx.fillStyle = STROKE;
+  ctx.strokeStyle = STROKE;
+  if (type === "cymbal") {
+    const a = gap * 0.42;
+    ctx.lineWidth = Math.max(1.2, gap * 0.11);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x - a, y - a); ctx.lineTo(x + a, y + a);
+    ctx.moveTo(x + a, y - a); ctx.lineTo(x - a, y + a);
+    ctx.stroke();
+  } else {
+    ctx.translate(x, y);
+    ctx.rotate((HEAD_TILT * Math.PI) / 180);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, gap * 0.62, gap * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAll(canvas, strokes, current, staffView, heads) {
   const ctx = canvas.getContext("2d");
   const dpr = canvas.width / (canvas.clientWidth || 1);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -135,6 +190,9 @@ function drawAll(canvas, strokes, current, staffView) {
     for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
     ctx.stroke();
   }
+  if (heads?.list?.length) {
+    for (const hd of heads.list) drawHead(ctx, hd.t, hd.x, hd.y, heads.gap);
+  }
 }
 
 // Großes Malfeld wie das Unterschriftsfeld auf digitalen Verträgen.
@@ -151,7 +209,12 @@ export function SketchPad({ part, name, onSave, onClose }) {
   const [eraseMode, setEraseMode] = useState(false); // false = Stift, true = Radierer
   const eraseModeRef = useRef(false);
   const eraseGesture = useRef(null); // { before, last, changed } während einer Radierer-Bewegung
-  const remember = (before) => { undoStack.current = pushUndo(undoStack.current, before); setCanUndo(true); };
+  const heads = useRef(null); // Notenköpfe in Pixeln: { t, x, y, p }
+  const [tool, setTool] = useState("pen"); // pen | erase | drum | cymbal
+  const toolRef = useRef("pen");
+  const stampGesture = useRef(false);
+  const snapNow = () => ({ s: strokes.current || [], h: heads.current || [] });
+  const remember = () => { undoStack.current = pushUndo(undoStack.current, snapNow()); setCanUndo(true); };
   // Notensystem: an/aus und Taktart; frame = Bereich in Pixeln, zu dem das System gehört (wandert beim Drehen mit).
   const [staffOn, setStaffOn] = useState(hasStaff(part.sketch));
   const [timeSig, setTimeSig] = useState(normalizeTimeSig(part.sketch?.ts) || DEFAULT_TIME_SIG);
@@ -160,6 +223,42 @@ export function SketchPad({ part, name, onSave, onClose }) {
   const staffRef = useRef({ on: hasStaff(part.sketch), ts: normalizeTimeSig(part.sketch?.ts) || DEFAULT_TIME_SIG });
   const frame = useRef(null);
   const staffView = () => ({ staff: staffRef.current, frame: frame.current, size: size.current });
+
+
+  const layoutNow = () => {
+    const { w, h } = size.current;
+    if (!staffRef.current.on || !frame.current || !(w > 0) || !(h > 0)) return null;
+    const r = h / w;
+    const L = staffLayout({ r, st: 1, ts: staffRef.current.ts, f: frameToStored(frame.current, w, h) });
+    return { L, k: w / 1000 };
+  };
+  const headGapPx = () => {
+    const lay = layoutNow();
+    if (lay) return lay.L.gap * lay.k;
+    return 44 * (size.current.w / 1000);
+  };
+  const headsView = () => ({ list: heads.current || [], gap: headGapPx() });
+  const syncHeadY = () => {
+    const lay = layoutNow();
+    if (!lay) return;
+    heads.current = (heads.current || []).map((hd) => (Number.isInteger(hd.p) && hd.p < lay.L.snap.length ? { ...hd, y: lay.L.snap[hd.p] * lay.k } : hd));
+  };
+  const decodeHeads = (sketch, w, h) => {
+    if (!sketch || !Array.isArray(sketch.n)) return [];
+    const fit = fitRect(1000, 1000 * (sketch.r || 1), w, h);
+    return sketch.n.map((hd) => ({
+      t: hd.t === "cymbal" ? "cymbal" : "drum",
+      x: fit.x + (hd.x / 1000) * fit.w,
+      y: fit.y + (hd.y / 1000) * fit.h,
+      p: Number.isInteger(hd.p) ? hd.p : null,
+    }));
+  };
+  const mapHeads = (list, ow, oh, nw, nh) => {
+    const fit = fitRect(ow, oh, nw, nh);
+    const k = fit.w / ow;
+    return (list || []).map((hd) => ({ ...hd, x: fit.x + hd.x * k, y: fit.y + hd.y * k }));
+  };
+  const isEmpty = () => !(strokes.current || []).length && !(heads.current || []).length;
 
   const fit = () => {
     const c = canvasRef.current;
@@ -170,6 +269,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     if (strokes.current === null) {
       strokes.current = hasSketch(part) ? decodeStrokes(part.sketch, w, h) : [];
+      heads.current = hasSketch(part) ? decodeHeads(part.sketch, w, h) : [];
       if (hasSketch(part)) {
         // Die gespeicherte Skizze liegt eingepasst in der Fläche; das Notensystem gehört zu diesem Bereich.
         const fit0 = fitRect(1000, 1000 * (part.sketch.r || 1), w, h);
@@ -182,7 +282,11 @@ export function SketchPad({ part, name, onSave, onClose }) {
       const saved = encodeStrokes(strokes.current, ow, oh);
       strokes.current = saved ? decodeStrokes(saved, w, h) : [];
       // Rückgängig-Verlauf genauso mitnehmen.
-      undoStack.current = undoStack.current.map((st) => { const e = encodeStrokes(st, ow, oh); return e ? decodeStrokes(e, w, h) : []; });
+      undoStack.current = undoStack.current.map((snap) => {
+        const e = encodeStrokes(snap.s, ow, oh);
+        return { s: e ? decodeStrokes(e, w, h) : [], h: mapHeads(snap.h, ow, oh, w, h) };
+      });
+      heads.current = mapHeads(heads.current, ow, oh, w, h);
       // Notensystem-Bereich genauso einpassen.
       const m = fitRect(ow, oh, w, h);
       const k = m.w / ow;
@@ -192,7 +296,8 @@ export function SketchPad({ part, name, onSave, onClose }) {
     size.current = { w, h };
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
-    drawAll(c, strokes.current, current.current, staffView());
+    syncHeadY();
+    drawAll(c, strokes.current, current.current, staffView(), headsView());
   };
 
   useLayoutEffect(() => {
@@ -217,7 +322,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
     const rect = canvasRef.current.getBoundingClientRect();
     return [e.clientX - rect.left, e.clientY - rect.top];
   };
-  const redraw = () => { if (canvasRef.current) drawAll(canvasRef.current, strokes.current || [], current.current, staffView()); };
+  const redraw = () => { if (canvasRef.current) { syncHeadY(); drawAll(canvasRef.current, strokes.current || [], current.current, staffView(), headsView()); } };
   useEffect(() => { redraw(); }, [staffOn, timeSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function down(e) {
@@ -227,13 +332,31 @@ export function SketchPad({ part, name, onSave, onClose }) {
     activeId.current = e.pointerId;
     try { canvasRef.current.setPointerCapture(e.pointerId); } catch { /* egal */ }
     setConfirmClear(false);
-    if (eraseModeRef.current) {
+    if (toolRef.current === "erase") {
       const pt = pos(e);
-      const before = strokes.current || [];
-      const next = eraseStrokes(before, pt);
-      eraseGesture.current = { before, last: pt, changed: next !== before };
+      const before = snapNow();
+      const next = eraseStrokes(before.s, pt);
+      const nextH = eraseHeads(before.h, pt, pt, headGapPx());
+      eraseGesture.current = { before, last: pt, changed: next !== before.s || nextH !== before.h };
       strokes.current = next;
-      if (next !== before) setEmpty(!next.length);
+      heads.current = nextH;
+      if (eraseGesture.current.changed) setEmpty(isEmpty());
+      redraw();
+      return;
+    }
+    if (toolRef.current === "drum" || toolRef.current === "cymbal") {
+      const pt = pos(e);
+      remember();
+      let y = pt[1];
+      let sp = null;
+      const lay = layoutNow();
+      if (lay) {
+        sp = nearestSnap(lay.L, pt[1] / lay.k);
+        y = lay.L.snap[sp] * lay.k;
+      }
+      heads.current = [...(heads.current || []), { t: toolRef.current, x: pt[0], y, p: sp }];
+      stampGesture.current = true;
+      setEmpty(false);
       redraw();
       return;
     }
@@ -241,6 +364,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
     redraw();
   }
   function move(e) {
+    if (stampGesture.current && e.pointerId === activeId.current) return;
     if (e.pointerId !== activeId.current || (!current.current && !eraseGesture.current)) return;
     e.preventDefault();
     const list = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
@@ -249,10 +373,12 @@ export function SketchPad({ part, name, onSave, onClose }) {
       for (const ev of list.length ? list : [e]) {
         const pt = pos(ev);
         const next = eraseStrokes(strokes.current || [], g.last, pt);
+        const nextH = eraseHeads(heads.current || [], g.last, pt, headGapPx());
         if (next !== strokes.current) { strokes.current = next; g.changed = true; }
+        if (nextH !== heads.current) { heads.current = nextH; g.changed = true; }
         g.last = pt;
       }
-      if (g.changed) setEmpty(!(strokes.current || []).length);
+      if (g.changed) setEmpty(isEmpty());
       redraw();
       return;
     }
@@ -262,15 +388,20 @@ export function SketchPad({ part, name, onSave, onClose }) {
   function up(e) {
     if (e.pointerId !== activeId.current) return;
     activeId.current = null;
+    if (stampGesture.current) {
+      stampGesture.current = false;
+      redraw();
+      return;
+    }
     if (eraseGesture.current) {
       const g = eraseGesture.current;
       eraseGesture.current = null;
-      if (g.changed) remember(g.before); // eine Radierer-Bewegung = ein Schritt
+      if (g.changed) { undoStack.current = pushUndo(undoStack.current, g.before); setCanUndo(true); } // eine Radierer-Bewegung = ein Schritt
       redraw();
       return;
     }
     if (current.current) {
-      remember(strokes.current || []);
+      remember();
       strokes.current = [...(strokes.current || []), current.current];
       current.current = null;
       setEmpty(false);
@@ -279,8 +410,9 @@ export function SketchPad({ part, name, onSave, onClose }) {
   }
 
   function clear() {
-    if ((strokes.current || []).length) remember(strokes.current);
+    if (!isEmpty()) remember();
     strokes.current = [];
+    heads.current = [];
     current.current = null;
     setEmpty(true);
     setConfirmClear(false);
@@ -291,15 +423,19 @@ export function SketchPad({ part, name, onSave, onClose }) {
     if (!res.strokes) return;
     undoStack.current = res.stack;
     setCanUndo(res.stack.length > 0);
-    strokes.current = res.strokes;
+    strokes.current = res.strokes.s || [];
+    heads.current = res.strokes.h || [];
     current.current = null;
-    setEmpty(!res.strokes.length);
+    setEmpty(isEmpty());
     setConfirmClear(false);
     redraw();
   }
-  function setMode(erase) {
-    eraseModeRef.current = erase;
-    setEraseMode(erase);
+  function setMode(next) {
+    const mode = next === true ? "erase" : next === false ? "pen" : next;
+    toolRef.current = mode;
+    setTool(mode);
+    eraseModeRef.current = mode === "erase";
+    setEraseMode(mode === "erase");
     setConfirmClear(false);
   }
   function toggleStaff() {
@@ -310,6 +446,15 @@ export function SketchPad({ part, name, onSave, onClose }) {
       frame.current = { x: 0, y: 0, w: size.current.w, h: size.current.h };
     }
     staffRef.current = { ...staffRef.current, on };
+    if (on) {
+      const lay = layoutNow();
+      if (lay) heads.current = (heads.current || []).map((hd) => {
+        const sp = nearestSnap(lay.L, hd.y / lay.k);
+        return { ...hd, p: sp, y: lay.L.snap[sp] * lay.k };
+      });
+    } else {
+      heads.current = (heads.current || []).map((hd) => ({ ...hd, p: null }));
+    }
     setStaffOn(on);
     setSigOpen(false);
     setConfirmClear(false);
@@ -326,10 +471,23 @@ export function SketchPad({ part, name, onSave, onClose }) {
     commitSig(sigText);
     const { w, h } = size.current;
     const enc = encodeStrokes(strokes.current || [], w, h);
-    if (!staffRef.current.on) { onSave(enc); return; }
+    const q = (v, sz) => Math.min(1000, Math.max(0, Math.round((v / sz) * 1000)));
+    const n = (heads.current || []).map((hd) => ({
+      t: hd.t,
+      x: q(hd.x, w),
+      y: q(hd.y, h),
+      p: staffRef.current.on && Number.isInteger(hd.p) ? hd.p : null,
+    }));
+    const r = enc ? enc.r : Math.round((h / w) * 1000) / 1000;
+    const strokesSaved = enc ? enc.s : [];
+    if (!staffRef.current.on) {
+      if (!strokesSaved.length && !n.length) { onSave(null); return; }
+      onSave({ r, s: strokesSaved, ...(n.length ? { n } : {}) });
+      return;
+    }
     const ts = normalizeTimeSig(sigText) || staffRef.current.ts;
     const f = frameToStored(frame.current, w, h);
-    onSave({ r: enc ? enc.r : Math.round((h / w) * 1000) / 1000, s: enc ? enc.s : [], st: 1, ts, ...(f ? { f } : {}) });
+    onSave({ r, s: strokesSaved, st: 1, ts, ...(f ? { f } : {}), ...(n.length ? { n } : {}) });
   }
 
   return createPortal(
@@ -355,8 +513,10 @@ export function SketchPad({ part, name, onSave, onClose }) {
       <div className="sg-sk-modes" role="group" aria-label={`${t("Stift")} / ${t("Radierer")}`}>
         <button type="button" className="sg-btn sg-sk-undo" onClick={undo} disabled={!canUndo} aria-label={t("Rückgängig")} title={t("Rückgängig")}><UndoIcon /><span>{t("Rückgängig")}</span></button>
         <div className="sg-sk-seg" role="group" aria-label={`${t("Stift")} / ${t("Radierer")}`}>
-          <button type="button" className={`sg-btn sg-sk-mode${!eraseMode ? " on" : ""}`} aria-pressed={!eraseMode} onClick={() => setMode(false)}><PenSmallIcon /><span>{t("Stift")}</span></button>
+          <button type="button" className={`sg-btn sg-sk-mode${tool === "pen" ? " on" : ""}`} aria-pressed={tool === "pen"} onClick={() => setMode("pen")}><PenSmallIcon /><span>{t("Stift")}</span></button>
           <button type="button" className={`sg-btn sg-sk-mode${eraseMode ? " on" : ""}`} aria-pressed={eraseMode} onClick={() => setMode(true)}><EraserIcon /><span>{t("Radierer")}</span></button>
+          <button type="button" className={`sg-btn sg-sk-mode sg-sk-stamp${tool === "drum" ? " on" : ""}`} aria-pressed={tool === "drum"} onClick={() => setMode("drum")}><DrumIcon /><span>{t("Trommel")}</span></button>
+          <button type="button" className={`sg-btn sg-sk-mode sg-sk-stamp${tool === "cymbal" ? " on" : ""}`} aria-pressed={tool === "cymbal"} onClick={() => setMode("cymbal")}><CymbalIcon /><span>{t("Becken")}</span></button>
         </div>
       </div>
       </div>
@@ -392,7 +552,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
       <div className="sg-sk-area">
         <canvas
           ref={canvasRef}
-          className={`sg-sk-canvas${eraseMode ? " erase" : ""}`}
+          className={`sg-sk-canvas${eraseMode ? " erase" : ""}${tool === "drum" || tool === "cymbal" ? " stamp" : ""}`}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
