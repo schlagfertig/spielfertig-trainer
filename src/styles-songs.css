@@ -395,3 +395,15 @@
   .sg-sk-modes { flex: 1 1 auto; }
   .sg-sk-tools { flex: 0 0 auto; order: 3; }
 }
+
+/* Skizze: Notensystem (Schritt 2) */
+.sg-sk-modes { flex-wrap: wrap; row-gap: 8px; }
+.sg-sk-staffbtn.on, .sg-sk-sigbtn.on { color: #5cc8b8; background: rgba(92, 200, 184, 0.16); border-color: #5cc8b8; font-weight: 800; }
+.sg-sk-sigval { font-weight: 800; color: #5cc8b8; letter-spacing: .02em; }
+.sg-sk-sigedit { display: flex; align-items: center; justify-content: center; gap: 10px; flex: none; }
+.sg-sk-sigedit label { color: #cfd8db; font: 700 14px Figtree, sans-serif; }
+.sg-sk-siginput { width: 84px; min-height: 44px; box-sizing: border-box; text-align: center; border-radius: 12px; border: 1px solid rgba(92, 200, 184, 0.55); background: rgba(255, 255, 255, 0.05); color: #eeeeee; font: 800 18px Figtree, sans-serif; }
+.sg-sk-siginput:focus { outline: none; box-shadow: 0 0 0 2px rgba(92, 200, 184, 0.45); }
+.sg-sk-sighint { color: #9fb0b5; font: 600 13px Figtree, sans-serif; }
+.sg-sk-staffrow { margin-top: -2px; }
+.sg-sk-staffrow { justify-content: center; }

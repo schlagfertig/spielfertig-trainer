@@ -111,3 +111,79 @@ test("Rückgängig-Verlauf: letzter Schritt zuerst zurück, leer ergibt nichts",
   assert.equal(big.length, 100);
   assert.deepEqual(big[0], [50]);
 });
+
+// ---------- Notensystem (Schritt 2) ----------
+import { DEFAULT_TIME_SIG, hasSketch, hasStaff, normalizeTimeSig, staffLayout, fitRect, frameToStored } from "../src/lib/songSketch.js";
+import { packSong, unpackSong } from "../src/lib/songShare.js";
+
+test("Taktart: Zähler 1–16, Nenner 2/4/8/16", () => {
+  for (const v of ["4/4", "3/4", "6/8", "7/8", "5/4", "1/2", "16/16", " 7 / 8 "]) assert.ok(normalizeTimeSig(v), v);
+  assert.equal(normalizeTimeSig(" 7 / 8 "), "7/8");
+  for (const v of ["0/4", "17/4", "4/3", "4/1", "4/32", "abc", "4", "", 4, null, undefined, "4/4/4"]) assert.equal(normalizeTimeSig(v), null, String(v));
+});
+
+test("Notensystem: alte Skizzen ohne System bleiben unverändert", () => {
+  const old = normalizeSketch({ r: 1.5, s: [[10, 20, 30, 40]] });
+  assert.deepEqual(old, { r: 1.5, s: [[10, 20, 30, 40]] });
+  assert.equal(hasStaff(old), false);
+  assert.equal(hasSketch({ sketch: old }), true);
+});
+
+test("Notensystem: an/aus, Taktart und Bereich werden gespeichert und geprüft", () => {
+  const sk = normalizeSketch({ r: 1, s: [[10, 20, 30, 40]], st: 1, ts: "7/8", f: [100, 0, 800, 1000] });
+  assert.deepEqual(sk, { r: 1, s: [[10, 20, 30, 40]], st: 1, ts: "7/8", f: [100, 0, 800, 1000] });
+  // ungültige Taktart fällt weg (Anzeige nimmt dann 4/4), ungültiger Bereich fällt weg
+  const bad = normalizeSketch({ r: 1, s: [], st: 1, ts: "9/5", f: [0, 0, 10, 10] });
+  assert.deepEqual(bad, { r: 1, s: [], st: 1 });
+  assert.equal(staffLayout(bad).ts, null);
+  assert.equal(DEFAULT_TIME_SIG, "4/4");
+  // ohne System werden ts und f nicht gespeichert
+  assert.deepEqual(normalizeSketch({ r: 1, s: [[1, 1]], ts: "3/4", f: [0, 0, 500, 500] }), { r: 1, s: [[1, 1]] });
+  // nur System ohne Striche ist eine Skizze; ohne Striche und ohne System nicht
+  assert.equal(hasSketch({ sketch: normalizeSketch({ r: 1, s: [], st: 1 }) }), true);
+  assert.equal(normalizeSketch({ r: 1, s: [] }), null);
+  // System aus: setSketch speichert ohne st
+  const song = { id: "s", title: "T", artist: "", created: 1, updated: 1, parts: [{ id: "a", type: "verse", name: "", bars: 4, text: "", drums: "" }] };
+  const withStaff = setSketch(song, "a", { r: 1, s: [], st: 1, ts: "6/8" });
+  assert.equal(withStaff.parts[0].sketch.st, 1);
+  assert.equal(setSketch(withStaff, "a", { r: 1, s: [[1, 2]] }).parts[0].sketch.st, undefined);
+});
+
+test("Notensystem: fünf Linien, mittig, Einrastpunkte auf Linien und Zwischenräumen", () => {
+  const L = staffLayout({ r: 1, st: 1, ts: "7/8" });
+  assert.equal(L.lines.length, 5);
+  for (let i = 1; i < 5; i++) assert.ok(Math.abs(L.lines[i] - L.lines[i - 1] - L.gap) < 1e-9);
+  assert.ok(Math.abs((L.lines[0] + L.lines[4]) / 2 - 500) < 1e-9, "mittig");
+  assert.ok(L.x1 > 0 && L.x2 < 1000 && L.sigX > L.x1);
+  assert.equal(L.snap.length, 11);
+  for (const y of L.lines) assert.ok(L.snap.includes(y));
+  assert.equal(L.ts, "7/8");
+  // Bereich f: System liegt im Bereich
+  const F = staffLayout({ r: 0.5, st: 1, f: [500, 0, 500, 1000] });
+  assert.ok(F.x1 >= 500 && F.x2 <= 1000);
+  // Einpassen wie bei den Strichen
+  const m = fitRect(100, 200, 400, 200);
+  assert.deepEqual(m, { x: 150, y: 0, w: 100, h: 200 });
+  assert.equal(frameToStored({ x: 0, y: 0, w: 400, h: 200 }, 400, 200), null);
+});
+
+test("Teilen: Notensystem kommt mit, Version bleibt 1, alte Links ohne System gehen weiter", () => {
+  const song = { title: "T", artist: "", parts: [
+    { type: "verse", bars: 4, text: "", drums: "", sketch: { r: 1, s: [[10, 20, 30, 40]], st: 1, ts: "7/8", f: [100, 0, 800, 1000] } },
+    { type: "chorus", bars: 4, text: "", drums: "", sketch: { r: 1, s: [[1, 2]] } },
+    { type: "outro", bars: 2, text: "", drums: "", sketch: { r: 1, s: [], st: 1 } },
+  ] };
+  const packed = packSong(song, { sketches: true });
+  assert.equal(packed[0], 1);
+  assert.deepEqual(packed[3][0][5], [1, [[10, 20, 30, 40]], [1, "7/8", [100, 0, 800, 1000]]]);
+  assert.deepEqual(packed[3][1][5], [1, [[1, 2]]]);
+  const back = unpackSong(packed);
+  assert.deepEqual(back.parts[0].sketch, song.parts[0].sketch);
+  assert.deepEqual(back.parts[1].sketch, song.parts[1].sketch);
+  assert.equal(back.parts[2].sketch.st, 1);
+  // alte App liest nur r und s: Simulation
+  const oldRead = normalizeSketch({ r: packed[3][0][5][0], s: packed[3][0][5][1] });
+  assert.deepEqual(oldRead, { r: 1, s: [[10, 20, 30, 40]] });
+  // ohne Skizzen im Link kein System
+  assert.equal(packSong(song, { sketches: false })[3][0][5], undefined);
+});

@@ -24,12 +24,22 @@ export function normalizeSketch(raw) {
     if (points > SK_MAX_POINTS || s.length >= SK_MAX_STROKES) break;
     s.push(st.slice());
   }
-  if (!s.length) return null;
+  // Notensystem (Schritt 2): st = 1, wenn die Linien an sind; ts = Taktart „Zähler/Nenner“; f = Bereich [x, y, w, h]
+  // (0..1000, Anteil von Breite/Höhe), in dem das Notensystem beim Speichern lag. Ohne f gilt die ganze Fläche.
+  const st = raw.st === 1 || raw.st === true ? 1 : 0;
+  if (!s.length && !st) return null; // nur ein Notensystem ohne Striche ist auch eine Skizze
   const out = { r, s };
+  if (st) {
+    out.st = 1;
+    const ts = normalizeTimeSig(raw.ts);
+    if (ts) out.ts = ts;
+    const f = normalizeFrame(raw.f);
+    if (f) out.f = f;
+  }
   return JSON.stringify(out).length > SK_MAX_CHARS ? null : out;
 }
 
-export const hasSketch = (part) => !!(part && part.sketch && Array.isArray(part.sketch.s) && part.sketch.s.length);
+export const hasSketch = (part) => !!(part && part.sketch && Array.isArray(part.sketch.s) && (part.sketch.s.length || part.sketch.st === 1));
 
 // Punkte eines Strichs ausdünnen: Punkte, die näher als minDist (in 0..1000-Einheiten) am letzten behaltenen liegen, fallen weg.
 export function thinStroke(flat, minDist = 3) {
@@ -93,6 +103,17 @@ export function strokePath(st) {
 // möglichst groß erscheint. Seitenverhältnis der Zeichnung bleibt erhalten.
 export function sketchCropBox(sketch) {
   const vb = sketchViewBox(sketch);
+  if (hasStaff(sketch)) {
+    // Mit Notensystem: ganze Breite zeigen (Linien laufen durch), Höhe um Linien und Striche.
+    const L = staffLayout(sketch);
+    let y0 = L.lines[0] - L.gap * 1.5, y1 = L.lines[STAFF_LINES - 1] + L.gap * 1.5;
+    for (const st of sketch.s || []) for (let i = 1; i < st.length; i += 2) {
+      const y = (st[i] * vb.h) / SK_MAX;
+      y0 = Math.min(y0, y - 30); y1 = Math.max(y1, y + 30);
+    }
+    y0 = Math.max(0, y0); y1 = Math.min(vb.h, y1);
+    return { x: 0, y: Math.round(y0), w: vb.w, h: Math.round(Math.max(y1 - y0, 60)) };
+  }
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const st of sketch?.s || []) {
     for (let i = 0; i < st.length; i += 2) {
@@ -163,4 +184,77 @@ export function pushUndo(stack, before, max = UNDO_MAX) {
 export function popUndo(stack) {
   if (!stack.length) return { stack, strokes: null };
   return { stack: stack.slice(0, -1), strokes: stack[stack.length - 1] };
+}
+
+// ---------- Notensystem (Schritt 2) ----------
+// Zentrale Geometrie, an die später auch die Notenkopf-Stempel (Schritt 3) andocken.
+export const STAFF_LINES = 5;
+export const STAFF_SPACE = 44; // Abstand zweier Linien in Einheiten der Breite (1000 = Breite der Zeichenfläche beim Speichern)
+export const STAFF_MARGIN_X = 30; // Rand links und rechts
+export const STAFF_SIG_GAP = 14; // Abstand zwischen Rand und Taktart
+export const TIME_SIG_DENOMS = [2, 4, 8, 16];
+export const DEFAULT_TIME_SIG = "4/4";
+
+// Taktart prüfen: „Zähler/Nenner“, Zähler 1–16, Nenner 2, 4, 8 oder 16. Gibt „7/8“ o. Ä. zurück, sonst null.
+export function normalizeTimeSig(v) {
+  if (typeof v !== "string") return null;
+  const m = /^\s*(\d{1,2})\s*\/\s*(\d{1,2})\s*$/.exec(v);
+  if (!m) return null;
+  const n = Number(m[1]), d = Number(m[2]);
+  if (n < 1 || n > 16 || !TIME_SIG_DENOMS.includes(d)) return null;
+  return `${n}/${d}`;
+}
+
+function normalizeFrame(f) {
+  if (!Array.isArray(f) || f.length !== 4 || !f.every((v) => typeof v === "number" && Number.isFinite(v))) return null;
+  const [x, y, w, h] = f.map((v) => Math.round(v));
+  if (w < 50 || h < 50 || x < -5 || y < -5 || x + w > 1005 || y + h > 1005) return null;
+  if (x === 0 && y === 0 && w === 1000 && h === 1000) return null; // ganze Fläche = Standard
+  return [x, y, w, h];
+}
+
+export const hasStaff = (sketch) => !!(sketch && sketch.st === 1);
+
+// Lage des Notensystems in der gespeicherten Skizze (Einheiten: x 0..1000, y 0..1000·r).
+// Liefert Linien-y (oben nach unten), Linienanfang/-ende, Linienabstand, Bereich und die Positionen zum Einrasten
+// (Linien und Zwischenräume, dazu je ein Platz darüber und darunter) für Schritt 3.
+export function staffLayout(sketch) {
+  const r = sketch?.r || 1;
+  const H = SK_MAX * r;
+  const f = Array.isArray(sketch?.f) ? sketch.f : [0, 0, 1000, 1000];
+  const box = { x: (f[0] / 1000) * SK_MAX, y: (f[1] / 1000) * H, w: (f[2] / 1000) * SK_MAX, h: (f[3] / 1000) * H };
+  const unit = box.w / SK_MAX; // 1 Einheit = 1/1000 der Breite des Bereichs
+  let gap = STAFF_SPACE * unit;
+  const maxGap = (box.h * 0.5) / (STAFF_LINES - 1); // auf sehr flachen Flächen kleiner
+  if (gap > maxGap) gap = maxGap;
+  const cy = box.y + box.h / 2;
+  const top = cy - 2 * gap;
+  const lines = Array.from({ length: STAFF_LINES }, (_, i) => top + i * gap);
+  const x1 = box.x + STAFF_MARGIN_X * unit;
+  const x2 = box.x + box.w - STAFF_MARGIN_X * unit;
+  const snap = [];
+  for (let k = -1; k <= 2 * (STAFF_LINES - 1) + 1; k += 1) snap.push(top + (k * gap) / 2);
+  const ts = normalizeTimeSig(sketch?.ts);
+  return { box, unit, gap, lines, x1, x2, snap, ts, sigX: x1 + STAFF_SIG_GAP * unit, middle: cy };
+}
+
+// Bereich f aus Pixel-Rahmen und Flächengröße.
+export function frameToStored(frame, width, height) {
+  if (!frame || !(width > 0) || !(height > 0)) return null;
+  const q = (v, size) => Math.round((v / size) * 1000);
+  return normalizeFrame([q(frame.x, width), q(frame.y, height), q(frame.w, width), q(frame.h, height)]);
+}
+
+// Gespeicherter Bereich f zurück in Pixel einer Fläche.
+export function storedToFrame(f, width, height) {
+  const n = normalizeFrame(f) || [0, 0, 1000, 1000];
+  return { x: (n[0] / 1000) * width, y: (n[1] / 1000) * height, w: (n[2] / 1000) * width, h: (n[3] / 1000) * height };
+}
+
+// Wohin eine Fläche der Größe ow × oh beim Einpassen in nw × nh kommt (gleiche Rechnung wie decodeStrokes).
+export function fitRect(ow, oh, nw, nh) {
+  const rOld = oh / ow, rNew = nh / nw;
+  let w = nw, h = nh;
+  if (rOld > rNew) w = nh / rOld; else h = nw * rOld;
+  return { x: (nw - w) / 2, y: (nh - h) / 2, w, h };
 }
