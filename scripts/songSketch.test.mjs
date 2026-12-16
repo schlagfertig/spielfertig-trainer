@@ -1,7 +1,7 @@
 // Songablauf: Skizze pro Teil (Entwurf) – Speichern, Laden, Bereinigen.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decodeStrokes, encodeStrokes, normalizeSketch, thinStroke } from "../src/lib/songSketch.js";
+import { decodeStrokes, encodeStrokes, normalizeSketch, thinStroke, ERASE_TOLERANCE, eraseStrokes, popUndo, pushUndo, strokeHit } from "../src/lib/songSketch.js";
 import { duplicatePart, normalizeSongs, setSketch } from "../src/lib/songs.js";
 
 const song = () => ({ id: "s", title: "T", artist: "", created: 1, updated: 1, parts: [
@@ -62,4 +62,52 @@ test("Vorschau wird auf die Striche zugeschnitten, Seitenverhältnis bleibt", as
   const dot = sketchCropBox({ r: 1, s: [[500, 500]] });
   assert.equal(dot.w, 250);
   assert.equal(dot.h, 120);
+});
+
+// ---------- Rückgängig + Radierer (Schritt 1) ----------
+
+test("Radierer: Treffer auf einem Strich, daneben nicht (Toleranz)", () => {
+  const line = [[0, 0], [100, 0]];
+  assert.equal(strokeHit(line, [50, 0]), true);
+  assert.equal(strokeHit(line, [50, ERASE_TOLERANCE - 1]), true);
+  assert.equal(strokeHit(line, [50, ERASE_TOLERANCE + 2]), false);
+  assert.equal(strokeHit(line, [130, 0]), false); // hinter dem Ende
+  assert.equal(strokeHit([[10, 10]], [16, 16]), true); // einzelner Punkt
+  assert.equal(strokeHit([[10, 10]], [40, 40]), false);
+});
+
+test("Radierer: schnelles Wischen quer über einen Strich trifft ihn trotzdem", () => {
+  const line = [[50, 0], [50, 100]];
+  assert.equal(strokeHit(line, [0, 50], [100, 50]), true); // Weg kreuzt den Strich, kein Ereignis genau darauf
+  assert.equal(strokeHit(line, [0, 50], [20, 50]), false);
+});
+
+test("Radierer: entfernt ganze getroffene Striche, lässt die anderen unverändert", () => {
+  const a = [[0, 0], [100, 0]];
+  const b = [[0, 60], [100, 60]];
+  const c = [[0, 5], [100, 5]];
+  const strokes = [a, b, c];
+  const out = eraseStrokes(strokes, [40, 0], [60, 0]);
+  assert.deepEqual(out, [b]);
+  assert.equal(strokes.length, 3); // Original bleibt (für Rückgängig)
+  assert.equal(eraseStrokes(strokes, [40, 30], [60, 30]), strokes); // nichts getroffen: gleiche Liste
+});
+
+test("Rückgängig-Verlauf: letzter Schritt zuerst zurück, leer ergibt nichts", () => {
+  let stack = [];
+  assert.equal(popUndo(stack).strokes, null);
+  const s0 = [];
+  const s1 = [[[0, 0], [1, 1]]];
+  stack = pushUndo(stack, s0);
+  stack = pushUndo(stack, s1);
+  let res = popUndo(stack);
+  assert.equal(res.strokes, s1);
+  res = popUndo(res.stack);
+  assert.equal(res.strokes, s0);
+  assert.equal(res.stack.length, 0);
+  assert.equal(popUndo(res.stack).strokes, null);
+  let big = [];
+  for (let i = 0; i < 150; i += 1) big = pushUndo(big, [i]);
+  assert.equal(big.length, 100);
+  assert.deepEqual(big[0], [50]);
 });
