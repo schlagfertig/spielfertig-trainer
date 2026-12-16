@@ -365,3 +365,12 @@
   }
   .sg-sk-rotate svg { flex: none; color: #5cc8b8; }
 }
+
+/* Skizze: Auf iPad und Mac/Desktop (breite und ausreichend hohe Bildschirme) ist das Malfeld querformatig wie die
+   spätere Skizzen-Zeile im Songablauf, mittig. iPhone (schmal oder im Querformat niedrig) bleibt unverändert. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .sg-sk-area {
+    flex: none; width: min(100%, calc((100vh - 110px) * 2.4)); aspect-ratio: 2.4 / 1;
+    margin: auto; align-self: center;
+  }
+}
