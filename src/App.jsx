@@ -619,8 +619,6 @@ export default function App() {
   );
   }
 
-  if (!explorer) return renderToolPage(view);
-
   // ---------- Explorer (Mac, iPad quer) ----------
   function pick(id, e) {
     if (id === view) return;
@@ -654,8 +652,11 @@ export default function App() {
     </div>
   );
   let lastGroup = "";
+  // Ohne Seitenleiste (iPhone, iPad hochkant) dieselbe Baumstruktur, nur ohne Leiste: die drei Hüllen
+  // sind dann per CSS „display: contents“ unsichtbar. So bleibt die geöffnete Übung (z. B. ein Song im
+  // Songablauf mit offenem Malfeld) erhalten, wenn das iPad gedreht wird und die Leiste kommt oder geht.
   return (
-    <div className={hcFull ? "sfx sf-hc-full" : "sfx"}>
+    <div className={!explorer ? "sfx-plain" : hcFull ? "sfx sf-hc-full" : "sfx"}>
       {paywall && view === "home" && (
         <DemoPaywall
           price={storePrice}
@@ -663,7 +664,8 @@ export default function App() {
           onUnlock={() => { setUnlocked(true); setUnlockedState(true); setPaywall(false); }}
         />
       )}
-      <nav className="sfx-side" aria-label={t("Bereiche")}>
+      {explorer ? (
+      <nav key="sfx-side" className="sfx-side" aria-label={t("Bereiche")}>
         <div className="sfx-brand home">
           <header className="hero sfx-hero">
             <LogoMetronome />
@@ -695,17 +697,18 @@ export default function App() {
           <NewsButton />
         </div>
       </nav>
-      <div className="sfx-stage">
+      ) : null}
+      <div key="sfx-stage" className={explorer ? "sfx-stage" : "sfx-plain"}>
         <div
-          key={paneView}
-          className={`sfx-pane is-${panePhase}`}
+          key={explorer ? paneView : view}
+          className={explorer ? `sfx-pane is-${panePhase}` : "sfx-plain"}
           onAnimationEnd={(e) => { if (e.target === e.currentTarget && panePhaseRef.current === "in") setPanePhase("idle"); }}
         >
-          {paneView === "home" ? todayPane : renderToolPage(paneView)}
+          {!explorer ? renderToolPage(view) : paneView === "home" ? todayPane : renderToolPage(paneView)}
         </div>
       </div>
-      <Welcome onClose={() => setWelcomeOpen(false)} />
-      {startPick === "whatsnew" ? <WhatsNew onOpen={open} onClose={() => setStartPick(null)} onNews={() => { setStartPick(null); open("news"); }} /> : null}
+      {explorer ? <Welcome onClose={() => setWelcomeOpen(false)} /> : null}
+      {explorer && startPick === "whatsnew" ? <WhatsNew onOpen={open} onClose={() => setStartPick(null)} onNews={() => { setStartPick(null); open("news"); }} /> : null}
     </div>
   );
 }
