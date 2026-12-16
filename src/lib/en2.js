@@ -258,5 +258,6 @@ export const EN2 = {
   "Taktart": "Time signature",
   "Trommel": "Drum",
   "Becken": "Cymbal",
+  "Balken": "Beam",
   "z. B. 4/4, 3/4, 6/8, 7/8": "e.g. 4/4, 3/4, 6/8, 7/8",
 };

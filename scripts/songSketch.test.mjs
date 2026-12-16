@@ -198,7 +198,7 @@ test("Notenköpfe: gespeichert als Daten, Ungültiges fällt weg, alte Skizzen b
     { t: "x", x: 1, y: 1 },
     { t: "drum", x: 2000, y: 1 },
   ] });
-  assert.deepEqual(sk.n, [{ t: "drum", x: 200, y: 500, p: 4 }, { t: "cymbal", x: 300, y: 100, p: null }]);
+  assert.deepEqual(sk.n, [{ t: "drum", x: 200, y: 500, p: 4, i: 1 }, { t: "cymbal", x: 300, y: 100, p: null, i: 2 }]);
   assert.ok(hasHeads(sk));
   // nur Köpfe ohne Striche ist eine Skizze
   const only = normalizeSketch({ r: 1, s: [], n: [{ t: "drum", x: 5, y: 5, p: null }] });
@@ -241,10 +241,81 @@ test("Teilen: Notenköpfe kommen mit, Version bleibt 1, ältere Apps lesen nur d
   ] };
   const packed = packSong(song, { sketches: true });
   assert.equal(packed[0], 1);
-  assert.deepEqual(packed[3][0][5][2][3], [[0, 200, 500, 4], [1, 300, 120, 1]]);
+  assert.deepEqual(packed[3][0][5][2][3], [[0, 200, 500, 4, 1], [1, 300, 120, 1, 2]]);
   const back = unpackSong(packed);
-  assert.deepEqual(back.parts[0].sketch.n, song.parts[0].sketch.n);
-  assert.deepEqual(back.parts[1].sketch.n, song.parts[1].sketch.n);
+  assert.deepEqual(back.parts[0].sketch.n, song.parts[0].sketch.n.map((h, k) => ({ ...h, i: k + 1 })));
+  assert.deepEqual(back.parts[1].sketch.n, song.parts[1].sketch.n.map((h, k) => ({ ...h, i: k + 1 })));
   const oldRead = normalizeSketch({ r: packed[3][0][5][0], s: packed[3][0][5][1] });
   assert.deepEqual(oldRead, { r: 0.5, s: [[10, 20, 30, 40]] });
+});
+
+// ---------- Balken (Schritt 4) ----------
+import { addBeam, beamFromPath, beamLayout, eraseBeams, headColumns, nextHeadId, pruneBeams, STEM_LEN } from "../src/lib/songSketch.js";
+
+const H = (i, t, x, y) => ({ i, t, x, y, p: null });
+const groove = () => [H(1, "cymbal", 100, 250), H(2, "drum", 100, 350), H(3, "cymbal", 200, 250), H(4, "cymbal", 300, 250), H(5, "drum", 300, 330), H(6, "cymbal", 400, 250)];
+
+test("Balken: Daten, Nummern, alte Skizzen ohne Balken", () => {
+  const sk = normalizeSketch({ r: 0.5, s: [], n: [{ t: "drum", x: 1, y: 1, i: 7 }, { t: "drum", x: 9, y: 9, i: 7 }, { t: "cymbal", x: 5, y: 5 }], b: [[7, 1, 99], [7], "x"] });
+  assert.deepEqual(sk.n.map((h) => h.i), [7, 1, 2]); // doppelte Nummer neu vergeben
+  assert.deepEqual(sk.b, [[7, 1]]); // unbekannte Nummer raus, zu kurze Balken weg
+  assert.equal("b" in normalizeSketch({ r: 1, s: [], n: [{ t: "drum", x: 1, y: 1 }] }), false);
+  assert.equal(nextHeadId(sk.n), 8);
+});
+
+test("Balken: Hälse alle nach oben, gleich hoch, Balken waagerecht, Spalten teilen einen Hals", () => {
+  const heads = groove();
+  const gap = 20;
+  assert.equal(headColumns(heads, gap).length, 4);
+  const [bm] = beamLayout(heads, [[1, 2, 3, 4, 5, 6]], gap);
+  assert.equal(bm.stems.length, 4);
+  for (const st of bm.stems) { assert.ok(st.y2 < st.y1, "nach oben"); assert.equal(st.y2, bm.bar.y); }
+  // Hals der ersten Spalte beginnt am tieferen Kopf (Trommel)
+  assert.ok(bm.stems[0].y1 > 340);
+  // Halslänge über dem höchsten Kopf
+  assert.ok(Math.abs((250 - 0.42 * gap) - bm.bar.y - STEM_LEN * gap) < 1e-9);
+  // nahe am oberen Rand: Balken bleibt in der Fläche, Hälse kürzer
+  const high = heads.map((h) => ({ ...h, y: h.y - 220 }));
+  const [hb] = beamLayout(high, [[1, 2, 3, 4, 5, 6]], gap);
+  assert.equal(hb.bar.y, 0.3 * gap);
+  assert.equal(bm.bar.x1, bm.stems[0].x); assert.equal(bm.bar.x2, bm.stems[3].x);
+  // nur eine Spalte: kein Balken
+  assert.equal(beamLayout(heads, [[1, 2]], gap).length, 0);
+});
+
+test("Balken: Wischen über zwei Becken nimmt alles dazwischen mit; Radierer löscht nur den Balken", () => {
+  const heads = groove();
+  const gap = 20;
+  const ids = beamFromPath(heads, [[95, 250], [250, 252], [405, 250]], gap);
+  assert.deepEqual(ids, [1, 2, 3, 4, 5, 6]);
+  // nur von Becken 3 bis 4 gewischt: Spalten 200 und 300 mit der Trommel darunter
+  assert.deepEqual(beamFromPath(heads, [[200, 250], [300, 250]], gap), [3, 4, 5]);
+  assert.equal(beamFromPath(heads, [[100, 250]], gap), null); // nur eine Spalte
+  let beams = addBeam([], ids, heads, gap);
+  assert.deepEqual(beams, [[1, 2, 3, 4, 5, 6]]);
+  // neuer Balken über einen Teil: Köpfe wechseln, Rest bleibt
+  beams = addBeam(beams, [3, 4, 5], heads, gap);
+  assert.deepEqual(beams, [[1, 2, 6], [3, 4, 5]]);
+  // Radierer auf dem Balken von [3,4,5]
+  // Hals der Spalte 300 (gehört zu [3,4,5]) halb hoch antippen – die Balken liegen gleich hoch und überdecken sich
+  const [, lay] = beamLayout(heads, beams, gap);
+  const st = lay.stems[1];
+  const my = (st.y1 + st.y2) / 2;
+  const left = eraseBeams(beams, heads, [st.x + 3, my], [st.x + 3, my], gap);
+  assert.deepEqual(left, [[1, 2, 6]]);
+  // daneben: nichts
+  assert.equal(eraseBeams(beams, heads, [250, 600], [250, 600], gap), beams);
+  // Kopf gelöscht: fällt aus dem Balken, zu kurzer Balken verschwindet
+  const fewer = heads.filter((h) => h.i !== 3 && h.i !== 4);
+  assert.deepEqual(pruneBeams(beams, fewer, gap), [[1, 2, 6]]);
+});
+
+test("Teilen: Balken kommen mit, Version bleibt 1, ältere Apps lesen nur die Striche", () => {
+  const sk = { r: 0.5, s: [[1, 2, 3, 4]], st: 1, ts: "7/8", n: [{ t: "cymbal", x: 100, y: 400, p: 2, i: 1 }, { t: "drum", x: 200, y: 500, p: 5, i: 2 }], b: [[1, 2]] };
+  const song = { title: "T", artist: "", parts: [{ type: "verse", bars: 4, text: "", drums: "", sketch: sk }] };
+  const packed = packSong(song, { sketches: true });
+  assert.equal(packed[0], 1);
+  assert.deepEqual(packed[3][0][5][2][4], [[1, 2]]);
+  assert.deepEqual(unpackSong(packed).parts[0].sketch, sk);
+  assert.deepEqual(normalizeSketch({ r: packed[3][0][5][0], s: packed[3][0][5][1] }), { r: 0.5, s: [[1, 2, 3, 4]] });
 });
