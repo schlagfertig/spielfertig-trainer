@@ -374,3 +374,24 @@
     margin: auto; align-self: center;
   }
 }
+
+/* Skizze: Rückgängig-Knopf und Umschalter Stift/Radierer (Schritt 1) */
+.sg-sk-tools .sg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.sg-sk-undo svg { flex: none; }
+.sg-sk-modes { display: flex; align-items: center; justify-content: center; gap: 12px; flex: none; }
+.sg-sk-modes .sg-sk-undo { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; }
+.sg-sk-seg { display: inline-flex; gap: 6px; }
+.sg-sk-modes .sg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 104px; padding: 0 12px; white-space: nowrap; }
+.sg-sk-modes .sg-sk-mode.on { color: #5cc8b8; background: rgba(92, 200, 184, 0.16); border-color: #5cc8b8; font-weight: 800; }
+.sg-sk-canvas.erase { cursor: cell; }
+@media (max-width: 359px) {
+  .sg-sk-modes { gap: 6px; }
+  .sg-sk-modes .sg-btn { min-width: 0; padding: 0 9px; font-size: 13px; }
+}
+/* iPhone im Querformat (niedrig): Rückgängig und Stift/Radierer stehen neben dem Titel in der oberen Zeile, damit das Malfeld seine Höhe behält. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sg-sk-top { flex-wrap: nowrap; }
+  .sg-sk-title { flex: 0 1 auto; }
+  .sg-sk-modes { flex: 1 1 auto; }
+  .sg-sk-tools { flex: 0 0 auto; order: 3; }
+}
