@@ -74,7 +74,8 @@ export function packSong(song, opts = {}) {
     const sk = withSketches ? normalizeSketch(p.sketch) : null;
     if (sk) {
       while (row.length < 5) row.push("");
-      row.push([sk.r, sk.s]);
+      // Notensystem (optional): als 3. Wert [st, ts, f] – nur wenn an. Ältere Apps lesen nur r und s.
+      row.push(sk.st === 1 ? [sk.r, sk.s, [1, sk.ts || "", sk.f || 0]] : [sk.r, sk.s]);
     }
     return row;
   });
@@ -105,7 +106,8 @@ export function unpackSong(data, now = Date.now()) {
     if (!Array.isArray(r)) throw new ShareError("bad");
     const [type, bars, text, drums, name, sketch] = r;
     // Skizze (neu, optional): [r, s]; Ungültiges wird verworfen, der Song bleibt gültig.
-    const sk = Array.isArray(sketch) ? normalizeSketch({ r: sketch[0], s: sketch[1] }) : null;
+    const extra = Array.isArray(sketch) && Array.isArray(sketch[2]) ? sketch[2] : null;
+    const sk = Array.isArray(sketch) ? normalizeSketch({ r: sketch[0], s: sketch[1], ...(extra ? { st: extra[0], ts: extra[1], f: extra[2] } : {}) }) : null;
     const known = TYPE_IDS.includes(type);
     parts.push({ type: known ? type : "custom", bars, text: clean(text), drums: clean(drums), name: known && type !== "custom" ? "" : clean(name), ...(sk ? { sketch: sk } : {}) });
   }

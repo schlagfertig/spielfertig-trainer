@@ -277,4 +277,7 @@ export const EN2 = {
   "Mit Skizzen ist der Link zu lang. Schalte „Skizzen“ aus.": "With sketches the link is too long. Switch off “Sketches”.",
   "Der Link konnte nicht erstellt werden.": "The link could not be created.",
   "Tipp: Dreh dein iPhone quer, dann hast du mehr Platz zum Zeichnen.": "Tip: turn your iPhone sideways for more room to draw.",
+  "Notensystem": "Stave",
+  "Taktart": "Time signature",
+  "z. B. 4/4, 3/4, 6/8, 7/8": "e.g. 4/4, 3/4, 6/8, 7/8",
 };

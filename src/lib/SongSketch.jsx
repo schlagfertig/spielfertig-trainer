@@ -2,14 +2,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { t } from "./i18n.js";
-import { decodeStrokes, encodeStrokes, eraseStrokes, hasSketch, popUndo, pushUndo, sketchCropBox, sketchViewBox, strokePath } from "./songSketch.js";
+import {
+  DEFAULT_TIME_SIG, decodeStrokes, encodeStrokes, eraseStrokes, fitRect, frameToStored, hasSketch, hasStaff, normalizeTimeSig,
+  popUndo, pushUndo, sketchCropBox, sketchViewBox, staffLayout, storedToFrame, strokePath,
+} from "./songSketch.js";
 
 const STROKE = "#f2f4f5";
+const STAFF_COLOR = "rgba(190, 202, 206, 0.34)"; // dezentes Hellgrau auf Anthrazit
+const STAFF_SIG_COLOR = "rgba(206, 216, 219, 0.62)";
 
 const svgProps = { viewBox: "0 0 24 24", width: 18, height: 18, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", focusable: "false" };
 const UndoIcon = () => (<svg {...svgProps}><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>);
 const EraserIcon = () => (<svg {...svgProps}><path d="M7 21h13" /><path d="M4.5 15.5l8-8a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L13 19H8z" /><path d="M9 11l5 5" /></svg>);
 const PenSmallIcon = () => (<svg {...svgProps}><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 7l3 3" /></svg>);
+
+const StaffIcon = () => (<svg {...svgProps}><path d="M3 6h18M3 9.5h18M3 13h18M3 16.5h18M3 20h18" strokeWidth="1.6" /></svg>);
 
 const PenIcon = () => (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -20,12 +27,32 @@ const PenIcon = () => (
 // y ist als Anteil der Höhe gespeichert (0..1000), die viewBox ist aber 1000 × 1000·r hoch → y umrechnen.
 const scaleY = (st, r) => (r === 1 ? st : st.map((v, i) => (i % 2 ? Math.round(v * r) : v)));
 
+// Notensystem in der Vorschau (SVG, gleiche Geometrie wie im Malfeld).
+function StaffSvg({ sketch }) {
+  const L = staffLayout(sketch);
+  const sw = Math.max(1.2, L.gap * 0.045);
+  const [num, den] = L.ts ? L.ts.split("/") : [];
+  return (
+    <g className="sg-sk-staff">
+      {L.lines.map((y, i) => <line key={i} x1={L.x1} x2={L.x2} y1={y} y2={y} stroke={STAFF_COLOR} strokeWidth={sw} />)}
+      {L.ts ? (
+        <text x={L.sigX} textAnchor="start" fill={STAFF_SIG_COLOR} fontFamily="Figtree, sans-serif" fontWeight="800" fontSize={L.gap * 1.75} textLength={L.gap * 1.25} lengthAdjust="spacingAndGlyphs">
+          <tspan x={L.sigX} y={L.lines[1] + L.gap * 0.62}>{num}</tspan>
+          <tspan x={L.sigX} y={L.lines[3] + L.gap * 0.62}>{den}</tspan>
+        </text>
+      ) : null}
+    </g>
+  );
+}
+
 // Kleine Vorschau der Skizze (SVG, bleibt auf jeder Größe scharf).
 export function SketchThumb({ sketch, className = "" }) {
+  const staff = hasStaff(sketch);
   const vb = sketchCropBox(sketch);
   return (
     <svg className={`sg-sk-svg ${className}`} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet" style={{ aspectRatio: `${vb.w} / ${vb.h}` }} aria-hidden="true" focusable="false">
-      {sketch.s.map((st, i) => (
+      {staff ? <StaffSvg sketch={sketch} /> : null}
+      {(sketch.s || []).map((st, i) => (
         <path key={i} d={strokePath(scaleY(st, sketch.r || 1))} fill="none" stroke={STROKE} strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
       ))}
     </svg>
@@ -51,7 +78,38 @@ export function SketchButton({ part, name, onOpen, small = false }) {
   );
 }
 
-function drawAll(canvas, strokes, current) {
+// Notensystem hinter die Striche zeichnen. staffView = { staff: { on, ts }, frame, size } in Pixeln der Fläche.
+// Gerechnet wird über die gespeicherte Form: frame → f, dann staffLayout (zentrale Geometrie).
+function drawStaff(ctx, view) {
+  const { staff, frame, size } = view || {};
+  if (!staff?.on || !frame || !(size?.w > 0) || !(size?.h > 0)) return;
+  const r = size.h / size.w;
+  const L = staffLayout({ r, st: 1, ts: staff.ts, f: frameToStored(frame, size.w, size.h) });
+  const k = size.w / 1000; // viewBox-Einheiten → Pixel
+  ctx.save();
+  ctx.strokeStyle = STAFF_COLOR;
+  ctx.lineWidth = Math.max(1, L.gap * k * 0.05);
+  ctx.lineCap = "butt";
+  for (const y of L.lines) {
+    ctx.beginPath();
+    ctx.moveTo(L.x1 * k, y * k);
+    ctx.lineTo(L.x2 * k, y * k);
+    ctx.stroke();
+  }
+  if (L.ts) {
+    const [num, den] = L.ts.split("/");
+    ctx.fillStyle = STAFF_SIG_COLOR;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `800 ${L.gap * k * 1.75}px Figtree, sans-serif`;
+    const cx = (L.sigX + L.gap * 0.62) * k;
+    ctx.fillText(num, cx, L.lines[1] * k, L.gap * 1.25 * k);
+    ctx.fillText(den, cx, L.lines[3] * k, L.gap * 1.25 * k);
+  }
+  ctx.restore();
+}
+
+function drawAll(canvas, strokes, current, staffView) {
   const ctx = canvas.getContext("2d");
   const dpr = canvas.width / (canvas.clientWidth || 1);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -60,6 +118,7 @@ function drawAll(canvas, strokes, current) {
   ctx.fillStyle = STROKE;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  if (staffView) drawStaff(ctx, staffView);
   ctx.lineWidth = Math.max(2.5, Math.min(5, canvas.clientWidth / 160));
   const all = current ? [...strokes, current] : strokes;
   for (const pts of all) {
@@ -93,6 +152,14 @@ export function SketchPad({ part, name, onSave, onClose }) {
   const eraseModeRef = useRef(false);
   const eraseGesture = useRef(null); // { before, last, changed } während einer Radierer-Bewegung
   const remember = (before) => { undoStack.current = pushUndo(undoStack.current, before); setCanUndo(true); };
+  // Notensystem: an/aus und Taktart; frame = Bereich in Pixeln, zu dem das System gehört (wandert beim Drehen mit).
+  const [staffOn, setStaffOn] = useState(hasStaff(part.sketch));
+  const [timeSig, setTimeSig] = useState(normalizeTimeSig(part.sketch?.ts) || DEFAULT_TIME_SIG);
+  const [sigText, setSigText] = useState(normalizeTimeSig(part.sketch?.ts) || DEFAULT_TIME_SIG);
+  const [sigOpen, setSigOpen] = useState(false);
+  const staffRef = useRef({ on: hasStaff(part.sketch), ts: normalizeTimeSig(part.sketch?.ts) || DEFAULT_TIME_SIG });
+  const frame = useRef(null);
+  const staffView = () => ({ staff: staffRef.current, frame: frame.current, size: size.current });
 
   const fit = () => {
     const c = canvasRef.current;
@@ -103,18 +170,29 @@ export function SketchPad({ part, name, onSave, onClose }) {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     if (strokes.current === null) {
       strokes.current = hasSketch(part) ? decodeStrokes(part.sketch, w, h) : [];
+      if (hasSketch(part)) {
+        // Die gespeicherte Skizze liegt eingepasst in der Fläche; das Notensystem gehört zu diesem Bereich.
+        const fit0 = fitRect(1000, 1000 * (part.sketch.r || 1), w, h);
+        const fr = storedToFrame(part.sketch.f, fit0.w, fit0.h);
+        frame.current = { x: fit0.x + fr.x, y: fit0.y + fr.y, w: fr.w, h: fr.h };
+      } else frame.current = { x: 0, y: 0, w, h };
     } else if (size.current.w && (size.current.w !== w || size.current.h !== h)) {
       // Gedreht oder Fenster geändert: vorhandene Striche mitnehmen (eingepasst).
-      const saved = encodeStrokes(strokes.current, size.current.w, size.current.h);
+      const ow = size.current.w, oh = size.current.h;
+      const saved = encodeStrokes(strokes.current, ow, oh);
       strokes.current = saved ? decodeStrokes(saved, w, h) : [];
       // Rückgängig-Verlauf genauso mitnehmen.
-      const ow = size.current.w, oh = size.current.h;
       undoStack.current = undoStack.current.map((st) => { const e = encodeStrokes(st, ow, oh); return e ? decodeStrokes(e, w, h) : []; });
+      // Notensystem-Bereich genauso einpassen.
+      const m = fitRect(ow, oh, w, h);
+      const k = m.w / ow;
+      const fr = frame.current || { x: 0, y: 0, w: ow, h: oh };
+      frame.current = { x: m.x + fr.x * k, y: m.y + fr.y * k, w: fr.w * k, h: fr.h * k };
     }
     size.current = { w, h };
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
-    drawAll(c, strokes.current, current.current);
+    drawAll(c, strokes.current, current.current, staffView());
   };
 
   useLayoutEffect(() => {
@@ -139,7 +217,8 @@ export function SketchPad({ part, name, onSave, onClose }) {
     const rect = canvasRef.current.getBoundingClientRect();
     return [e.clientX - rect.left, e.clientY - rect.top];
   };
-  const redraw = () => drawAll(canvasRef.current, strokes.current || [], current.current);
+  const redraw = () => { if (canvasRef.current) drawAll(canvasRef.current, strokes.current || [], current.current, staffView()); };
+  useEffect(() => { redraw(); }, [staffOn, timeSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function down(e) {
     if (activeId.current !== null) return; // zweiter Finger (z. B. Handballen) wird ignoriert
@@ -223,9 +302,34 @@ export function SketchPad({ part, name, onSave, onClose }) {
     setEraseMode(erase);
     setConfirmClear(false);
   }
+  function toggleStaff() {
+    const on = !staffRef.current.on;
+    if (on && !frame.current) frame.current = { x: 0, y: 0, w: size.current.w, h: size.current.h };
+    // Neu eingeschaltet auf einer anders geformten Fläche: das System gehört zur jetzigen Fläche.
+    if (on && !hasStaff(part.sketch) && frame.current && (frame.current.w < size.current.w * 0.999 || frame.current.h < size.current.h * 0.999) && !(strokes.current || []).length) {
+      frame.current = { x: 0, y: 0, w: size.current.w, h: size.current.h };
+    }
+    staffRef.current = { ...staffRef.current, on };
+    setStaffOn(on);
+    setSigOpen(false);
+    setConfirmClear(false);
+  }
+  function commitSig(v) {
+    const ts = normalizeTimeSig(v);
+    if (ts) {
+      staffRef.current = { ...staffRef.current, ts };
+      setTimeSig(ts);
+      setSigText(ts);
+    } else setSigText(staffRef.current.ts); // ungültig: zurück zur letzten gültigen Taktart
+  }
   function done() {
+    commitSig(sigText);
     const { w, h } = size.current;
-    onSave(encodeStrokes(strokes.current || [], w, h));
+    const enc = encodeStrokes(strokes.current || [], w, h);
+    if (!staffRef.current.on) { onSave(enc); return; }
+    const ts = normalizeTimeSig(sigText) || staffRef.current.ts;
+    const f = frameToStored(frame.current, w, h);
+    onSave({ r: enc ? enc.r : Math.round((h / w) * 1000) / 1000, s: enc ? enc.s : [], st: 1, ts, ...(f ? { f } : {}) });
   }
 
   return createPortal(
@@ -256,6 +360,30 @@ export function SketchPad({ part, name, onSave, onClose }) {
         </div>
       </div>
       </div>
+      <div className="sg-sk-modes sg-sk-staffrow">
+        <button type="button" className={`sg-btn sg-sk-staffbtn${staffOn ? " on" : ""}`} aria-pressed={staffOn} onClick={toggleStaff}><StaffIcon /><span>{t("Notensystem")}</span></button>
+        {staffOn && sigOpen ? (
+          <span className="sg-sk-sigedit">
+            <label htmlFor="sg-sk-sig">{t("Taktart")}</label>
+            <input
+              id="sg-sk-sig"
+              className="sg-sk-siginput"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={5}
+              autoFocus
+              value={sigText}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => { const v = e.target.value.replace(/[^0-9/]/g, ""); setSigText(v); const ts = normalizeTimeSig(v); if (ts) { staffRef.current = { ...staffRef.current, ts }; setTimeSig(ts); } }}
+              onBlur={(e) => { commitSig(e.target.value); setSigOpen(false); }}
+              onKeyDown={(e) => { if (e.key === "Enter") { commitSig(e.currentTarget.value); setSigOpen(false); } e.stopPropagation(); }}
+            />
+          </span>
+        ) : staffOn ? (
+          <button type="button" className={`sg-btn sg-sk-sigbtn${sigOpen ? " on" : ""}`} aria-expanded={sigOpen} onClick={() => { setSigText(staffRef.current.ts); setSigOpen(!sigOpen); }} aria-label={`${t("Taktart")}: ${timeSig}`}><span className="sg-sk-sigval">{timeSig}</span><span>{t("Taktart")}</span></button>
+        ) : null}
+      </div>
       {/* Nur iPhone im Hochformat (per CSS): Tipp zum Querformat. Liegt über den Knöpfen, nicht über der Zeichenfläche. */}
       <p className="sg-sk-rotate">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M20 9a8 8 0 0 1 0 6M20 15l-2-1M20 15l1-2" /></svg>
@@ -270,7 +398,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
           onPointerUp={up}
           onPointerCancel={up}
         />
-        {empty && !eraseMode ? <p className="sg-sk-hint" aria-hidden="true">{t("Hier mit dem Finger oder Stift zeichnen")}</p> : null}
+        {empty && !eraseMode && !staffOn ? <p className="sg-sk-hint" aria-hidden="true">{t("Hier mit dem Finger oder Stift zeichnen")}</p> : null}
       </div>
     </div>,
     document.body,
