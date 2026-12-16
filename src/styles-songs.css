@@ -407,3 +407,41 @@
 .sg-sk-sighint { color: #9fb0b5; font: 600 13px Figtree, sans-serif; }
 .sg-sk-staffrow { margin-top: -2px; }
 .sg-sk-staffrow { justify-content: center; }
+
+/* Skizze: Notenkopf-Stempel (Schritt 3) */
+.sg-sk-canvas.stamp { cursor: copy; }
+@media (max-width: 520px) {
+  .sg-sk-modes .sg-btn { min-width: 0; padding: 0 10px; }
+  .sg-sk-modes .sg-sk-undo { padding: 0 10px; }
+}
+@media (max-width: 430px) {
+  /* iPhone hoch: Rückgängig nur als Symbol, damit Stift, Radierer, Trommel und Becken in eine Zeile passen. */
+  .sg-sk-modes .sg-sk-undo span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sg-sk-modes .sg-sk-undo { padding: 0 12px; }
+  .sg-sk-modes { gap: 6px; }
+  .sg-sk-modes .sg-btn { padding: 0 6px; font-size: 13px; gap: 4px; }
+  .sg-sk-modes .sg-sk-mode svg { width: 15px; height: 15px; }
+  .sg-sk-seg { gap: 4px; }
+}
+/* Breite Bildschirme (iPad hoch, Desktop): alle Werkzeuge in der oberen Zeile, etwas schmalere Knöpfe, damit Trommel und Becken mit hineinpassen. */
+@media (min-width: 521px) {
+  .sg-sk-modes .sg-btn { min-width: 0; padding: 0 10px; }
+  .sg-sk-modes .sg-sk-undo { padding: 0 10px; }
+  .sg-sk-top { gap: 6px; }
+  .sg-sk-modes { gap: 8px; }
+  .sg-sk-seg { gap: 5px; }
+}
+/* Sehr schmale Handys (unter 360 px): kleinere Schrift und Abstände, damit Becken nicht abgeschnitten wird. */
+@media (max-width: 359px) {
+  .sg-sk-modes .sg-btn { padding: 0 3px; font-size: 12px; gap: 2px; }
+  .sg-sk-modes .sg-sk-mode svg { width: 13px; height: 13px; }
+  .sg-sk-modes .sg-sk-undo { padding: 0 9px; }
+  .sg-sk-modes, .sg-sk-seg { gap: 3px; }
+}
+/* iPhone quer: Rückgängig nur als Symbol, damit alle Werkzeuge in einer Zeile bleiben und das Malfeld seine Höhe behält. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sg-sk-modes { flex-wrap: nowrap; }
+  .sg-sk-modes .sg-sk-undo span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .sg-sk-modes .sg-btn { min-width: 0; padding: 0 9px; }
+  .sg-sk-modes .sg-sk-undo { padding: 0 11px; }
+}

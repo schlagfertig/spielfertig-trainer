@@ -256,5 +256,7 @@ export const EN2 = {
   "Tipp: Dreh dein iPhone quer, dann hast du mehr Platz zum Zeichnen.": "Tip: turn your iPhone sideways for more room to draw.",
   "Notensystem": "Stave",
   "Taktart": "Time signature",
+  "Trommel": "Drum",
+  "Becken": "Cymbal",
   "z. B. 4/4, 3/4, 6/8, 7/8": "e.g. 4/4, 3/4, 6/8, 7/8",
 };
