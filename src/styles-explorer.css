@@ -443,3 +443,8 @@ html.sf-mac .page.tool.view-rudiments { --rud-foot: calc(16px + env(safe-area-in
 .sfx.sf-hc-full .stick-wrap.hc-rows .stick-now-reps-num { font-size: 32px; }
 .sfx.sf-hc-full .stick-wrap.hc-rows .rud-wheel button { min-width: 58px; height: 58px; font-size: 22px; }
 .sfx.sf-hc-full .stick-wrap.hc-rows .rud-wheel button.on { min-width: 68px; height: 68px; }
+
+/* iPad drehen (Fix): Ohne Seitenleiste (iPhone, iPad hochkant) nutzt die App dieselbe Baumstruktur wie
+   mit Seitenleiste, damit eine geöffnete Übung beim Drehen erhalten bleibt. Die drei Hüllen erzeugen
+   dann keine eigene Box (display: contents) - das Layout bleibt wie bisher. */
+.sfx-plain { display: contents; }
