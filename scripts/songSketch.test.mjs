@@ -187,3 +187,64 @@ test("Teilen: Notensystem kommt mit, Version bleibt 1, alte Links ohne System ge
   // ohne Skizzen im Link kein System
   assert.equal(packSong(song, { sketches: false })[3][0][5], undefined);
 });
+
+// ---------- Notenkopf-Stempel (Schritt 3) ----------
+import { eraseHeads, hasHeads, headViewY, nearestSnap } from "../src/lib/songSketch.js";
+
+test("Notenköpfe: gespeichert als Daten, Ungültiges fällt weg, alte Skizzen bleiben gleich", () => {
+  const sk = normalizeSketch({ r: 0.5, s: [[10, 20, 30, 40]], st: 1, ts: "7/8", n: [
+    { t: "drum", x: 200, y: 500, p: 4 },
+    { t: "cymbal", x: 300, y: 100, p: null },
+    { t: "x", x: 1, y: 1 },
+    { t: "drum", x: 2000, y: 1 },
+  ] });
+  assert.deepEqual(sk.n, [{ t: "drum", x: 200, y: 500, p: 4 }, { t: "cymbal", x: 300, y: 100, p: null }]);
+  assert.ok(hasHeads(sk));
+  // nur Köpfe ohne Striche ist eine Skizze
+  const only = normalizeSketch({ r: 1, s: [], n: [{ t: "drum", x: 5, y: 5, p: null }] });
+  assert.equal(only.n.length, 1);
+  assert.ok(hasSketch({ sketch: only }));
+  // alte Skizze ohne Köpfe: kein n
+  assert.equal("n" in normalizeSketch({ r: 1, s: [[1, 2]] }), false);
+});
+
+test("Notenköpfe: Einrasten auf Linie oder Zwischenraum", () => {
+  const sk = { r: 0.5, st: 1 };
+  const L = staffLayout(sk);
+  assert.equal(L.snap.length, 11);
+  // mittlere Linie
+  const mid = nearestSnap(L, L.lines[2]);
+  assert.equal(L.snap[mid], L.lines[2]);
+  // knapp neben einem Zwischenraum
+  const space = (L.lines[1] + L.lines[2]) / 2;
+  assert.equal(L.snap[nearestSnap(L, space + L.gap * 0.2)], space);
+  const hd = { t: "drum", x: 100, y: 0, p: mid };
+  assert.equal(headViewY(sk, hd), L.lines[2]);
+  // ohne System gilt die freie Höhe
+  assert.equal(headViewY({ r: 0.5 }, { t: "drum", x: 1, y: 400, p: null }), 200);
+});
+
+test("Notenköpfe: Radierer trifft Köpfe in der Nähe", () => {
+  const heads = [{ t: "drum", x: 100, y: 100, p: null }, { t: "cymbal", x: 300, y: 100, p: null }];
+  const left = eraseHeads(heads, [104, 96], [104, 96], 20);
+  assert.equal(left.length, 1);
+  assert.equal(left[0].t, "cymbal");
+  assert.equal(eraseHeads(heads, [200, 100], [200, 100], 20), heads);
+  // Wischen von links nach rechts trifft beide
+  assert.equal(eraseHeads(heads, [90, 100], [310, 100], 20).length, 0);
+});
+
+test("Teilen: Notenköpfe kommen mit, Version bleibt 1, ältere Apps lesen nur die Striche", () => {
+  const song = { title: "T", artist: "", parts: [
+    { type: "verse", bars: 4, text: "", drums: "", sketch: { r: 0.5, s: [[10, 20, 30, 40]], st: 1, ts: "7/8", n: [{ t: "drum", x: 200, y: 500, p: 4 }, { t: "cymbal", x: 300, y: 120, p: 1 }] } },
+    { type: "chorus", bars: 4, text: "", drums: "", sketch: { r: 1, s: [], n: [{ t: "cymbal", x: 50, y: 60, p: null }] } },
+  ] };
+  const packed = packSong(song, { sketches: true });
+  assert.equal(packed[0], 1);
+  assert.deepEqual(packed[3][0][5][2][3], [[0, 200, 500, 4], [1, 300, 120, 1]]);
+  const back = unpackSong(packed);
+  assert.deepEqual(back.parts[0].sketch.n, song.parts[0].sketch.n);
+  assert.deepEqual(back.parts[1].sketch.n, song.parts[1].sketch.n);
+  const oldRead = normalizeSketch({ r: packed[3][0][5][0], s: packed[3][0][5][1] });
+  assert.deepEqual(oldRead, { r: 0.5, s: [[10, 20, 30, 40]] });
+});
