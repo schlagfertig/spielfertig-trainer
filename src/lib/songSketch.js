@@ -109,3 +109,58 @@ export function sketchCropBox(sketch) {
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   return { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w: Math.round(w), h: Math.round(h) };
 }
+
+// ---------- Rückgängig + Radierer (Schritt 1) ----------
+export const ERASE_TOLERANCE = 14; // px Abstand, in dem ein Finger/Stift einen Strich trifft (fingerfreundlich)
+export const UNDO_MAX = 100; // so viele Schritte lassen sich höchstens zurücknehmen
+
+// Abstand eines Punkts zu einer Strecke a–b.
+function distToSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  let u = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+  u = Math.max(0, Math.min(1, u));
+  const qx = ax + u * dx, qy = ay + u * dy;
+  return Math.hypot(px - qx, py - qy);
+}
+
+// Kürzester Abstand zwischen zwei Strecken (0, wenn sie sich kreuzen).
+function segmentDistance(a, b, c, d) {
+  const cross = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+  const d1 = cross(a, b, c), d2 = cross(a, b, d), d3 = cross(c, d, a), d4 = cross(c, d, b);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+  return Math.min(
+    distToSegment(a[0], a[1], c[0], c[1], d[0], d[1]),
+    distToSegment(b[0], b[1], c[0], c[1], d[0], d[1]),
+    distToSegment(c[0], c[1], a[0], a[1], b[0], b[1]),
+    distToSegment(d[0], d[1], a[0], a[1], b[0], b[1]),
+  );
+}
+
+// Trifft der Radierer-Weg von `from` nach `to` diesen Strich (Toleranz in px)?
+export function strokeHit(stroke, from, to = from, tol = ERASE_TOLERANCE) {
+  if (!stroke || !stroke.length) return false;
+  if (stroke.length === 1) return distToSegment(stroke[0][0], stroke[0][1], from[0], from[1], to[0], to[1]) <= tol;
+  for (let i = 1; i < stroke.length; i += 1) {
+    if (segmentDistance(stroke[i - 1], stroke[i], from, to) <= tol) return true;
+  }
+  return false;
+}
+
+// Alle Striche entfernen, die der Radierer-Weg von `from` nach `to` trifft. Gibt dieselbe Liste zurück, wenn nichts getroffen wurde.
+export function eraseStrokes(strokes, from, to = from, tol = ERASE_TOLERANCE) {
+  const list = strokes || [];
+  const keep = list.filter((st) => !strokeHit(st, from, to, tol));
+  return keep.length === list.length ? list : keep;
+}
+
+// Rückgängig-Verlauf: jeder Eintrag ist der Stand der Striche VOR einem Schritt (Zeichnen, Radieren, Löschen).
+export function pushUndo(stack, before, max = UNDO_MAX) {
+  const next = [...stack, before];
+  return next.length > max ? next.slice(next.length - max) : next;
+}
+
+export function popUndo(stack) {
+  if (!stack.length) return { stack, strokes: null };
+  return { stack: stack.slice(0, -1), strokes: stack[stack.length - 1] };
+}
