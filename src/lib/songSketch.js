@@ -37,6 +37,8 @@ export function normalizeSketch(raw) {
     out.st = 1;
     const ts = normalizeTimeSig(raw.ts);
     if (ts) out.ts = ts;
+    const gr = normalizeGrid(raw.gr);
+    if (gr) out.gr = gr;
     const f = normalizeFrame(raw.f);
     if (f) out.f = f;
   }
@@ -472,4 +474,78 @@ export const nextHeadId = (heads) => (heads || []).reduce((m, h) => Math.max(m, 
 // Köpfe in viewBox-Einheiten (für Vorschau und Zuschnitt).
 export function headsInView(sketch) {
   return (sketch?.n || []).map((h) => ({ ...h, y: headViewY(sketch, h) }));
+}
+
+// ---------- Rhythmus-Raster (Schritt 5) ----------
+// 1 Takt pro Notenzeile, abgeleitet aus der Taktart: gr = "16" (16tel) oder "3" (Triolen), weggelassen = Aus.
+// Nur als Hilfslinien + X-Einrasten im Malfeld; die fertige Skizze im Songablauf zeigt keine Rasterlinien.
+export const GRID_MODES = ["16", "3"];
+export const GRID_MAX_COLS = 32; // Obergrenze für sehr große Taktarten (z. B. 16/2), damit das Raster lesbar bleibt
+
+export function normalizeGrid(v) {
+  return v === "16" || v === "3" ? v : null;
+}
+
+// Spaltenzahl und Haupt-Zählzeit-Abstand (beatStep) für eine Taktart und Raster-Art.
+// Ungültige/leere Taktart fällt auf 4/4 zurück.
+// Bei /8-Takten im Triolen-Raster: 6/8, 9/8, 12/8 (durch 3 teilbar) sind bereits 3er-Gruppen → Zähler Spalten (beatStep 3);
+// ungerade /8-Takte wie 5/8 oder 7/8 bekommen 16tel-Triolen je Achtel (Zähler * 3, beatStep 3).
+export function gridSpec(ts, mode) {
+  const m = normalizeGrid(mode);
+  if (!m) return null;
+  const clean = normalizeTimeSig(ts) || DEFAULT_TIME_SIG;
+  const [num, den] = clean.split("/").map(Number);
+  let cols;
+  let beatStep;
+  if (m === "16") {
+    if (den === 4) { cols = num * 4; beatStep = 4; }
+    else if (den === 8) { cols = num * 2; beatStep = num % 3 === 0 ? 6 : 2; }
+    else if (den === 2) { cols = num * 8; beatStep = 8; }
+    else { cols = num; beatStep = num >= 4 ? 4 : 1; } // /16
+  } else {
+    if (den === 4) { cols = num * 3; beatStep = 3; }
+    else if (den === 2) { cols = num * 6; beatStep = 6; }
+    else if (den === 8) { cols = num % 3 === 0 ? num : num * 3; beatStep = 3; }
+    else { cols = num % 3 === 0 ? num : num * 3; beatStep = 3; } // /16
+  }
+  if (cols > GRID_MAX_COLS) {
+    const scale = cols / GRID_MAX_COLS;
+    cols = GRID_MAX_COLS;
+    beatStep = Math.max(1, Math.round(beatStep / scale));
+  }
+  return { cols, beatStep, ts: clean, mode: m };
+}
+
+// Horizontale Raster-Spalten passend zu staffLayout(sketch) (in denselben viewBox-Einheiten).
+export function gridLayout(L, mode) {
+  if (!L) return null;
+  const spec = gridSpec(L.ts, mode);
+  if (!spec) return null;
+  const sigEnd = L.ts ? L.sigX + L.gap * 1.25 : L.x1;
+  const gx1 = sigEnd + L.gap * 1.0;
+  const gx2 = L.x2 - L.gap * 0.9;
+  if (!(gx2 > gx1)) return null;
+  const cols = [];
+  const beats = [];
+  for (let i = 0; i < spec.cols; i += 1) {
+    const x = spec.cols === 1 ? (gx1 + gx2) / 2 : gx1 + (i / (spec.cols - 1)) * (gx2 - gx1);
+    cols.push(x);
+    beats.push(i % spec.beatStep === 0);
+  }
+  const y1 = L.lines[0] - L.gap * 1.1;
+  const y2 = L.lines[L.lines.length - 1] + L.gap * 1.1;
+  return { cols, beats, beatStep: spec.beatStep, mode: spec.mode, ts: spec.ts, y1, y2 };
+}
+
+// Nächste Raster-Spalte zu einer X-Position in viewBox-Einheiten.
+export function nearestGridX(L, mode, xView) {
+  const g = gridLayout(L, mode);
+  if (!g || !g.cols.length) return null;
+  let best = g.cols[0];
+  let bestDist = Math.abs(best - xView);
+  for (let i = 1; i < g.cols.length; i += 1) {
+    const d = Math.abs(g.cols[i] - xView);
+    if (d < bestDist) { best = g.cols[i]; bestDist = d; }
+  }
+  return best;
 }
