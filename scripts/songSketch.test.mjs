@@ -319,3 +319,103 @@ test("Teilen: Balken kommen mit, Version bleibt 1, ältere Apps lesen nur die St
   assert.deepEqual(unpackSong(packed).parts[0].sketch, sk);
   assert.deepEqual(normalizeSketch({ r: packed[3][0][5][0], s: packed[3][0][5][1] }), { r: 0.5, s: [[1, 2, 3, 4]] });
 });
+
+// ---------- Rhythmus-Raster (Schritt 5) ----------
+import { GRID_MAX_COLS, gridLayout, gridSpec, nearestGridX, normalizeGrid } from "../src/lib/songSketch.js";
+
+test("Raster: Spaltenberechnung für 16tel und Triolen (4/4, 3/4, 5/4, 6/8, 7/8, ungültig, Extremwerte)", () => {
+  assert.equal(normalizeGrid("16"), "16");
+  assert.equal(normalizeGrid("3"), "3");
+  assert.equal(normalizeGrid("off"), null);
+  assert.equal(normalizeGrid(null), null);
+  assert.equal(gridSpec("4/4", null), null);
+
+  // 16tel
+  assert.deepEqual(gridSpec("4/4", "16"), { cols: 16, beatStep: 4, ts: "4/4", mode: "16" });
+  assert.deepEqual(gridSpec("3/4", "16"), { cols: 12, beatStep: 4, ts: "3/4", mode: "16" });
+  assert.deepEqual(gridSpec("5/4", "16"), { cols: 20, beatStep: 4, ts: "5/4", mode: "16" });
+  assert.deepEqual(gridSpec("6/8", "16"), { cols: 12, beatStep: 6, ts: "6/8", mode: "16" });
+  assert.deepEqual(gridSpec("7/8", "16"), { cols: 14, beatStep: 2, ts: "7/8", mode: "16" });
+  assert.deepEqual(gridSpec("2/2", "16"), { cols: 16, beatStep: 8, ts: "2/2", mode: "16" });
+  assert.deepEqual(gridSpec("7/16", "16"), { cols: 7, beatStep: 4, ts: "7/16", mode: "16" });
+
+  // Triolen
+  assert.deepEqual(gridSpec("4/4", "3"), { cols: 12, beatStep: 3, ts: "4/4", mode: "3" });
+  assert.deepEqual(gridSpec("3/4", "3"), { cols: 9, beatStep: 3, ts: "3/4", mode: "3" });
+  assert.deepEqual(gridSpec("5/4", "3"), { cols: 15, beatStep: 3, ts: "5/4", mode: "3" });
+  // /8: 6/8, 9/8, 12/8 als 3er-Gruppen; 7/8 als 16tel-Triolen je Achtel
+  assert.deepEqual(gridSpec("6/8", "3"), { cols: 6, beatStep: 3, ts: "6/8", mode: "3" });
+  assert.deepEqual(gridSpec("9/8", "3"), { cols: 9, beatStep: 3, ts: "9/8", mode: "3" });
+  assert.deepEqual(gridSpec("12/8", "3"), { cols: 12, beatStep: 3, ts: "12/8", mode: "3" });
+  assert.deepEqual(gridSpec("7/8", "3"), { cols: 21, beatStep: 3, ts: "7/8", mode: "3" });
+
+  // Leer / ungültig → Default 4/4
+  assert.deepEqual(gridSpec("", "16"), { cols: 16, beatStep: 4, ts: "4/4", mode: "16" });
+  assert.deepEqual(gridSpec("99/4", "16"), { cols: 16, beatStep: 4, ts: "4/4", mode: "16" });
+  assert.deepEqual(gridSpec("abc", "3"), { cols: 12, beatStep: 3, ts: "4/4", mode: "3" });
+
+  // Sehr große gültige Taktart defensiv begrenzt
+  const big = gridSpec("16/2", "16");
+  assert.equal(big.cols, GRID_MAX_COLS);
+  assert.ok(big.beatStep >= 1);
+});
+
+test("Raster: Geometrie, X-Snapping und gemeinsamer Hals bei Stempeln auf derselben Spalte", () => {
+  const L = staffLayout({ r: 1.36, st: 1, ts: "4/4" });
+  const G = gridLayout(L, "16");
+  assert.equal(G.cols.length, 16);
+  // Alle Spalten sauber zwischen Taktart und rechtem Rand
+  const sigEnd = L.sigX + L.gap * 1.25;
+  assert.ok(G.cols[0] > sigEnd + L.gap * 0.5);
+  assert.ok(G.cols[15] < L.x2 - L.gap * 0.5);
+  // Haupt-Zählzeiten auf 0, 4, 8, 12
+  assert.deepEqual(G.beats.map((b, i) => (b ? i : -1)).filter((i) => i >= 0), [0, 4, 8, 12]);
+
+  // Becken und Bassdrum leicht daneben getippt auf Spalte 0 → exakt dasselbe X → teilen einen Hals
+  const xCym = nearestGridX(L, "16", G.cols[0] + 6);
+  const xBd = nearestGridX(L, "16", G.cols[0] - 5);
+  const xCol1 = nearestGridX(L, "16", G.cols[1] + 2);
+  const xCol4 = nearestGridX(L, "16", G.cols[4] - 3);
+  assert.equal(xCym, G.cols[0]);
+  assert.equal(xBd, G.cols[0]);
+  assert.equal(xCol1, G.cols[1]);
+  assert.equal(xCol4, G.cols[4]);
+
+  const heads = [
+    { i: 1, t: "cymbal", x: xCym, y: L.snap[1], p: 1 },
+    { i: 2, t: "drum", x: xBd, y: L.snap[7], p: 7 },
+    { i: 3, t: "cymbal", x: xCol1, y: L.snap[1], p: 1 },
+    { i: 4, t: "cymbal", x: xCol4, y: L.snap[1], p: 1 },
+  ];
+  // Spalte 0 (Kopf 1+2) wird zusammengefasst, Spalte 1 (Kopf 3) bleibt eigene Spalte!
+  const cols = headColumns(heads, L.gap);
+  assert.equal(cols.length, 3);
+  assert.deepEqual(cols[0].map((h) => h.i), [1, 2]);
+  const [bm] = beamLayout(heads, [[1, 2, 3, 4]], L.gap);
+  assert.equal(bm.stems.length, 3);
+
+  // Raster Aus: kein Snapping
+  assert.equal(nearestGridX(L, null, 250), null);
+});
+
+test("Raster: Speicherung in part.sketch.gr, weggelassen bei Aus/ohne System, kompatibel mit Share-Link v1", () => {
+  const with16 = normalizeSketch({ r: 1, s: [], st: 1, ts: "4/4", gr: "16" });
+  assert.equal(with16.gr, "16");
+  const with3 = normalizeSketch({ r: 1, s: [], st: 1, ts: "6/8", gr: "3" });
+  assert.equal(with3.gr, "3");
+  const withoutGrid = normalizeSketch({ r: 1, s: [], st: 1, ts: "4/4" });
+  assert.equal("gr" in withoutGrid, false);
+  const invalidGrid = normalizeSketch({ r: 1, s: [], st: 1, ts: "4/4", gr: "8" });
+  assert.equal("gr" in invalidGrid, false);
+  const noStaff = normalizeSketch({ r: 1, s: [[1, 2, 3, 4]], gr: "16" });
+  assert.equal("gr" in noStaff, false);
+
+  // Share-Link v1 bleibt unverändert kompatibel
+  const song = { title: "R", artist: "", parts: [{ type: "verse", bars: 4, text: "", drums: "", sketch: { r: 0.5, s: [], st: 1, ts: "4/4", gr: "16", n: [{ t: "drum", x: 200, y: 500, p: 5, i: 1 }] } }] };
+  const packed = packSong(song, { sketches: true });
+  assert.equal(packed[0], 1);
+  const unpacked = unpackSong(packed);
+  assert.equal(unpacked.parts[0].sketch.st, 1);
+  assert.equal(unpacked.parts[0].sketch.n.length, 1);
+  assert.equal("gr" in unpacked.parts[0].sketch, false);
+});
