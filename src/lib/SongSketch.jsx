@@ -4,12 +4,14 @@ import { createPortal } from "react-dom";
 import { t } from "./i18n.js";
 import {
   DEFAULT_TIME_SIG, HEAD_TILT, decodeStrokes, encodeStrokes, addBeam, beamFromPath, beamLayout, eraseBeams, eraseHeads, eraseStrokes, fitRect, headsInView, nextHeadId, pruneBeams, STEM_WIDTH, frameToStored, hasSketch, hasStaff, headSize, headViewY,
-  nearestSnap, normalizeTimeSig, popUndo, pushUndo, sketchCropBox, sketchViewBox, staffLayout, storedToFrame, strokePath,
+  gridLayout, nearestGridX, nearestSnap, normalizeGrid, normalizeTimeSig, popUndo, pushUndo, sketchCropBox, sketchViewBox, staffLayout, storedToFrame, strokePath,
 } from "./songSketch.js";
 
 const STROKE = "#f2f4f5";
 const STAFF_COLOR = "rgba(190, 202, 206, 0.34)"; // dezentes Hellgrau auf Anthrazit
 const STAFF_SIG_COLOR = "rgba(206, 216, 219, 0.62)";
+const GRID_BEAT_COLOR = "rgba(92, 200, 184, 0.26)"; // dezente Haupt-Zählzeiten in CI-Teal
+const GRID_SUB_COLOR = "rgba(190, 202, 206, 0.14)"; // feine Unterteilungen in Hellgrau
 
 const svgProps = { viewBox: "0 0 24 24", width: 18, height: 18, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", focusable: "false" };
 const UndoIcon = () => (<svg {...svgProps}><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg>);
@@ -133,6 +135,23 @@ function drawStaff(ctx, view) {
   const L = staffLayout({ r, st: 1, ts: staff.ts, f: frameToStored(frame, size.w, size.h) });
   const k = size.w / 1000; // viewBox-Einheiten → Pixel
   ctx.save();
+  const G = staff.grid ? gridLayout(L, staff.grid) : null;
+  if (G) {
+    ctx.save();
+    ctx.lineCap = "butt";
+    for (let i = 0; i < G.cols.length; i += 1) {
+      const x = G.cols[i] * k;
+      const beat = G.beats[i];
+      ctx.strokeStyle = beat ? GRID_BEAT_COLOR : GRID_SUB_COLOR;
+      ctx.lineWidth = beat ? Math.max(1, L.gap * k * 0.04) : Math.max(0.8, L.gap * k * 0.025);
+      ctx.setLineDash(beat ? [] : [3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(x, G.y1 * k);
+      ctx.lineTo(x, G.y2 * k);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   ctx.strokeStyle = STAFF_COLOR;
   ctx.lineWidth = Math.max(1, L.gap * k * 0.05);
   ctx.lineCap = "butt";
@@ -257,11 +276,13 @@ export function SketchPad({ part, name, onSave, onClose }) {
   const snapNow = () => ({ s: strokes.current || [], h: heads.current || [], b: beams.current || [] });
   const remember = () => { undoStack.current = pushUndo(undoStack.current, snapNow()); setCanUndo(true); };
   // Notensystem: an/aus und Taktart; frame = Bereich in Pixeln, zu dem das System gehört (wandert beim Drehen mit).
+  const initGrid = hasStaff(part.sketch) ? normalizeGrid(part.sketch?.gr) : null;
   const [staffOn, setStaffOn] = useState(hasStaff(part.sketch));
   const [timeSig, setTimeSig] = useState(normalizeTimeSig(part.sketch?.ts) || DEFAULT_TIME_SIG);
   const [sigText, setSigText] = useState(normalizeTimeSig(part.sketch?.ts) || DEFAULT_TIME_SIG);
   const [sigOpen, setSigOpen] = useState(false);
-  const staffRef = useRef({ on: hasStaff(part.sketch), ts: normalizeTimeSig(part.sketch?.ts) || DEFAULT_TIME_SIG });
+  const [grid, setGrid] = useState(initGrid);
+  const staffRef = useRef({ on: hasStaff(part.sketch), ts: normalizeTimeSig(part.sketch?.ts) || DEFAULT_TIME_SIG, grid: initGrid });
   const frame = useRef(null);
   const staffView = () => ({ staff: staffRef.current, frame: frame.current, size: size.current });
 
@@ -366,7 +387,7 @@ export function SketchPad({ part, name, onSave, onClose }) {
     return [e.clientX - rect.left, e.clientY - rect.top];
   };
   const redraw = () => { if (canvasRef.current) { syncHeadY(); drawAll(canvasRef.current, strokes.current || [], current.current, staffView(), headsView()); } };
-  useEffect(() => { redraw(); }, [staffOn, timeSig]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { redraw(); }, [staffOn, timeSig, grid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function down(e) {
     if (activeId.current !== null) return; // zweiter Finger (z. B. Handballen) wird ignoriert
@@ -394,14 +415,19 @@ export function SketchPad({ part, name, onSave, onClose }) {
     if (toolRef.current === "drum" || toolRef.current === "cymbal") {
       const pt = pos(e);
       remember();
+      let x = pt[0];
       let y = pt[1];
       let sp = null;
       const lay = layoutNow();
       if (lay) {
         sp = nearestSnap(lay.L, pt[1] / lay.k);
         y = lay.L.snap[sp] * lay.k;
+        if (staffRef.current.grid) {
+          const gx = nearestGridX(lay.L, staffRef.current.grid, pt[0] / lay.k);
+          if (gx !== null) x = gx * lay.k;
+        }
       }
-      heads.current = [...(heads.current || []), { t: toolRef.current, x: pt[0], y, p: sp, i: nextHeadId(heads.current) }];
+      heads.current = [...(heads.current || []), { t: toolRef.current, x, y, p: sp, i: nextHeadId(heads.current) }];
       stampGesture.current = true;
       setEmpty(false);
       redraw();
@@ -533,6 +559,12 @@ export function SketchPad({ part, name, onSave, onClose }) {
     setSigOpen(false);
     setConfirmClear(false);
   }
+  function setGridMode(next) {
+    const gr = normalizeGrid(next);
+    staffRef.current = { ...staffRef.current, grid: gr };
+    setGrid(gr);
+    setConfirmClear(false);
+  }
   function commitSig(v) {
     const ts = normalizeTimeSig(v);
     if (ts) {
@@ -563,8 +595,9 @@ export function SketchPad({ part, name, onSave, onClose }) {
       return;
     }
     const ts = normalizeTimeSig(sigText) || staffRef.current.ts;
+    const gr = normalizeGrid(staffRef.current.grid);
     const f = frameToStored(frame.current, w, h);
-    onSave({ r, s: strokesSaved, st: 1, ts, ...(f ? { f } : {}), ...nb });
+    onSave({ r, s: strokesSaved, st: 1, ts, ...(gr ? { gr } : {}), ...(f ? { f } : {}), ...nb });
   }
 
   return createPortal(
@@ -618,7 +651,14 @@ export function SketchPad({ part, name, onSave, onClose }) {
             />
           </span>
         ) : staffOn ? (
-          <button type="button" className={`sg-btn sg-sk-sigbtn${sigOpen ? " on" : ""}`} aria-expanded={sigOpen} onClick={() => { setSigText(staffRef.current.ts); setSigOpen(!sigOpen); }} aria-label={`${t("Taktart")}: ${timeSig}`}><span className="sg-sk-sigval">{timeSig}</span><span>{t("Taktart")}</span></button>
+          <>
+            <button type="button" className={`sg-btn sg-sk-sigbtn${sigOpen ? " on" : ""}`} aria-expanded={sigOpen} onClick={() => { setSigText(staffRef.current.ts); setSigOpen(!sigOpen); }} aria-label={`${t("Taktart")}: ${timeSig}`}><span className="sg-sk-sigval">{timeSig}</span><span className="sg-sk-siglbl">{t("Taktart")}</span></button>
+            <div className="sg-sk-grid" role="group" aria-label={t("Raster")}>
+              <button type="button" className={`sg-btn sg-sk-gridbtn${!grid ? " on" : ""}`} aria-pressed={!grid} onClick={() => setGridMode(null)}>{t("Aus")}</button>
+              <button type="button" className={`sg-btn sg-sk-gridbtn${grid === "16" ? " on" : ""}`} aria-pressed={grid === "16"} onClick={() => setGridMode("16")}>{t("16tel", null, "grid")}</button>
+              <button type="button" className={`sg-btn sg-sk-gridbtn${grid === "3" ? " on" : ""}`} aria-pressed={grid === "3"} onClick={() => setGridMode("3")}>{t("Triolen")}</button>
+            </div>
+          </>
         ) : null}
         {/* Balken: Werkzeug für Noten, steht deshalb in der Zeile beim Notensystem (die obere Werkzeugzeile ist auf dem iPhone voll). */}
         {staffOn && sigOpen ? null : (
