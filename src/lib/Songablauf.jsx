@@ -11,6 +11,7 @@ import {
 } from "./songs.js";
 import { MAX_LINK, ShareError, buildShareLink, decodePayload, encodeSong, extractPayload, hasPendingShare, importSong, packSong, shareMessage, takePendingShare, uniqueTitle } from "./songShare.js";
 import { shareLink } from "./shareLink.js";
+import { buildLiveLink, isNativeApp, openInLive } from "./liveHandoff.js";
 import { SongMetroButton, SongMetronome } from "./SongMetronome.jsx";
 import { SketchButton, SketchPad } from "./SongSketch.jsx";
 import { hasSketch } from "./songSketch.js";
@@ -93,6 +94,18 @@ function ShareDialog({ song, onClose, onDone }) {
     onDone(r, share.url);
   }
   const tooBig = share.status === "big";
+  // Ein-Tipp-Übergabe an Schlagfertig Live: nur in der App (im Browser gibt es Live nicht).
+  const [liveMsg, setLiveMsg] = useState("");
+  const native = isNativeApp();
+  async function toLive() {
+    if (share.status !== "ready") return;
+    const payload = extractPayload(share.url);
+    const r = payload ? await openInLive(buildLiveLink(payload)) : "failed";
+    if (r === "opened") { onClose(); return; }
+    setLiveMsg(r === "failed"
+      ? t("Schlagfertig Live ließ sich nicht öffnen. Teile stattdessen den Link.")
+      : t("Schlagfertig Live ist auf diesem Gerät nicht installiert. Du kannst stattdessen den Link teilen."));
+  }
   return createPortal(
     <div className="sg-share-back" onClick={onClose}>
       <div className="sg-share-dlg" role="dialog" aria-modal="true" aria-label={t("Songablauf teilen")} onClick={(e) => e.stopPropagation()}>
@@ -108,6 +121,10 @@ function ShareDialog({ song, onClose, onDone }) {
           </p>
         ) : null}
         {share.status === "error" ? <p className="sg-flash" role="alert">{t("Der Link konnte nicht erstellt werden.")}</p> : null}
+        {native ? (
+          <button type="button" className="sg-btn sg-live-btn" onClick={toLive} disabled={share.status !== "ready"}>{t("An Schlagfertig Live senden")}</button>
+        ) : null}
+        {liveMsg ? <p className="sg-flash" role="status">{liveMsg}</p> : null}
         <div className="sg-share-btns">
           <button type="button" className="sg-btn" onClick={onClose}>{t("Abbrechen")}</button>
           <button type="button" className="sg-btn sg-btn-main" onClick={go} disabled={share.status !== "ready"}>{t("Teilen")}</button>
