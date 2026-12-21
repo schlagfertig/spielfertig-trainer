@@ -354,6 +354,8 @@
 .sg-share-dlg .sg-flash { margin: 12px 0 0; }
 .sg-share-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .sg-share-btns .sg-btn { min-height: 44px; padding: 0 18px; }
+.sg-live-btn { display: block; width: 100%; min-height: 44px; margin-top: 16px; color: #5cc8b8; border-color: rgba(92, 200, 184, 0.55); }
+.sg-live-btn:disabled { opacity: .45; }
 @media print { .sg-view-opts, .sg-share-back { display: none !important; } }
 
 /* Skizze: Hinweis „Querformat“ nur auf schmalen Telefonen im Hochformat; beim Drehen blendet CSS ihn aus. */
