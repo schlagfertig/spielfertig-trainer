@@ -196,6 +196,9 @@ export const EN2 = {
   "Gesamtansicht": "Overview",
   // Songablauf teilen
   "Link zum Teilen": "Link to share",
+  "An Schlagfertig Live senden": "Send to Schlagfertig Live",
+  "Schlagfertig Live ist auf diesem Gerät nicht installiert. Du kannst stattdessen den Link teilen.": "Schlagfertig Live isn't installed on this device. You can share the link instead.",
+  "Schlagfertig Live ließ sich nicht öffnen. Teile stattdessen den Link.": "Schlagfertig Live couldn't be opened. Share the link instead.",
   "Dieser Ablauf ist zu lang, um ihn als Link zu teilen.": "This structure is too long to share as a link.",
   "Der Link ist noch nicht fertig. Versuch es gleich noch einmal.": "The link isn't ready yet. Please try again in a moment.",
   "Link kopiert. Du kannst ihn jetzt einfügen und verschicken.": "Link copied. You can now paste it and send it.",
