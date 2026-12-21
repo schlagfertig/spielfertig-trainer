@@ -259,5 +259,6 @@ export const EN2 = {
   "Trommel": "Drum",
   "Becken": "Cymbal",
   "Balken": "Beam",
+  "grid|16tel": "16ths",
   "z. B. 4/4, 3/4, 6/8, 7/8": "e.g. 4/4, 3/4, 6/8, 7/8",
 };
