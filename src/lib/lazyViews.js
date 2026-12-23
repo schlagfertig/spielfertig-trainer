@@ -16,6 +16,7 @@ const LOADERS = {
   dice: () => import("./EtudeDice.jsx"),
   legal: () => import("./Legal.jsx"),
   songs: () => import("./Songablauf.jsx"),
+  account: () => import("./CloudAccount.jsx"),
 };
 
 // Ansicht -> Lader (Impressum und Datenschutz teilen sich eine Datei).
@@ -61,6 +62,7 @@ export const NoStick = lazyOf("nostick");
 export const EtudeDice = lazyOf("dice");
 export const Legal = lazyOf("legal");
 export const Songablauf = lazyOf("songs");
+export const CloudAccount = lazyOf("account");
 
 // Ansicht schon beim Antippen / Überfahren vorladen (Fehler hier ignorieren: beim Öffnen wird es erneut versucht).
 export function preloadView(view) {
