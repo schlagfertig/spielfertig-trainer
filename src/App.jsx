@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 // Die Übungen laden erst beim Öffnen (lib/lazyViews.js).
-import { RudimentTrainer, ClickTrainer, PyramidTrainer, StickControl, Lexicon, Archive, RhythmArchive, FirstLesson, NoStick, EtudeDice, Legal, Songablauf, preloadView, whenViewReady } from "./lib/lazyViews.js";
+import { RudimentTrainer, ClickTrainer, PyramidTrainer, StickControl, Lexicon, Archive, RhythmArchive, FirstLesson, NoStick, EtudeDice, Legal, Songablauf, CloudAccount, preloadView, whenViewReady } from "./lib/lazyViews.js";
 import { PracticeClip } from "./lib/PracticeClip.jsx";
 import { lockGrooveLandscape, unlockGrooveLandscape } from "./lib/grooveLandscape.js";
 import { Help } from "./lib/Help.jsx";
@@ -23,6 +23,13 @@ import TesterFeedback, { FeedbackLink } from "./lib/TesterFeedback.jsx";
 import GeneralFeedback, { GeneralFeedbackLink } from "./lib/GeneralFeedback.jsx";
 import WhatsNew from "./lib/WhatsNew.jsx";
 import ShareLinkEntry from "./lib/ShareLinkEntry.jsx";
+import {
+  attachNativeAuthListener,
+  handleAuthCallback,
+  isAuthCallbackUrl,
+  isCloudConfigured,
+  stripAuthParamsFromUrl,
+} from "./lib/cloudAuth.js";
 import { startModal } from "./lib/startModal.js";
 import { APP_VERSION } from "./lib/version.js";
 import { canOpen, isUnlocked, setUnlocked, fallbackPrice, PAYWALL_EVENT, DEMO_ON } from "./lib/demo.js";
@@ -74,6 +81,7 @@ const META = {
   impressum: { title: "Impressum", help: "home" },
   datenschutz: { title: "Datenschutz", help: "home" },
   news: { title: "Neuigkeiten", help: "home" },
+  account: { title: "Konto & Sync", help: "home" },
 };
 
 function viewFromPath() {
@@ -245,6 +253,31 @@ export default function App() {
     if (window.history.state?.sf) window.history.back();
     else goHome();
   }
+
+  // Optionales Cloud-Konto: Auth-Rücksprung (Web PKCE/Hash oder iOS de.schlagfertig.app://auth-callback)
+  // verarbeiten, ohne bestehende Parameter (#sf-song=...) zu stören. Ohne Env-Vars ein no-op.
+  useEffect(() => {
+    if (!isCloudConfigured()) return undefined;
+    let alive = true;
+    let detach = () => {};
+    async function processCallback(rawUrl, cleanBrowser) {
+      if (!isAuthCallbackUrl(rawUrl)) return;
+      const res = await handleAuthCallback(rawUrl);
+      if (cleanBrowser) {
+        try {
+          const clean = stripAuthParamsFromUrl(rawUrl);
+          if (clean !== rawUrl) window.history.replaceState(window.history.state, "", clean);
+        } catch { /* ignore */ }
+      }
+      if (alive && res.handled) setView("account");
+    }
+    try { processCallback(window.location.href, true); } catch { /* ignore */ }
+    attachNativeAuthListener((url) => processCallback(url, false)).then((off) => {
+      if (alive) detach = off;
+      else off();
+    });
+    return () => { alive = false; detach(); };
+  }, []);
 
   function open(next, nextPreset = null) {
     if (!canOpen(next)) { setPaywall(true); return; }
@@ -522,6 +555,7 @@ export default function App() {
           <div className="foot-links">
             {/* Fester Weg zur Kaufseite, auch wenn schon freigeschaltet (Kauf wiederherstellen, App Review). */}
             <button type="button" className="foot-link" onClick={() => setPaywall(true)}>{t("Vollversion")}</button>
+            <button type="button" className="foot-link" onClick={() => open("account")}>{t("Konto & Sync")}</button>
             <button type="button" className="foot-link" onClick={() => open("impressum")}>{t("Impressum")}</button>
             <button type="button" className="foot-link" onClick={() => open("datenschutz")}>{t("Datenschutz")}</button>
             <GeneralFeedbackLink />
@@ -584,7 +618,7 @@ export default function App() {
                 <FullScreenIcon exit={hcFull} />
               </button>
             )}
-            {!stage && !printOpen && v !== "first" && v !== "nostick" && v !== "impressum" && v !== "datenschutz" && v !== "news" && <Help topic={meta.help} />}
+            {!stage && !printOpen && v !== "first" && v !== "nostick" && v !== "impressum" && v !== "datenschutz" && v !== "news" && v !== "account" && <Help topic={meta.help} />}
           </div>
         </div>
         <div className="top-title">{t(printOpen && v === "rudiments" ? "Drucken" : meta.title)}</div>
@@ -599,6 +633,7 @@ export default function App() {
           : v === "impressum" ? <Legal topic="impressum" onOpen={open} />
           : v === "datenschutz" ? <Legal topic="datenschutz" onOpen={open} />
           : v === "news" ? <News />
+          : v === "account" ? <CloudAccount />
           : v === "click" ? <ClickTrainer preset={preset} />
           : v === "pyramid" ? <PyramidTrainer preset={preset} />
           : v === "stick" ? <StickControl preset={preset} wide={explorer && hcFull} />
@@ -639,6 +674,7 @@ export default function App() {
         <SocialLinks />
         <div className="foot-links">
           <button type="button" className="foot-link" onClick={() => setPaywall(true)}>{t("Vollversion")}</button>
+            <button type="button" className="foot-link" onClick={() => open("account")}>{t("Konto & Sync")}</button>
           <button type="button" className="foot-link" onClick={() => open("impressum")}>{t("Impressum")}</button>
           <button type="button" className="foot-link" onClick={() => open("datenschutz")}>{t("Datenschutz")}</button>
           <GeneralFeedbackLink />
