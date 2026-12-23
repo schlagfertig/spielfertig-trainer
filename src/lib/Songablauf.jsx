@@ -15,6 +15,7 @@ import { buildLiveLink, isNativeApp, openInLive } from "./liveHandoff.js";
 import { SongMetroButton, SongMetronome } from "./SongMetronome.jsx";
 import { SketchButton, SketchPad } from "./SongSketch.jsx";
 import { hasSketch } from "./songSketch.js";
+import { SONGS_SYNCED_EVENT, noteLocalSongsChanged } from "./cloudSync.js";
 import "../styles-songs.css";
 
 const loadSongs = () => normalizeSongs(loadSession(SONGS_KEY, { songs: [] }));
@@ -546,6 +547,8 @@ export default function Songablauf() {
   const [fresh, setFresh] = useState(false);
   const [incoming, setIncoming] = useState(null); // { status: loading | ok | error, song?, code? }
   const first = useRef(true);
+  const fromSync = useRef(false);
+  const prevSongs = useRef(songs);
   const seq = useRef(0);
 
   // Nutzlast prüfen (entpacken, bereinigen) und als Vorschau zeigen. Neueste Anfrage gewinnt.
@@ -565,9 +568,21 @@ export default function Songablauf() {
   }, []);
 
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
+    if (first.current) { first.current = false; prevSongs.current = songs; return; }
+    if (fromSync.current) { fromSync.current = false; prevSongs.current = songs; return; }
     saveSession(SONGS_KEY, { songs });
+    noteLocalSongsChanged(prevSongs.current, songs);
+    prevSongs.current = songs;
   }, [songs]);
+
+  useEffect(() => {
+    const onSynced = () => {
+      fromSync.current = true;
+      setSongs(loadSongs());
+    };
+    window.addEventListener(SONGS_SYNCED_EVENT, onSynced);
+    return () => window.removeEventListener(SONGS_SYNCED_EVENT, onSynced);
+  }, []);
 
   const song = songs.find((s) => s.id === openId) || null;
   const replace = (next) => setSongs((list) => list.map((s) => (s.id === next.id ? next : s)));
