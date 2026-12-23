@@ -2,16 +2,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  DIARY_KEY,
+  MAX_JOURNAL_BYTES,
   MAX_SONG_BYTES,
+  applyLocalJournalDiff,
   applyLocalSongsDiff,
   loadSyncMeta,
+  mergeJournalData,
   mergeSongLists,
+  noteLocalJournalChanged,
   noteLocalSongsChanged,
   resetSyncMeta,
   resetSyncRuntimeForTests,
+  syncAllNow,
+  syncJournalNow,
   syncSongsNow,
+  validateJournalItemForCloud,
   validateSongForCloud,
 } from "../src/lib/cloudSync.js";
+import { CARD_KEY, HW_KEY } from "../src/lib/journal.js";
 import { loadSession, saveSession } from "../src/lib/session.js";
 import { SONGS_KEY } from "../src/lib/songs.js";
 
@@ -32,13 +41,15 @@ function withLocalStorage(initial = {}) {
   };
 }
 
-function makeFakeSupabase({ user = { id: "user-1", email: "tom@example.com" }, initialRows = [] } = {}) {
+function makeFakeSupabase({ user = { id: "user-1", email: "tom@example.com" }, initialRows = [], initialJournalRows = [] } = {}) {
   const db = new Map(initialRows.map((r) => [r.id, { ...r }]));
+  const journalDb = new Map(initialJournalRows.map((r) => [`${r.kind}:${r.id}`, { ...r }]));
   const log = [];
   let tick = 10;
 
   const client = {
     db,
+    journalDb,
     log,
     auth: {
       async getSession() {
@@ -50,6 +61,7 @@ function makeFakeSupabase({ user = { id: "user-1", email: "tom@example.com" }, i
     },
     from(table) {
       log.push({ op: "from", table });
+      const target = table === "sft_journal" ? journalDb : db;
       let eqUser = null;
       let gtServerAt = null;
       return {
@@ -58,7 +70,7 @@ function makeFakeSupabase({ user = { id: "user-1", email: "tom@example.com" }, i
         gt(col, val) { if (col === "server_at") gtServerAt = val; return this; },
         async order() {
           log.push({ op: "pull", table, eqUser, gtServerAt });
-          const rows = [...db.values()]
+          const rows = [...target.values()]
             .filter((r) => (!eqUser || r.user_id === eqUser) && (!gtServerAt || r.server_at > gtServerAt))
             .sort((a, b) => a.server_at.localeCompare(b.server_at));
           return { data: rows, error: null };
@@ -72,8 +84,9 @@ function makeFakeSupabase({ user = { id: "user-1", email: "tom@example.com" }, i
                 tick += 1;
                 const server_at = `2026-12-23T20:00:${String(tick).padStart(2, "0")}.000Z`;
                 const saved = { ...row, server_at };
-                db.set(row.id, saved);
-                out.push({ id: row.id, server_at });
+                const k = table === "sft_journal" ? `${row.kind}:${row.id}` : row.id;
+                target.set(k, saved);
+                out.push(table === "sft_journal" ? { kind: row.kind, id: row.id, server_at } : { id: row.id, server_at });
               }
               return { data: out, error: null };
             },
@@ -299,6 +312,202 @@ test("resetSyncMeta beim Abmelden lässt sf.v1.songs unangetastet", () => {
     assert.equal(songs.length, 1);
     assert.equal(songs[0].title, "Bleibt da");
     assert.equal(loadSyncMeta().userId, null);
+  } finally {
+    env.restore();
+  }
+});
+
+// ---- Schritt 4: Journal-Sync (diary, hw, card) ----
+
+const sampleDiary = (day, ex, item, sec, at) => ({
+  id: `${day}|${ex}|${item ?? ""}`,
+  day,
+  ex,
+  item: item ?? null,
+  label: "Paradiddle",
+  sec,
+  bpm: 110,
+  runs: 1,
+  at,
+  toast: true,
+  slots: { evening: sec },
+});
+
+const sampleHw = (key, ex, label, at, done = false) => ({
+  key,
+  ex,
+  item: 16,
+  label,
+  preset: { rud: 16, bpm: 90 },
+  sessions: {},
+  info: { bpm: 90 },
+  view: ex,
+  done,
+  at,
+  lastAt: 0,
+  runs: 0,
+  ...(done ? { doneAt: at + 10 } : {}),
+});
+
+const sampleCard = (rud, level, at, note = "") => ({
+  rud,
+  level,
+  at,
+  lastAt: 0,
+  ...(note ? { note } : {}),
+});
+
+test("Journal Erst-Sync führt diary, hw und card ohne Datenverlust zusammen", async () => {
+  const env = withLocalStorage();
+  resetSyncRuntimeForTests();
+  try {
+    const localDiary = sampleDiary("2026-12-23", "rudiments", 16, 300, 2000);
+    const localHw = sampleHw("rudiments|16", "rudiments", "Single Paradiddle", 2000);
+    const localCard = sampleCard(16, "uebe", 2000, "Locker bleiben");
+    saveSession(DIARY_KEY, { v: 1, entries: [localDiary] });
+    saveSession(HW_KEY, { v: 1, items: [localHw] });
+    saveSession(CARD_KEY, { v: 1, cards: [localCard] });
+
+    const remoteDiary = sampleDiary("2026-12-22", "click", null, 600, 2500);
+    const remoteCard = sampleCard(6, "sitzt", 2600);
+    const client = makeFakeSupabase({
+      initialJournalRows: [
+        { user_id: "user-1", kind: "diary", id: remoteDiary.id, data: remoteDiary, updated_at: 2500, deleted: false, server_at: "2026-12-23T19:40:00.000Z" },
+        { user_id: "user-1", kind: "card", id: "6", data: remoteCard, updated_at: 2600, deleted: false, server_at: "2026-12-23T19:41:00.000Z" },
+      ],
+    });
+
+    const res = await syncJournalNow({ client, online: true, now: 5000 });
+    assert.equal(res.ok, true);
+    assert.equal(res.pulled, 2);
+    assert.equal(res.pushed, 3);
+    assert.equal(res.journalCount, 5);
+
+    assert.equal(loadSession(DIARY_KEY, { entries: [] }).entries.length, 2);
+    assert.equal(loadSession(HW_KEY, { items: [] }).items.length, 1);
+    assert.equal(loadSession(CARD_KEY, { cards: [] }).cards.length, 2);
+    assert.ok(client.journalDb.has("hw:rudiments|16"));
+    assert.ok(client.journalDb.has("card:16"));
+  } finally {
+    env.restore();
+  }
+});
+
+test("Journal Konfliktlösung: neueres updated_at gewinnt in beide Richtungen", () => {
+  const hwLocalOld = sampleHw("rudiments|16", "rudiments", "Alt", 1000, false);
+  const hwRemoteNew = sampleHw("rudiments|16", "rudiments", "Neu", 3000, true);
+  const cardLocalNew = sampleCard(1, "sitzt", 4000, "Klappt");
+  const cardRemoteOld = sampleCard(1, "neu", 2000);
+
+  const m = mergeJournalData({
+    local: { diary: [], hw: [hwLocalOld], card: [cardLocalNew] },
+    remoteRows: [
+      { kind: "hw", id: "rudiments|16", data: hwRemoteNew, updated_at: 3000, deleted: false, server_at: "2026-12-23T20:01:00.000Z" },
+      { kind: "card", id: "1", data: cardRemoteOld, updated_at: 2000, deleted: false, server_at: "2026-12-23T20:02:00.000Z" },
+    ],
+    meta: null,
+  });
+
+  assert.equal(m.merged.hw[0].done, true);
+  assert.equal(m.merged.card[0].level, "sitzt");
+  assert.equal(m.toPush.length, 1);
+  assert.equal(m.toPush[0].kind, "card");
+  assert.equal(m.toPush[0].id, "1");
+});
+
+test("Journal Lösch-Tombstones in beide Richtungen & inkrementelles Pullen", async () => {
+  const env = withLocalStorage();
+  resetSyncRuntimeForTests();
+  try {
+    const hw1 = sampleHw("rudiments|1", "rudiments", "Single Stroke", 2000);
+    const card1 = sampleCard(16, "uebe", 2000);
+    saveSession(HW_KEY, { v: 1, items: [hw1] });
+    saveSession(CARD_KEY, { v: 1, cards: [card1] });
+
+    const client = makeFakeSupabase();
+    await syncJournalNow({ client, online: true, now: 3000 });
+    const lastAt = loadSyncMeta().journalLastServerAt;
+    assert.ok(lastAt && lastAt.startsWith("2026-12-23T"));
+
+    // Lokal hw1 löschen -> Tombstone
+    saveSession(HW_KEY, { v: 1, items: [] });
+    const d = applyLocalJournalDiff(loadSyncMeta(), "hw", [hw1], [], 4000);
+    assert.equal(d.meta.journal["hw:rudiments|1"].deleted, true);
+    noteLocalJournalChanged("hw", [hw1], [], 4000);
+
+    // Remote löscht card1 mit neuerem Timestamp
+    client.journalDb.set("card:16", {
+      user_id: "user-1",
+      kind: "card",
+      id: "16",
+      data: null,
+      updated_at: 5000,
+      deleted: true,
+      server_at: "2026-12-23T20:59:00.000Z",
+    });
+
+    const res2 = await syncJournalNow({ client, online: true, now: 6000 });
+    assert.equal(res2.ok, true);
+    assert.equal(client.journalDb.get("hw:rudiments|1").deleted, true);
+    assert.deepEqual(loadSession(HW_KEY, { items: [] }).items, []);
+    assert.deepEqual(loadSession(CARD_KEY, { cards: [] }).cards, []);
+
+    const journalPulls = client.log.filter((x) => x.op === "pull" && x.table === "sft_journal");
+    assert.equal(journalPulls.length, 2);
+    assert.equal(journalPulls[1].gtServerAt, lastAt);
+  } finally {
+    env.restore();
+  }
+});
+
+test("Journal 50-KB-Schutz überspringt zu große Einträge ohne Absturz", async () => {
+  const env = withLocalStorage();
+  resetSyncRuntimeForTests();
+  try {
+    const huge = { ...sampleHw("click|hold", "click", "Riesig", 2000), sessions: { click: { pad: "x".repeat(52000) } } };
+    const v = validateJournalItemForCloud("hw", "click|hold", huge);
+    assert.equal(v.ok, false);
+    assert.equal(v.reason, "too_large");
+    assert.ok(v.bytes > MAX_JOURNAL_BYTES);
+
+    const normal = sampleCard(1, "neu", 2000);
+    saveSession(HW_KEY, { v: 1, items: [huge] });
+    saveSession(CARD_KEY, { v: 1, cards: [normal] });
+
+    const client = makeFakeSupabase();
+    const res = await syncJournalNow({ client, online: true, now: 3000 });
+    assert.equal(res.ok, true);
+    assert.deepEqual(res.oversized, ["hw:click|hold"]);
+    assert.equal(res.pushed, 1);
+    assert.ok(client.journalDb.has("card:1"));
+    assert.ok(!client.journalDb.has("hw:click|hold"));
+  } finally {
+    env.restore();
+  }
+});
+
+test("syncAllNow gleicht Songs + Journal zusammen ab und resetSyncMeta lässt lokale Journal-Daten unberührt", async () => {
+  const env = withLocalStorage();
+  resetSyncRuntimeForTests();
+  try {
+    saveSession(SONGS_KEY, { songs: [sampleSong("s1", "Song 1", 2000)] });
+    saveSession(DIARY_KEY, { v: 1, entries: [sampleDiary("2026-12-23", "rudiments", 1, 180, 2000)] });
+    saveSession(HW_KEY, { v: 1, items: [sampleHw("rudiments|1", "rudiments", "Single Stroke", 2000)] });
+    saveSession(CARD_KEY, { v: 1, cards: [sampleCard(1, "uebe", 2000)] });
+
+    const client = makeFakeSupabase();
+    const res = await syncAllNow({ client, online: true, now: 4000 });
+    assert.equal(res.ok, true);
+    assert.equal(res.songCount, 1);
+    assert.equal(res.journalCount, 3);
+    assert.ok(client.db.has("s1"));
+    assert.equal(client.journalDb.size, 3);
+
+    resetSyncMeta();
+    assert.equal(loadSession(SONGS_KEY, { songs: [] }).songs.length, 1);
+    assert.equal(loadSession(DIARY_KEY, { entries: [] }).entries.length, 1);
+    assert.equal(loadSession(HW_KEY, { items: [] }).items.length, 1);
+    assert.equal(loadSession(CARD_KEY, { cards: [] }).cards.length, 1);
   } finally {
     env.restore();
   }

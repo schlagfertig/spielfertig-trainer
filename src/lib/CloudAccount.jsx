@@ -15,7 +15,7 @@ import {
   getSyncStatus,
   onSyncStatusChange,
   resetSyncMeta,
-  syncSongsNow,
+  syncAllNow,
 } from "./cloudSync.js";
 import "../styles-cloud.css";
 
@@ -132,7 +132,7 @@ export default function CloudAccount() {
   async function onSyncNow() {
     if (busy || sync.state === "syncing" || preview) return;
     setNote(null);
-    await syncSongsNow();
+    await syncAllNow();
   }
 
   async function onSignOut() {
@@ -167,9 +167,8 @@ export default function CloudAccount() {
   }
 
   const syncing = sync.state === "syncing";
-  const pillClass = sync.state === "error" || sync.state === "offline" || sync.oversizedCount > 0
-    ? "cloud-pill cloud-pill-warn"
-    : "cloud-pill cloud-pill-ok";
+  const hasWarn = sync.state === "error" || sync.state === "offline" || sync.oversizedCount > 0 || sync.journalOversizedCount > 0;
+  const pillClass = hasWarn ? "cloud-pill cloud-pill-warn" : "cloud-pill cloud-pill-ok";
   const pillText = syncing
     ? t("Gleicht ab…")
     : sync.state === "offline"
@@ -181,6 +180,9 @@ export default function CloudAccount() {
   const songCountLabel = sync.songCount === 1
     ? t("1 Song lokal")
     : t("{n} Songs lokal", { n: sync.songCount || 0 });
+  const journalCountLabel = sync.journalCount === 1
+    ? t("1 Eintrag lokal")
+    : t("{n} Einträge lokal", { n: sync.journalCount || 0 });
   const lastTime = fmtSyncTime(sync.lastSyncedAt, lang);
 
   return (
@@ -219,39 +221,48 @@ export default function CloudAccount() {
                   {songCountLabel}
                   {lastTime ? ` · ${t("Zuletzt abgeglichen:")} ${lastTime}` : ` · ${t("Noch nicht abgeglichen")}`}
                 </p>
-                {sync.state === "offline" ? (
-                  <p className="cloud-status cloud-status-warn" role="status">
-                    {t("Gerade offline. Änderungen bleiben lokal gespeichert und werden abgeglichen, sobald du wieder online bist.")}
-                  </p>
-                ) : null}
-                {sync.state === "error" ? (
-                  <p className="cloud-status cloud-status-warn" role="status">
-                    {t("Abgleich hat gerade nicht geklappt. Deine Daten bleiben lokal sicher — versuche es gleich noch einmal.")}
-                  </p>
-                ) : null}
-                {sync.oversizedCount > 0 ? (
-                  <p className="cloud-status cloud-status-warn" role="status">
-                    {sync.oversizedCount === 1
-                      ? t("1 Song ist zu groß für den Cloud-Abgleich (über 200 KB) und bleibt lokal gespeichert.")
-                      : t("{n} Songs sind zu groß für den Cloud-Abgleich (über 200 KB) und bleiben lokal gespeichert.", { n: sync.oversizedCount })}
-                  </p>
-                ) : null}
-                <div className="cloud-actions" style={{ marginTop: 10 }}>
-                  <button type="button" className="cloud-btn cloud-btn-primary" onClick={onSyncNow} disabled={busy || syncing}>
-                    {syncing ? t("Abgleich läuft…") : t("Jetzt abgleichen")}
-                  </button>
-                </div>
               </div>
 
-              <div className="cloud-sync-row">
+              <div className="cloud-sync-row cloud-sync-row-active">
                 <div className="cloud-sync-head">
                   <span className="cloud-sync-name">{t("Journal")}</span>
-                  <span className="cloud-pill">{t("Demnächst")}</span>
+                  <span className={pillClass}>{pillText}</span>
                 </div>
                 <p className="cloud-sync-meta">
-                  {t("Der Abgleich für Tagebuch, Hausaufgaben und Karteikasten kommt im nächsten Schritt dazu.")}
+                  {journalCountLabel} · {t("Tagebuch, Hausaufgaben & Karteikasten")}
                 </p>
               </div>
+            </div>
+
+            {sync.state === "offline" ? (
+              <p className="cloud-status cloud-status-warn" role="status">
+                {t("Gerade offline. Änderungen bleiben lokal gespeichert und werden abgeglichen, sobald du wieder online bist.")}
+              </p>
+            ) : null}
+            {sync.state === "error" ? (
+              <p className="cloud-status cloud-status-warn" role="status">
+                {t("Abgleich hat gerade nicht geklappt. Deine Daten bleiben lokal sicher — versuche es gleich noch einmal.")}
+              </p>
+            ) : null}
+            {sync.oversizedCount > 0 ? (
+              <p className="cloud-status cloud-status-warn" role="status">
+                {sync.oversizedCount === 1
+                  ? t("1 Song ist zu groß für den Cloud-Abgleich (über 200 KB) und bleibt lokal gespeichert.")
+                  : t("{n} Songs sind zu groß für den Cloud-Abgleich (über 200 KB) und bleiben lokal gespeichert.", { n: sync.oversizedCount })}
+              </p>
+            ) : null}
+            {sync.journalOversizedCount > 0 ? (
+              <p className="cloud-status cloud-status-warn" role="status">
+                {sync.journalOversizedCount === 1
+                  ? t("1 Journal-Eintrag ist zu groß für den Cloud-Abgleich (über 50 KB) und bleibt lokal gespeichert.")
+                  : t("{n} Journal-Einträge sind zu groß für den Cloud-Abgleich (über 50 KB) und bleiben lokal gespeichert.", { n: sync.journalOversizedCount })}
+              </p>
+            ) : null}
+
+            <div className="cloud-actions">
+              <button type="button" className="cloud-btn cloud-btn-primary" onClick={onSyncNow} disabled={busy || syncing}>
+                {syncing ? t("Abgleich läuft…") : t("Jetzt abgleichen")}
+              </button>
             </div>
 
             <div className="cloud-actions">

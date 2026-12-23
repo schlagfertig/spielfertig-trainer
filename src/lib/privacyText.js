@@ -9,7 +9,7 @@ const tel = { href: `tel:${BRAND.phone.replace(/\s/g, "")}`, text: BRAND.phone }
 const lda = { href: "https://www.lda.bayern.de", text: "www.lda.bayern.de" };
 const address = [BRAND.person, BRAND.addressLine1, BRAND.addressLine2, "Deutschland"].join("\n");
 
-export const PRIVACY_UPDATED = { de: "November 2026", en: "November 2026" };
+export const PRIVACY_UPDATED = { de: "Dezember 2026", en: "December 2026" };
 
 const BASE = {
   de: {
@@ -17,7 +17,7 @@ const BASE = {
     sections: [
       { h: "1. Verantwortlicher", body: [address, "\nE-Mail: ", mail, "\nTelefon: ", tel] },
       { h: "2. Allgemeines", body: [
-        "Schlagfertig‽ ist eine App zum Üben. Es gibt sie als Web-Version im Browser und als App für iOS und Android. Es gibt keine Registrierung und kein Nutzerkonto, kein Tracking und keine Werbung. Übungsdaten bleiben auf deinem Gerät.",
+        "Schlagfertig‽ ist eine App zum Üben. Es gibt sie als Web-Version im Browser und als App für iOS und Android. Du kannst die App komplett ohne Konto und offline nutzen — deine Übungsdaten bleiben auf deinem Gerät. Kein Tracking, keine Werbung. Wer möchte, kann sich freiwillig über das optionale Cloud-Konto anmelden, um Songabläufe und Journal zwischen Geräten abzugleichen.",
       ] },
       { h: "3. Hosting (Web-Version)", body: [
         `Die Web-Version wird bei Vercel Inc. bereitgestellt (${BRAND.web}). Beim Aufruf verarbeitet der Hosting-Anbieter technisch notwendige Daten (z. B. IP-Adresse, Zeitpunkt, Browserkennung) in Server-Logs. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Bereitstellung und Sicherheit der Website).`,
@@ -49,7 +49,7 @@ const BASE = {
     sections: [
       { h: "1. Controller", body: [address, "\nEmail: ", mail, "\nPhone: ", tel] },
       { h: "2. General", body: [
-        "Schlagfertig‽ is an app for practising. It is available as a web version in the browser and as an app for iOS and Android. There is no registration and no user account, no tracking and no advertising. Practice data stays on your device.",
+        "Schlagfertig‽ is an app for practising. It is available as a web version in the browser and as an app for iOS and Android. You can use the app completely offline and without an account — your practice data stays on your device. No tracking, no advertising. If you wish, you can voluntarily sign in with the optional cloud account to sync song structures and your journal across devices.",
       ] },
       { h: "3. Hosting (web version)", body: [
         `The web version is provided by Vercel Inc. (${BRAND.web}). When it is accessed, the hosting provider processes technically necessary data (e.g. IP address, time of access, browser identifier) in server logs. Legal basis: Art. 6(1)(f) GDPR (provision and security of the website).`,
@@ -87,15 +87,25 @@ export const PRIVACY_FEEDBACK = {
   ] },
 };
 
-// Abschnitt 2: Ausnahmen für Feedback, mit den später eingesetzten Abschnittsnummern {t}/{g}.
+// Optionales Cloud-Konto (Web und Store-App, strikt freiwillig).
+export const PRIVACY_CLOUD = {
+  de: { h: "Optionales Cloud-Konto (Konto & Sync)", body: [
+    "Schlagfertig‽ funktioniert komplett offline und ohne Nutzerkonto. Alle Übungsdaten bleiben standardmäßig nur auf deinem Gerät.\n\nWenn du dich freiwillig unter „Konto & Sync“ anmeldest, nutzt du ein gemeinsames Konto für Schlagfertig und Schlagfertig Live. Die Anmeldung läuft über Apple (Sign in with Apple) oder per E-Mail-Anmeldelink ohne Passwort. Dabei werden deine E-Mail-Adresse sowie deine Songabläufe (inkl. Skizzen) und Journal-Einträge (Tagebuch, Hausaufgaben, Karteikasten) auf EU-Servern unseres Dienstleisters Supabase (Region Irland, Auftragsverarbeiter) gespeichert, um sie über deine Geräte hinweg abzugleichen (Art. 6 Abs. 1 lit. b DSGVO).\n\nAbmelden beendet den Abgleich, ohne lokale Daten auf deinem Gerät zu entfernen. Dein gemeinsames Konto und alle gespeicherten Cloud-Daten kannst du jederzeit direkt in der App unter „Konto & Sync“ → „Konto löschen“ dauerhaft löschen; deine lokalen Daten auf dem Gerät bleiben dabei erhalten.",
+  ] },
+  en: { h: "Optional cloud account (Account & Sync)", body: [
+    "Schlagfertig‽ works completely offline and without a user account. By default, all practice data stays only on your device.\n\nIf you voluntarily sign in under “Account & Sync”, you use a shared account for Schlagfertig and Schlagfertig Live. Sign-in works via Apple (Sign in with Apple) or a passwordless email sign-in link. Your email address, song structures (including sketches) and journal entries (diary, homework, flashcard box) are stored on EU servers of our service provider Supabase (Ireland region, processor) so they can sync across your devices (Art. 6(1)(b) GDPR).\n\nSigning out stops syncing without removing local data from your device. You can permanently delete your shared account and all stored cloud data at any time directly in the app under “Account & Sync” → “Delete account”; your local data on the device stays untouched.",
+  ] },
+};
+
+// Abschnitt 2: Hinweise zu optionalem Cloud-Konto und Feedback, mit den Abschnittsnummern {c}/{t}/{g}.
 const GENERAL_INTRO = {
   de: {
-    withTester: "Schlagfertig‽ ist eine App zum Üben. Es gibt sie als Web-Version im Browser und als App für iOS und Android. Es gibt keine Registrierung und kein Nutzerkonto. Übungsdaten bleiben auf deinem Gerät. Kein Tracking, keine Werbung. Ausnahmen: Wenn du in der Testversion freiwillig beim Test-Feedback mitmachst (siehe Abschnitt {t}), oder wenn du über den Feedback-Knopf eine Nachricht schickst (siehe Abschnitt {g}), wird dein Feedback ohne Namen gespeichert.",
-    app: "Schlagfertig‽ ist eine App zum Üben. Es gibt sie als Web-Version im Browser und als App für iOS und Android. Es gibt keine Registrierung und kein Nutzerkonto. Übungsdaten bleiben auf deinem Gerät. Kein Tracking, keine Werbung. Ausnahme: Wenn du über den Feedback-Knopf eine Nachricht schickst, wird dein Feedback ohne Namen gespeichert (siehe Abschnitt {g}).",
+    withTester: "Schlagfertig‽ ist eine App zum Üben. Es gibt sie als Web-Version im Browser und als App für iOS und Android. Du kannst sie komplett offline und ohne Konto nutzen — deine Übungsdaten bleiben auf deinem Gerät. Kein Tracking, keine Werbung. Ausnahmen: Wenn du in der Testversion freiwillig beim Test-Feedback mitmachst (siehe Abschnitt {t}), oder wenn du über den Feedback-Knopf eine Nachricht schickst (siehe Abschnitt {g}), wird dein Feedback ohne Namen gespeichert. Wer möchte, kann sich zusätzlich freiwillig über das optionale Cloud-Konto anmelden, um Songabläufe und Journal zwischen Geräten abzugleichen (siehe Abschnitt {c}).",
+    app: "Schlagfertig‽ ist eine App zum Üben. Es gibt sie als Web-Version im Browser und als App für iOS und Android. Du kannst sie komplett offline und ohne Konto nutzen — deine Übungsdaten bleiben auf deinem Gerät. Kein Tracking, keine Werbung. Ausnahme: Wenn du über den Feedback-Knopf eine Nachricht schickst (siehe Abschnitt {g}), wird dein Feedback ohne Namen gespeichert. Wer möchte, kann sich zusätzlich freiwillig über das optionale Cloud-Konto anmelden, um Songabläufe und Journal zwischen Geräten abzugleichen (siehe Abschnitt {c}).",
   },
   en: {
-    withTester: "Schlagfertig‽ is an app for practising. It is available as a web version in the browser and as an app for iOS and Android. There is no registration and no user account. Practice data stays on your device. No tracking, no ads. Exceptions: if you voluntarily take part in tester feedback in the test version (see section {t}), or if you send a message via the Feedback button (see section {g}), your feedback is stored without your name.",
-    app: "Schlagfertig‽ is an app for practising. It is available as a web version in the browser and as an app for iOS and Android. There is no registration and no user account. Practice data stays on your device. No tracking, no ads. Exception: if you send a message via the Feedback button, your feedback is stored without your name (see section {g}).",
+    withTester: "Schlagfertig‽ is an app for practising. It is available as a web version in the browser and as an app for iOS and Android. You can use it completely offline without an account — your practice data stays on your device. No tracking, no ads. Exceptions: if you voluntarily take part in tester feedback in the test version (see section {t}), or if you send a message via the Feedback button (see section {g}), your feedback is stored without your name. If you wish, you can also sign in voluntarily via the optional cloud account to sync song arrangements and journal entries across devices (see section {c}).",
+    app: "Schlagfertig‽ is an app for practising. It is available as a web version in the browser and as an app for iOS and Android. You can use it completely offline without an account — your practice data stays on your device. No tracking, no ads. Exception: if you send a message via the Feedback button (see section {g}), your feedback is stored without your name. If you wish, you can also sign in voluntarily via the optional cloud account to sync song arrangements and journal entries across devices (see section {c}).",
   },
 };
 
@@ -114,6 +124,7 @@ export const PRIVACY_GENERAL = {
 function withSections(lang, { tester, general }) {
   const out = [];
   let n = 0;
+  let cloudNum = 0;
   let testerNum = 0;
   let generalNum = 0;
   for (const sec of BASE[lang].sections) {
@@ -132,18 +143,24 @@ function withSections(lang, { tester, general }) {
         generalNum = n;
         out.push({ ...PRIVACY_GENERAL[lang], h: `${n}. ${PRIVACY_GENERAL[lang].h}` });
       }
+      n += 1;
+      cloudNum = n;
+      out.push({ ...PRIVACY_CLOUD[lang], h: `${n}. ${PRIVACY_CLOUD[lang].h}` });
     }
   }
   const introAt = out.findIndex((sec) => /^2\./.test(sec.h));
   if (introAt >= 0 && (tester || general)) {
     const tmpl = tester ? GENERAL_INTRO[lang].withTester : GENERAL_INTRO[lang].app;
-    out[introAt] = { ...out[introAt], body: [tmpl.replace("{t}", String(testerNum)).replace("{g}", String(generalNum))] };
+    out[introAt] = {
+      ...out[introAt],
+      body: [tmpl.replace("{c}", String(cloudNum)).replace("{t}", String(testerNum)).replace("{g}", String(generalNum))],
+    };
   }
   const appAt = out.findIndex((sec) => /^4\./.test(sec.h));
   if (appAt >= 0 && general) {
     const add = lang === "de"
-      ? ` Ausnahme: Wenn du über den Feedback-Knopf eine Nachricht absendest, geht sie an unseren Server (siehe Abschnitt ${generalNum}).`
-      : ` Exception: if you send a message via the Feedback button, it is sent to our server (see section ${generalNum}).`;
+      ? ` Ausnahmen: Wenn du das optionale Cloud-Konto nutzt (Abschnitt ${cloudNum}) oder über den Feedback-Knopf eine Nachricht absendest (Abschnitt ${generalNum}).`
+      : ` Exceptions: if you use the optional cloud account (section ${cloudNum}) or send a message via the Feedback button (section ${generalNum}).`;
     const body = out[appAt].body.slice();
     body[0] = String(body[0]).replace(
       lang === "de" ? "beim Hosting-Anbieter." : "at the hosting provider.",
