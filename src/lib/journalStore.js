@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { loadSession, saveSession } from "./session.js";
 import { MIN_SEC } from "./practiceLog.js";
 import { CARD_KEY, HW_KEY, exKey, findHw, normalizeCards, normalizeHw, noteCard, notePractice } from "./journal.js";
+import { noteLocalJournalChanged } from "./cloudSync.js";
 
 export const JOURNAL_EVENT = "sf-journal";
 export const journalOn = () => true;
@@ -13,8 +14,18 @@ export const loadCards = () => normalizeCards(loadSession(CARD_KEY, { cards: [] 
 function changed() {
   try { window.dispatchEvent(new CustomEvent(JOURNAL_EVENT)); } catch { /* kein Fenster (Test) */ }
 }
-export function saveHw(list) { saveSession(HW_KEY, list); changed(); }
-export function saveCards(list) { saveSession(CARD_KEY, list); changed(); }
+export function saveHw(list) {
+  const prev = loadHw().items;
+  saveSession(HW_KEY, list);
+  noteLocalJournalChanged("hw", prev, normalizeHw(list).items);
+  changed();
+}
+export function saveCards(list) {
+  const prev = loadCards().cards;
+  saveSession(CARD_KEY, list);
+  noteLocalJournalChanged("card", prev, normalizeCards(list).cards);
+  changed();
+}
 
 const clickMode = () => loadSession("click", {}).mode;
 export const keyOf = (ex, item) => exKey(ex, item, clickMode());

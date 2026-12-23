@@ -5,6 +5,13 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-23",
+    items: [
+      { de: "Optionales Cloud-Konto: Unter „Konto & Sync“ kannst du dich jetzt freiwillig per Apple oder E-Mail-Link anmelden, um deine Songabläufe (inkl. Skizzen) und dein Journal über deine Geräte hinweg abzugleichen. Es nutzt dasselbe Konto wie Schlagfertig Live — ohne Konto bleibt alles wie bisher komplett offline auf deinem Gerät.",
+        en: "Optional cloud account: under “Account & Sync” you can now voluntarily sign in with Apple or an email link to sync your song structures (including sketches) and your journal across your devices. It uses the same account as Schlagfertig Live — without an account everything stays completely offline on your device as before." },
+    ],
+  },
+  {
     date: "2026-12-16",
     items: [
       { de: "Songablauf: Zu jedem Teil kannst du jetzt eine Skizze zeichnen. Tipp auf „Skizze hinzufügen“, zeichne groß mit dem Finger oder Stift und tippe auf „Fertig“. Die Skizze steht danach als eigene Zeile unter Text und Drums – auch in der Gesamtansicht.",

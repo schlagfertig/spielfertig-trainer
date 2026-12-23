@@ -322,4 +322,10 @@ export const EN2 = {
   "Jetzt abgleichen": "Sync now",
   "Demnächst": "Coming next",
   "Der Abgleich für Tagebuch, Hausaufgaben und Karteikasten kommt im nächsten Schritt dazu.": "Syncing for diary, homework and flashcard box will follow in the next step.",
+  // Cloud-Konto Schritt 4: Journal-Sync
+  "1 Eintrag lokal": "1 entry locally",
+  "{n} Einträge lokal": "{n} entries locally",
+  "Tagebuch, Hausaufgaben & Karteikasten": "Diary, homework & flashcard box",
+  "1 Journal-Eintrag ist zu groß für den Cloud-Abgleich (über 50 KB) und bleibt lokal gespeichert.": "1 journal entry is too large for cloud sync (over 50 KB) and stays saved locally.",
+  "{n} Journal-Einträge sind zu groß für den Cloud-Abgleich (über 50 KB) und bleiben lokal gespeichert.": "{n} journal entries are too large for cloud sync (over 50 KB) and stay saved locally.",
 };
