@@ -1,7 +1,7 @@
-// „Konto & Sync“: optionales Cloud-Konto (Schritt 2 – Anmeldung, Abmelden, Konto löschen).
+// „Konto & Sync“: optionales Cloud-Konto (Schritt 2 Auth + Schritt 3 Songabläufe-Sync).
 // Kein Konto-Zwang, voll offline-fähig. Ohne gesetzte Env-Vars erscheint nur ein ruhiger Hinweis.
 import { useEffect, useState } from "react";
-import { t } from "./i18n.js";
+import { getLang, t } from "./i18n.js";
 import {
   deleteCloudAccount,
   getCloudSession,
@@ -11,6 +11,12 @@ import {
   signInWithMagicLink,
   signOutCloud,
 } from "./cloudAuth.js";
+import {
+  getSyncStatus,
+  onSyncStatusChange,
+  resetSyncMeta,
+  syncSongsNow,
+} from "./cloudSync.js";
 import "../styles-cloud.css";
 
 function AppleIcon() {
@@ -32,11 +38,28 @@ function readLocalPreview() {
   return window.__sfCloudPreview || null;
 }
 
+function fmtSyncTime(ts, lang) {
+  if (!ts) return "";
+  try {
+    const d = new Date(ts);
+    const time = d.toLocaleTimeString(lang === "en" ? "en-GB" : "de-DE", { hour: "2-digit", minute: "2-digit" });
+    const now = new Date();
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    if (sameDay) return lang === "en" ? `today, ${time}` : `heute, ${time} Uhr`;
+    const date = d.toLocaleDateString(lang === "en" ? "en-GB" : "de-DE", { day: "2-digit", month: "2-digit" });
+    return lang === "en" ? `${date}, ${time}` : `${date}, ${time} Uhr`;
+  } catch {
+    return "";
+  }
+}
+
 export default function CloudAccount() {
   const preview = readLocalPreview();
+  const lang = getLang();
   const [configured, setConfigured] = useState(() => (preview ? preview.configured !== false : isCloudConfigured()));
   const [loading, setLoading] = useState(() => !preview && isCloudConfigured());
   const [user, setUser] = useState(() => (preview?.user ? preview.user : null));
+  const [sync, setSync] = useState(() => (preview?.sync ? preview.sync : getSyncStatus()));
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null); // { tone: "ok" | "warn", text: string }
@@ -45,13 +68,17 @@ export default function CloudAccount() {
   useEffect(() => {
     if (preview) return undefined;
     let alive = true;
-    let unsub = () => {};
+    let unsubAuth = () => {};
+    const unsubSync = onSyncStatusChange((next) => {
+      if (alive) setSync(next);
+    });
     if (!isCloudConfigured()) {
       setConfigured(false);
       setLoading(false);
-      return undefined;
+      return () => { alive = false; unsubSync(); };
     }
     setConfigured(true);
+    setSync(getSyncStatus());
     getCloudSession().then((res) => {
       if (!alive) return;
       setConfigured(res.configured);
@@ -63,12 +90,13 @@ export default function CloudAccount() {
       setUser(nextUser || null);
       setLoading(false);
     }).then((off) => {
-      if (alive) unsub = off;
+      if (alive) unsubAuth = off;
       else off();
     });
     return () => {
       alive = false;
-      unsub();
+      unsubAuth();
+      unsubSync();
     };
   }, [preview]);
 
@@ -101,6 +129,12 @@ export default function CloudAccount() {
     setNote({ tone: "warn", text: t("Der Anmeldelink konnte gerade nicht verschickt werden. Bitte versuche es später noch einmal.") });
   }
 
+  async function onSyncNow() {
+    if (busy || sync.state === "syncing" || preview) return;
+    setNote(null);
+    await syncSongsNow();
+  }
+
   async function onSignOut() {
     if (busy || preview) return;
     setNote(null);
@@ -108,6 +142,7 @@ export default function CloudAccount() {
     const res = await signOutCloud();
     setBusy(false);
     if (res.ok) {
+      resetSyncMeta();
       setUser(null);
       setNote({ tone: "ok", text: t("Du bist abgemeldet. Deine Daten auf diesem Gerät bleiben erhalten.") });
     } else {
@@ -123,12 +158,30 @@ export default function CloudAccount() {
     setBusy(false);
     setConfirmDelete(false);
     if (res.ok) {
+      resetSyncMeta();
       setUser(null);
       setNote({ tone: "ok", text: t("Dein Konto wurde gelöscht. Deine Daten auf diesem Gerät bleiben erhalten.") });
     } else {
       setNote({ tone: "warn", text: t("Konto konnte gerade nicht gelöscht werden. Bitte versuche es noch einmal.") });
     }
   }
+
+  const syncing = sync.state === "syncing";
+  const pillClass = sync.state === "error" || sync.state === "offline" || sync.oversizedCount > 0
+    ? "cloud-pill cloud-pill-warn"
+    : "cloud-pill cloud-pill-ok";
+  const pillText = syncing
+    ? t("Gleicht ab…")
+    : sync.state === "offline"
+      ? t("Offline")
+      : sync.state === "error"
+        ? t("Hinweis")
+        : t("Aktiv");
+
+  const songCountLabel = sync.songCount === 1
+    ? t("1 Song lokal")
+    : t("{n} Songs lokal", { n: sync.songCount || 0 });
+  const lastTime = fmtSyncTime(sync.lastSyncedAt, lang);
 
   return (
     <div className="cloud-wrap">
@@ -155,9 +208,52 @@ export default function CloudAccount() {
             <p className="cloud-text">
               {t("Du nutzt dein gemeinsames Konto für Schlagfertig und Schlagfertig Live.")}
             </p>
-            <p className="cloud-text">
-              {t("Der Abgleich von Songabläufen und Journal kommt im nächsten Schritt dazu. Deine Daten auf diesem Gerät bleiben immer lokal gespeichert.")}
-            </p>
+
+            <div className="cloud-sync-list">
+              <div className="cloud-sync-row cloud-sync-row-active">
+                <div className="cloud-sync-head">
+                  <span className="cloud-sync-name">{t("Songabläufe & Skizzen")}</span>
+                  <span className={pillClass}>{pillText}</span>
+                </div>
+                <p className="cloud-sync-meta">
+                  {songCountLabel}
+                  {lastTime ? ` · ${t("Zuletzt abgeglichen:")} ${lastTime}` : ` · ${t("Noch nicht abgeglichen")}`}
+                </p>
+                {sync.state === "offline" ? (
+                  <p className="cloud-status cloud-status-warn" role="status">
+                    {t("Gerade offline. Änderungen bleiben lokal gespeichert und werden abgeglichen, sobald du wieder online bist.")}
+                  </p>
+                ) : null}
+                {sync.state === "error" ? (
+                  <p className="cloud-status cloud-status-warn" role="status">
+                    {t("Abgleich hat gerade nicht geklappt. Deine Daten bleiben lokal sicher — versuche es gleich noch einmal.")}
+                  </p>
+                ) : null}
+                {sync.oversizedCount > 0 ? (
+                  <p className="cloud-status cloud-status-warn" role="status">
+                    {sync.oversizedCount === 1
+                      ? t("1 Song ist zu groß für den Cloud-Abgleich (über 200 KB) und bleibt lokal gespeichert.")
+                      : t("{n} Songs sind zu groß für den Cloud-Abgleich (über 200 KB) und bleiben lokal gespeichert.", { n: sync.oversizedCount })}
+                  </p>
+                ) : null}
+                <div className="cloud-actions" style={{ marginTop: 10 }}>
+                  <button type="button" className="cloud-btn cloud-btn-primary" onClick={onSyncNow} disabled={busy || syncing}>
+                    {syncing ? t("Abgleich läuft…") : t("Jetzt abgleichen")}
+                  </button>
+                </div>
+              </div>
+
+              <div className="cloud-sync-row">
+                <div className="cloud-sync-head">
+                  <span className="cloud-sync-name">{t("Journal")}</span>
+                  <span className="cloud-pill">{t("Demnächst")}</span>
+                </div>
+                <p className="cloud-sync-meta">
+                  {t("Der Abgleich für Tagebuch, Hausaufgaben und Karteikasten kommt im nächsten Schritt dazu.")}
+                </p>
+              </div>
+            </div>
+
             <div className="cloud-actions">
               <button type="button" className="cloud-btn" onClick={onSignOut} disabled={busy}>
                 {t("Abmelden")}
