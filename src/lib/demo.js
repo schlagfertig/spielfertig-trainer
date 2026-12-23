@@ -75,7 +75,7 @@ export const FREE_GROOVE_BARS = 1;
 // Groove über 1 Takt, Speichern, …).
 // Noten (archive) bleibt zu.
 const FREE = new Set([
-  "home", "first", "nostick", "click", "lexicon", "impressum", "datenschutz", "news", "zugang",
+  "home", "first", "nostick", "click", "lexicon", "impressum", "datenschutz", "news", "zugang", "account",
   "rudiments", "dice", "stick", "diary", "rhythm", "pyramid",
 ]);
 
