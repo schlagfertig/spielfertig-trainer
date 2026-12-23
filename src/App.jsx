@@ -29,6 +29,7 @@ import {
   isCloudConfigured,
   stripAuthParamsFromUrl,
 } from "./lib/cloudAuth.js";
+import { startCloudSyncLifecycle } from "./lib/cloudSync.js";
 import { startModal } from "./lib/startModal.js";
 import { APP_VERSION } from "./lib/version.js";
 import { canOpen, isUnlocked, setUnlocked, fallbackPrice, PAYWALL_EVENT, demoOnNow } from "./lib/demo.js";
@@ -288,6 +289,9 @@ export default function App() {
     });
     return () => { alive = false; detach(); };
   }, []);
+
+  // Optionales Cloud-Konto (Schritt 3): automatischer Abgleich beim Start, Login, Vordergrund & Online.
+  useEffect(() => startCloudSyncLifecycle(), []);
 
   function open(next, nextPreset = null) {
     if (!canOpen(next)) { setPaywall(true); return; }
