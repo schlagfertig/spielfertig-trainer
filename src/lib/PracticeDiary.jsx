@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { loadSession, saveSession } from "./session.js";
+import { JOURNAL_SYNCED_EVENT, noteLocalJournalChanged } from "./cloudSync.js";
 import { getLang, t } from "./i18n.js";
 import { ASK_DELAY_MS, offerFeedback } from "./feedbackClient.js";
 import { journalOn, practiced, useJournalCtx } from "./journalStore.js";
@@ -13,7 +14,11 @@ const TOAST_EVENT = "sf-diary-toast";
 export const EX_TITLE = { rudiments: "Rudiments", click: "Click-Trainer", pyramid: "Rhythmuspyramide", stick: "Hand Control", dice: "Rudiment-Würfel", first: "Einstieg" };
 
 export function loadLog() { return normalizeLog(loadSession(LOG_KEY, { entries: [] })); }
-export function saveLog(log) { saveSession(LOG_KEY, log); }
+export function saveLog(log) {
+  const prev = loadLog().entries;
+  saveSession(LOG_KEY, log);
+  noteLocalJournalChanged("diary", prev, normalizeLog(log).entries);
+}
 export function diaryOn() { return loadSession(PREF_KEY, { on: true }).on !== false; }
 export function setDiaryOn(on) { saveSession(PREF_KEY, { on: !!on }); }
 const tracking = () => diaryOn();
@@ -247,6 +252,11 @@ export default function PracticeDiary() {
   const [undo, setUndo] = useState(null); // { removed, index }
   const undoTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(undoTimer.current), []);
+  useEffect(() => {
+    const onSynced = () => setLog(loadLog());
+    window.addEventListener(JOURNAL_SYNCED_EVENT, onSynced);
+    return () => window.removeEventListener(JOURNAL_SYNCED_EVENT, onSynced);
+  }, []);
 
   function toggle(next) {
     setDiaryOn(next);
