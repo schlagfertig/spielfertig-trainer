@@ -5,6 +5,22 @@
 
 export const CHANGELOG = [
   {
+    date: "2026-12-24",
+    items: [
+      { de: "Neu in 1.8 – Apple Watch: Das Metronom läuft jetzt auch auf deiner Apple Watch. Stell das Tempo mit der Krone oder am Rad ein und starte oder stoppe den Click direkt am Handgelenk. Dafür installierst du die iPhone-App aus dem App Store.",
+        en: "New in 1.8 – Apple Watch: the metronome now also runs on your Apple Watch. Set the tempo with the crown or on the dial and start or stop the click right from your wrist. For this, install the iPhone app from the App Store.",
+        store: {
+          de: "Neu in 1.8 – Apple Watch: Das Metronom läuft jetzt auch auf deiner Apple Watch. Stell das Tempo mit der Krone oder am Rad ein und starte oder stoppe den Click direkt am Handgelenk.",
+          en: "New in 1.8 – Apple Watch: the metronome now also runs on your Apple Watch. Set the tempo with the crown or on the dial and start or stop the click right from your wrist." } },
+      { de: "Songablauf: Zu jedem Song kannst du jetzt eine Audiodatei hinzufügen (zum Beispiel MP3, M4A oder WAV). Im Song und in der Gesamtansicht spielst du sie mit Play/Pause, Vor- und Zurückspulen und der Zeitleiste ab. Mit dem Abspieltempo von 60 bis 110 % wird der Song langsamer, ohne dass sich die Tonhöhe ändert – ideal zum Mitspielen. Die Datei bleibt nur auf deinem Gerät.",
+        en: "Song structure: you can now add an audio file to each song (for example MP3, M4A or WAV). In the song and in the overview, play it with Play/Pause, forward and back, and the timeline. With the playback tempo from 60 to 110%, the song slows down without changing pitch – ideal for playing along. The file stays on your device only." },
+      { de: "Songablauf: In der App schickst du einen Song mit „An Schlagfertig Live senden“ im Teilen-Fenster direkt an Schlagfertig Live – ganz ohne Link.",
+        en: "Song structure: in the app, “Send to Schlagfertig Live” in the share window sends a song straight to Schlagfertig Live – no link needed." },
+      { de: "Songablauf-Skizze: Im Malfeld kannst du ein Notensystem mit Taktart einblenden, Notenköpfe für Trommel und Becken setzen, Noten mit Balken verbinden und ein Raster für 16tel oder Triolen einblenden.",
+        en: "Song structure sketch: in the drawing area you can show a stave with the time signature, place note heads for drums and cymbals, join notes with beams and show a grid for semiquavers or triplets." },
+    ],
+  },
+  {
     date: "2026-12-23",
     items: [
       { de: "Optionales Cloud-Konto: Unter „Konto & Sync“ kannst du dich jetzt freiwillig per Apple oder E-Mail-Link anmelden, um deine Songabläufe (inkl. Skizzen) und dein Journal über deine Geräte hinweg abzugleichen. Es nutzt dasselbe Konto wie Schlagfertig Live — ohne Konto bleibt alles wie bisher komplett offline auf deinem Gerät.",
@@ -577,6 +593,38 @@ export const CHANGELOG_LATEST = CHANGELOG[0]?.date || "";
 // action: Ansicht, die „Jetzt ausprobieren“ öffnet (wie in App.jsx open()).
 // native: true = nur Store-Build oder native Hülle (Jahresabo und Mein Zugang gibt es nur dort).
 export const HIGHLIGHTS = {
+  "1.8": {
+    action: "songs",
+    de: { title: "Neu in Schlagfertig 1.8 🥁", lines: [
+      "⌚ Apple Watch: Das Metronom läuft jetzt auch auf deiner Apple Watch.",
+      "🎧 Songablauf: Füg zu jedem Song eine Audiodatei hinzu und spiel sie mit Tempo-Regler (60–110 %) zum Mitspielen ab.",
+      "📲 Songablauf: In der App schickst du einen Song mit „An Schlagfertig Live senden“ direkt an Schlagfertig Live.",
+      "✏️ Songablauf-Skizze: Zeichne deine Skizzen mit Notensystem, Notenköpfen, Balken und Rhythmus-Raster.",
+    ], go: "Zum Songablauf", later: "Später" },
+    en: { title: "New in Schlagfertig 1.8 🥁", lines: [
+      "⌚ Apple Watch: the metronome now also runs on your Apple Watch.",
+      "🎧 Song structure: add an audio file to each song and play it along with the tempo control (60–110%).",
+      "📲 Song structure: in the app, “Send to Schlagfertig Live” sends a song straight to Schlagfertig Live.",
+      "✏️ Song structure sketch: draw your sketches with a stave, note heads, beams and a rhythm grid.",
+    ], go: "Go to Song structure", later: "Later" },
+    // Store-Build und native App: Songablauf gehört dort zur Vollversion; „Alles klar“ schließt nur,
+    // damit Gratis-Nutzer nicht ungefragt auf der Kaufseite landen.
+    store: {
+      action: null,
+      de: { title: "Neu in Schlagfertig 1.8 🥁", lines: [
+        "⌚ Apple Watch: Das Metronom läuft jetzt auch auf deiner Apple Watch.",
+        "🎧 Songablauf: Füg zu jedem Song eine Audiodatei hinzu und spiel sie mit Tempo-Regler (60–110 %) zum Mitspielen ab.",
+        "📲 Songablauf: Schick einen Song mit „An Schlagfertig Live senden“ direkt an Schlagfertig Live.",
+        "✏️ Songablauf-Skizze: Zeichne deine Skizzen mit Notensystem, Notenköpfen, Balken und Rhythmus-Raster.",
+      ], go: "Alles klar", later: "Später" },
+      en: { title: "New in Schlagfertig 1.8 🥁", lines: [
+        "⌚ Apple Watch: the metronome now also runs on your Apple Watch.",
+        "🎧 Song structure: add an audio file to each song and play it along with the tempo control (60–110%).",
+        "📲 Song structure: send a song straight to Schlagfertig Live with “Send to Schlagfertig Live”.",
+        "✏️ Song structure sketch: draw your sketches with a stave, note heads, beams and a rhythm grid.",
+      ], go: "Got it", later: "Later" },
+    },
+  },
   "1.7": {
     action: "songs",
     // Kurzer Film unter der Zeile mit dieser Nummer (0 = erste Zeile): 4 = „Startseite anpassen“.
