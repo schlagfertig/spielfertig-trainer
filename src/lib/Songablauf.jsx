@@ -16,6 +16,8 @@ import { SongMetroButton, SongMetronome } from "./SongMetronome.jsx";
 import { SketchButton, SketchPad } from "./SongSketch.jsx";
 import { hasSketch } from "./songSketch.js";
 import { SONGS_SYNCED_EVENT, noteLocalSongsChanged } from "./cloudSync.js";
+import { deleteSongAudio } from "./songAudio.js";
+import { SongAudioPlayer, useSongAudio } from "./SongAudioPlayer.jsx";
 import "../styles-songs.css";
 
 const loadSongs = () => normalizeSongs(loadSession(SONGS_KEY, { songs: [] }));
@@ -334,6 +336,8 @@ function Editor({ song, onBack, onSong, fresh }) {
   const [metro, setMetro] = useState(false);
   // Skizze pro Teil: id des Teils, dessen Malfeld offen ist
   const [sketchId, setSketchId] = useState(null);
+  // Lokale Audiodatei pro Song (nur auf diesem Gerät, IndexedDB)
+  const audio = useSongAudio(song.id);
   const sketchPart = sketchId ? song.parts.find((p) => p.id === sketchId) : null;
 
   function openShare() {
@@ -367,7 +371,7 @@ function Editor({ song, onBack, onSong, fresh }) {
   }
 
   return (
-    <div className={overview ? "sg-wrap is-sheet" : "sg-wrap"}>
+    <div className={overview ? (audio.track ? "sg-wrap is-sheet has-audio" : "sg-wrap is-sheet") : "sg-wrap"}>
       <div className="sg-nav">
         <button type="button" className="ghost sg-back" onClick={onBack}><Ico d={ICON.back} /> {t("Meine Songs")}</button>
         {count > 0 ? (
@@ -383,7 +387,12 @@ function Editor({ song, onBack, onSong, fresh }) {
       </div>
       {shareMsg ? <p className="sg-flash" role="status">{shareMsg}</p> : null}
       {shareShown ? <input className="sg-link-show" readOnly value={shareShown} aria-label={t("Link zum Teilen")} onFocus={(e) => e.target.select()} /> : null}
-      {overview ? <Overview song={song} onMetro={() => setMetro(true)} onSketch={setSketchId} view={view} onView={changeView} /> : (
+      {overview ? (
+        <>
+          <Overview song={song} onMetro={() => setMetro(true)} onSketch={setSketchId} view={view} onView={changeView} />
+          <SongAudioPlayer audio={audio} mode="overview" />
+        </>
+      ) : (
       <>
       <div className="dy-glass sg-head">
         <label className="sg-field">
@@ -402,6 +411,7 @@ function Editor({ song, onBack, onSong, fresh }) {
           </div>
         </div>
       </div>
+      <SongAudioPlayer audio={audio} mode="editor" />
       {count === 0 ? <p className="sg-empty">{t("Tippe unten auf einen Baustein, um den Ablauf aufzubauen.")}</p> : (
         <ol className="sg-list">
           {song.parts.map((p, i) => (
@@ -605,7 +615,7 @@ export default function Songablauf() {
   if (song) {
     return <Editor key={song.id} song={song} fresh={fresh} onSong={replace} onBack={() => {
       // Ein neuer Song ohne Titel, Interpret und Teile wird beim Zurückgehen nicht aufgehoben.
-      if (!song.title.trim() && !song.artist.trim() && !song.bpm && song.parts.length === 0) setSongs((l) => removeSong(l, song.id));
+      if (!song.title.trim() && !song.artist.trim() && !song.bpm && song.parts.length === 0) { deleteSongAudio(song.id); setSongs((l) => removeSong(l, song.id)); }
       setFresh(false); setOpenId(null);
     }} />;
   }
@@ -614,7 +624,7 @@ export default function Songablauf() {
       songs={songs}
       onOpen={(id) => { setFresh(false); setOpenId(id); }}
       onNew={() => { const s = newSong(); setSongs((l) => [...l, s]); setFresh(true); setOpenId(s.id); window.scrollTo(0, 0); }}
-      onDelete={(id) => setSongs((l) => removeSong(l, id))}
+      onDelete={(id) => { deleteSongAudio(id); setSongs((l) => removeSong(l, id)); }}
       onPayload={startImport}
     />
   );

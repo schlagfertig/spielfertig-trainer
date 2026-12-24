@@ -472,3 +472,124 @@
   .sg-sk-staffrow .sg-sk-beambtn { padding: 0 4px; font-size: 11.5px; }
   .sg-sk-staffrow .sg-sk-gridbtn { padding: 0 3px; font-size: 11px; }
 }
+
+/* Lokaler Audio-Player im Songablauf (Editor + sticky Gesamtansicht) */
+.sg-audio-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sg-audio-empty { display: grid; gap: 6px; padding: 12px 14px; margin: 0 0 14px; }
+.sg-audio-add {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box;
+  min-height: 44px; padding: 8px 14px; border-radius: 14px; cursor: pointer;
+  color: #5cc8b8; background: rgba(92, 200, 184, 0.08); border: 1px dashed rgba(92, 200, 184, 0.55);
+  font: 800 15px/1 Figtree, sans-serif; touch-action: manipulation;
+}
+.sg-audio-add:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(92, 200, 184, 0.45); }
+.sg-audio-add:disabled { opacity: .55; cursor: default; }
+.sg-audio-hint { margin: 0; text-align: center; color: #8a969c; font: 600 12px/1.35 Figtree, sans-serif; }
+.sg-audio-err {
+  margin: 4px 0 0; padding: 8px 10px; border-radius: 10px;
+  color: #eeeeee; background: rgba(232, 184, 75, 0.14); border: 1px solid rgba(232, 184, 75, 0.45);
+  font: 600 13px/1.35 Figtree, sans-serif;
+}
+
+.sg-audio-card { display: grid; gap: 8px; padding: 12px 14px; margin: 0 0 14px; }
+.sg-wrap.is-sheet.has-audio { padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px)); }
+.sg-audio-sticky {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; gap: 8px; box-sizing: border-box;
+  margin: 0; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(22, 26, 29, 0.92), rgba(22, 26, 29, 0.98) 40%);
+  border-top: 1px solid rgba(92, 200, 184, 0.4);
+  -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.45);
+}
+@media (min-width: 700px) {
+  .sg-audio-sticky {
+    left: 50%; right: auto; width: min(760px, calc(100% - 28px)); transform: translateX(-50%);
+    border-radius: 18px 18px 0 0; border-left: 1px solid rgba(92, 200, 184, 0.28); border-right: 1px solid rgba(92, 200, 184, 0.28);
+  }
+}
+
+.sg-audio-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.sg-audio-name {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto;
+  color: #c9d3d6; font: 700 13px/1.25 Figtree, sans-serif;
+}
+.sg-audio-name svg { flex: none; color: #5cc8b8; }
+.sg-audio-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-audio-acts { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.sg-audio-mini {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 10px; border-radius: 17px; cursor: pointer;
+  color: #c9d3d6; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.16);
+  font: 700 12px/1 Figtree, sans-serif; touch-action: manipulation;
+}
+.sg-audio-mini:hover, .sg-audio-mini:focus-visible { color: #eeeeee; border-color: rgba(92, 200, 184, 0.5); outline: none; }
+.sg-audio-del { padding: 0 9px; color: #8a969c; }
+.sg-audio-confirm { padding: 4px 0 2px; }
+
+.sg-audio-seek { display: flex; align-items: center; gap: 8px; }
+.sg-audio-time {
+  flex: none; min-width: 38px; color: #c9d3d6;
+  font: 700 12px/1 "Space Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums;
+}
+.sg-audio-time:last-child { text-align: right; color: #8a969c; }
+.sg-audio-range {
+  flex: 1 1 auto; min-width: 0; height: 28px; margin: 0; background: transparent; cursor: pointer;
+  accent-color: #5cc8b8; -webkit-appearance: none; appearance: none;
+}
+.sg-audio-range::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.18);
+}
+.sg-audio-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; margin-top: -5.5px;
+  background: #5cc8b8; border: 2px solid #161a1d; box-shadow: 0 0 0 1px rgba(92, 200, 184, 0.6);
+}
+.sg-audio-range::-moz-range-track {
+  height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.18);
+}
+.sg-audio-range::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%; background: #5cc8b8; border: 2px solid #161a1d;
+}
+.sg-audio-range:focus-visible { outline: none; }
+.sg-audio-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(92, 200, 184, 0.45); }
+
+.sg-audio-ctrl { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sg-audio-trans { display: inline-flex; align-items: center; gap: 6px; }
+.sg-audio-play {
+  display: inline-grid; place-items: center; width: 48px; height: 42px; padding: 0; border-radius: 21px; cursor: pointer;
+  background: #5cc8b8; color: #06120f; border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45); touch-action: manipulation;
+}
+.sg-audio-play:active { filter: brightness(0.92); }
+.sg-audio-play:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(92, 200, 184, 0.55); }
+.sg-audio-jump {
+  min-width: 44px; height: 40px; padding: 0 8px; border-radius: 14px; cursor: pointer;
+  color: #eeeeee; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18);
+  font: 800 13px/1 "Space Mono", ui-monospace, monospace; touch-action: manipulation;
+}
+.sg-audio-jump:active { background: rgba(92, 200, 184, 0.2); border-color: rgba(92, 200, 184, 0.5); }
+
+.sg-audio-rate { display: inline-flex; align-items: center; gap: 4px; }
+.sg-audio-rbtn {
+  width: 36px; height: 40px; padding: 0; border-radius: 12px; cursor: pointer;
+  border: 1px solid rgba(92, 200, 184, 0.5); background: #13211f; color: #5cc8b8;
+  font: 800 18px/1 Figtree, sans-serif; touch-action: manipulation;
+}
+.sg-audio-rbtn:disabled { opacity: .35; cursor: default; }
+.sg-audio-rval {
+  min-width: 56px; height: 40px; padding: 0 6px; border-radius: 12px; cursor: pointer;
+  color: #eeeeee; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18);
+  font: 800 13px/1 "Space Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums;
+  white-space: nowrap; touch-action: manipulation;
+}
+.sg-audio-rval.on {
+  color: #5cc8b8; background: rgba(92, 200, 184, 0.12); border-color: rgba(92, 200, 184, 0.55);
+}
+
+@media (max-width: 360px) {
+  .sg-audio-jump { min-width: 38px; padding: 0 6px; font-size: 12px; }
+  .sg-audio-play { width: 44px; }
+  .sg-audio-rbtn { width: 32px; }
+  .sg-audio-rval { min-width: 50px; font-size: 12px; }
+}
+@media print {
+  .sg-audio { display: none !important; }
+}
